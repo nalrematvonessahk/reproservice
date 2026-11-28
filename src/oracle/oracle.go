@@ -8,16 +8,26 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"reproservice/internal/schema"
 )
 
-type Oracle struct {
-	pool *pgxpool.Pool
+// rowQuerier is the only database capability the oracle needs. *pgxpool.Pool
+// satisfies it; unit tests substitute an in-memory fake so the real query path runs
+// without PostgreSQL.
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-func New(pool *pgxpool.Pool) *Oracle { return &Oracle{pool: pool} }
+var _ rowQuerier = (*pgxpool.Pool)(nil)
+
+type Oracle struct {
+	db rowQuerier
+}
+
+func New(pool *pgxpool.Pool) *Oracle { return &Oracle{db: pool} }
 
 // Check returns an infra-error assertion (never a false violation) if the check
 // itself cannot run -- FR06 requires infra failures to never be reported as a
@@ -34,7 +44,7 @@ func (o *Oracle) Check(ctx context.Context, invariantID, orderID string) (schema
 
 func (o *Oracle) paymentExactlyOnce(ctx context.Context, orderID string) (schema.Assertion, error) {
 	var count int
-	err := o.pool.QueryRow(ctx,
+	err := o.db.QueryRow(ctx,
 		`SELECT count(*) FROM payments WHERE order_id = $1 AND status = 'succeeded'`, orderID,
 	).Scan(&count)
 	if err != nil {
