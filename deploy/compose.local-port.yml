@@ -1,0 +1,16 @@
+# Optional local override: publish the controller on a different host port.
+#
+# Why: on macOS the AirPlay Receiver (ControlCenter) listens on *:7000, so
+# 127.0.0.1:7000 may answer with AirPlay's 403 instead of the controller.
+# This file changes only the published host port; the controller still listens on
+# :7000 inside the compose network, and the host binding stays on 127.0.0.1 (NFR01).
+#
+# Usage (from the repository root):
+#   docker compose -f deploy/docker-compose.yml -f deploy/compose.local-port.yml up -d --build
+#   REPRO_CONTROLLER_PORT=7200 docker compose -f deploy/docker-compose.yml -f deploy/compose.local-port.yml up -d
+#
+# The experiment harness takes the matching base URL (tests/experiment/README.md).
+services:
+  controller:
+    ports: !override
+      - "127.0.0.1:${REPRO_CONTROLLER_PORT:-7100}:7000"

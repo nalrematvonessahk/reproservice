@@ -13,4 +13,8 @@ FROM alpine:3.20
 RUN apk add --no-cache ca-certificates
 COPY --from=build /out/app /app
 COPY deploy/sql /deploy/sql
+# Source revision the image was built from (tests/experiment checks it against the Git
+# commit of an experiment). Set by: SOURCE_REVISION=$(go run ./tests/experiment revision)
+ARG SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION
 ENTRYPOINT ["/app"]

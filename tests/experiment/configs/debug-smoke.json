@@ -1,0 +1,13 @@
+{
+  "mode": "debug",
+  "campaign": "debug-smoke",
+  "base_url": "http://127.0.0.1:7100",
+  "scenarios": [
+    "tests/experiment/scenarios/debug-drop-decoy.json",
+    "tests/experiment/scenarios/debug-no-failure.json"
+  ],
+  "algorithms": ["ddmin", "dependency_aware"],
+  "trials": 2,
+  "replay": { "policy": "per_trial", "count": 3 },
+  "parent_not_reproduced": "reduce"
+}
