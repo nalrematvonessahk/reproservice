@@ -5,3 +5,4 @@ src/web/dist
 runs
 private
 *.log
+tests/experiment/out

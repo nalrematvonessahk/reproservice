@@ -44,6 +44,7 @@ services:
       dockerfile: deploy/Dockerfile.go-service
       args:
         SERVICE_PATH: src/services/payments
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/testapp?sslmode=disable
       LISTEN_ADDR: ":8082"
@@ -58,6 +59,7 @@ services:
       dockerfile: deploy/Dockerfile.go-service
       args:
         SERVICE_PATH: src/services/inventory
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/testapp?sslmode=disable
       LISTEN_ADDR: ":8083"
@@ -72,6 +74,7 @@ services:
       dockerfile: deploy/Dockerfile.go-service
       args:
         SERVICE_PATH: src/services/orders
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/testapp?sslmode=disable
       PAYMENTS_PROXY_URL: "http://proxy:9000/payments/charge"
@@ -88,6 +91,7 @@ services:
       dockerfile: deploy/Dockerfile.go-service
       args:
         SERVICE_PATH: src/proxy
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       ROUTES: "payments=http://payments:8082,inventory=http://inventory:8083"
       CONTROLLER_INTERNAL_URL: "http://controller:7000"
@@ -101,6 +105,7 @@ services:
       dockerfile: deploy/Dockerfile.go-service
       args:
         SERVICE_PATH: src/controller
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       METADATA_DATABASE_URL: postgres://reproservice:reproservice@postgres-meta:5432/reproservice_meta?sslmode=disable
       TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/testapp?sslmode=disable
