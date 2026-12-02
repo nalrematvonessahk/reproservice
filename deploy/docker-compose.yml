@@ -114,6 +114,10 @@ services:
       PROXY_ADMIN_URL: "http://proxy:9000"
       ORDERS_URL: "http://orders:8081"
       LISTEN_ADDR: ":7000"
+      # FR07: what this stand is. scripts/stand-up.sh fills STAND_IMAGE_DIGESTS with
+      # the built image ids; with a plain `up` it stays empty and digests are not compared.
+      STAND_PROFILE: "orders-demo"
+      STAND_IMAGE_DIGESTS: ${STAND_IMAGE_DIGESTS:-}
     depends_on:
       postgres-meta:
         condition: service_healthy

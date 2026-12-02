@@ -17,9 +17,33 @@ import (
 type API struct {
 	store *store.Store
 	orch  *Orchestrator
+	stand StandEnvironment
 }
 
-func NewAPI(st *store.Store, orch *Orchestrator) *API { return &API{store: st, orch: orch} }
+func NewAPI(st *store.Store, orch *Orchestrator, stand StandEnvironment) *API {
+	return &API{store: st, orch: orch, stand: stand}
+}
+
+// environmentMatches blocks execution (a run or a reduction's candidate runs) of a
+// version recorded for another environment (FR07) and answers 409 if it does not match.
+func (a *API) environmentMatches(w http.ResponseWriter, sc *schema.Scenario) bool {
+	if ms := compareEnvironment(sc.Environment, a.stand); len(ms) > 0 {
+		writeEnvMismatch(w, "The stand no longer matches this scenario version. Re-import the scenario with ?repin=true to create a new version.", ms)
+		return false
+	}
+	return true
+}
+
+// writeEnvMismatch answers 409 ENVIRONMENT_MISMATCH (FR07) with the standard error
+// envelope plus the list of differing fields.
+func writeEnvMismatch(w http.ResponseWriter, message string, ms []EnvMismatch) {
+	httpx.WriteJSON(w, 409, map[string]any{
+		"code":           "ENVIRONMENT_MISMATCH",
+		"message":        message + " " + describeMismatches(ms),
+		"correlation_id": corrID(),
+		"mismatches":     ms,
+	})
+}
 
 func (a *API) Routes() http.Handler {
 	mux := http.NewServeMux()
@@ -48,6 +72,18 @@ func (a *API) createScenario(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 422, "INVALID_SCENARIO", err.Error(), corrID())
 		return
 	}
+	// FR07: the stored version records the environment it will be replayed in.
+	// Explicit values that differ from this stand are refused unless the caller
+	// explicitly asks for a new version pinned to this stand (?repin=true).
+	pinned, mismatches := pinEnvironment(sc.Environment, a.stand)
+	if len(mismatches) > 0 {
+		if r.URL.Query().Get("repin") != "true" {
+			writeEnvMismatch(w, "The scenario was recorded in a different environment. Import it with ?repin=true to create a version for this stand.", mismatches)
+			return
+		}
+		pinned = repinEnvironment(sc.Environment, a.stand)
+	}
+	sc.Environment = pinned
 	versionID := newID("ver")
 	if err := a.store.CreateScenarioVersion(r.Context(), versionID, sc); err != nil {
 		httpx.WriteError(w, 500, "DB_ERROR", err.Error(), corrID())
@@ -93,6 +129,10 @@ func (a *API) createRun(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, 422, "UNKNOWN_INTERVENTION", "active_intervention_ids contains an id not defined in this scenario version: "+id, corrID())
 			return
 		}
+	}
+
+	if !a.environmentMatches(w, sc) {
+		return
 	}
 
 	if !a.orch.TryAcquire() {
@@ -192,6 +232,10 @@ func (a *API) reduceRun(w http.ResponseWriter, r *http.Request) {
 	case reducer.AlgoDDMin, reducer.AlgoSequential, reducer.AlgoDependencyAware:
 	default:
 		httpx.WriteError(w, 422, "UNKNOWN_ALGORITHM", "algorithm must be ddmin, sequential or dependency_aware", corrID())
+		return
+	}
+
+	if !a.environmentMatches(w, sc) {
 		return
 	}
 

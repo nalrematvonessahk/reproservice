@@ -9,6 +9,10 @@ import (
 
 const SchemaVersion = 1
 
+// SeedHashPlaceholder in a scenario file means "pin to the stand this scenario is
+// imported on" (FR07). Stored scenario versions never contain it.
+const SeedHashPlaceholder = "TO_BE_COMPUTED"
+
 // Selector is the stable replay key for an HTTP interaction, per ADR-002.
 // A random trace ID is intentionally not part of this key.
 type Selector struct {
@@ -39,8 +43,8 @@ func (s Selector) Validate() error {
 type ActionType string
 
 const (
-	ActionDelay                 ActionType = "delay"
-	ActionHTTPError             ActionType = "http_error"
+	ActionDelay                    ActionType = "delay"
+	ActionHTTPError                ActionType = "http_error"
 	ActionDropResponseAfterSuccess ActionType = "drop_response_after_success"
 )
 
@@ -93,6 +97,9 @@ type Environment struct {
 	ImageDigests   map[string]string `json:"image_digests"`
 	SeedID         string            `json:"seed_id"`
 	SeedHash       string            `json:"seed_hash"`
+	// CheckoutTimeoutMs is the business-operation timeout the scenario was recorded
+	// with; 0 in a file means "pin to the stand value on import" (FR07).
+	CheckoutTimeoutMs int `json:"checkout_timeout_ms,omitempty"`
 }
 
 type Budget struct {
