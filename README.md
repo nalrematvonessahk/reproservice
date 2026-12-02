@@ -41,6 +41,8 @@ curl -s -X POST http://127.0.0.1:7000/api/runs -H "Content-Type: application/jso
 curl -s http://127.0.0.1:7000/api/runs/<run_id>
 ```
 
+`scripts/stand-up.sh` вместо `docker compose ... up` дополнительно передаёт контроллеру ID образов стенда, и тогда FR07 сравнивает и digest-ы. С 3 декабря 2026 тестовая сеть `repro-net` объявлена `internal` (NFR01). Если стенд был поднят до этого изменения, один раз выполните `docker compose -f deploy/docker-compose.yml down` (без `-v`, данные сохраняются), иначе контейнеры баз могут остаться в сети без DNS-имени, и контроллер их не найдёт.
+
 Тесты: `go test ./...` (юнит, без стенда) и `go test -tags=integration ./tests/integration/...` (нужен запущенный стенд).
 
 Запуск из CI (FR14, DEMO-40): CLI `reprocli` запускает один сценарий через API контроллера и возвращает разные exit codes для PASS, нарушения инварианта и инфраструктурной ошибки. Собирать бинарник (`go build -o reprocli ./src/cli`), не `go run`: `go run` превращает любой ненулевой код в 1. Контракт кодов, JSON-результат и пример для CI: [src/cli/README.md](src/cli/README.md).
