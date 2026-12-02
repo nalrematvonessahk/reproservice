@@ -142,7 +142,7 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 	// NFR02: headers are forwarded to upstream untouched (masking them here broke the
 	// services' own auth). Secrets stay out of the journal by construction:
 	// schema.Event has no header fields, and the proxy never logs request headers.
-	logicalOp :=r.Header.Get("X-Logical-Operation")
+	logicalOp := r.Header.Get("X-Logical-Operation")
 	source := r.Header.Get("X-Source")
 	runID := r.Header.Get("X-Run-Id")
 	attempt, _ := strconv.Atoi(r.Header.Get("X-Attempt"))
