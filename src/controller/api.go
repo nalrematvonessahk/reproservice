@@ -102,7 +102,7 @@ func (a *API) createScenario(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 500, "DB_ERROR", err.Error(), corrID())
 		return
 	}
-	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "version_id": versionID, "scenario_id": sc.ID})
+	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "version_id": versionID, "scenario_id": sc.ID, "environment": sc.Environment})
 }
 
 type createRunRequest struct {
