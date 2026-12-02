@@ -176,8 +176,12 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// FR04: a delayed request is forwarded after sleeping, and its event carries the
+	// intervention id with result "faulted" so the journal shows the injected delay.
+	actionID, result := "", schema.ResultForwarded
 	if matched && iv.Action.Type == schema.ActionDelay {
 		time.Sleep(time.Duration(iv.Action.DelayMs) * time.Millisecond)
+		actionID, result = iv.ID, schema.ResultFaulted
 	}
 
 	if matched && iv.Action.Type == schema.ActionDropResponseAfterSuccess {
@@ -190,7 +194,7 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 	s.sink.emit(schema.Event{
 		EventID: eventID, RunID: runID, LogicalOperation: logicalOp, Source: source,
 		Target: target, Method: r.Method, NormalizedPath: rest, Attempt: attempt,
-		MonotonicOffsetMs: offset, Phase: schema.PhaseResponse, Result: schema.ResultForwarded,
+		MonotonicOffsetMs: offset, ActionID: actionID, Phase: schema.PhaseResponse, Result: result,
 		StatusCode: status, CreatedAt: time.Now(),
 	})
 }

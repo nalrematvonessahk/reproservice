@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -146,6 +147,122 @@ func TestProxy_SecretsForwardedIntactButNeverRecorded(t *testing.T) {
 		}
 		if strings.Contains(h.logs.String(), canary) {
 			t.Errorf("proxy logs contain secret %s", canary)
+		}
+	}
+}
+
+// countingUpstream replies with status/body and counts how often it was reached.
+func countingUpstream(status int, body string, hits *int32) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(hits, 1)
+		w.WriteHeader(status)
+		io.WriteString(w, body)
+	})
+}
+
+func TestProxy_HTTPErrorSynthesizedWithoutCallingUpstream(t *testing.T) {
+	var hits int32
+	h := newHarness(t, countingUpstream(200, "ok", &hits))
+	iv := schema.Intervention{ID: "err-503", Selector: chargeSelector(), Action: schema.Action{Type: schema.ActionHTTPError, StatusCode: 503}}
+	h.activate(t, iv)
+
+	resp, err := h.do(t, "POST", "/payments/charge", nil)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	resp.Body.Close()
+
+	if resp.StatusCode != 503 {
+		t.Errorf("status = %d, want 503", resp.StatusCode)
+	}
+	if hits := atomic.LoadInt32(&hits); hits != 0 {
+		t.Errorf("upstream was called %d times; the error must be synthesized before upstream (FR04)", hits)
+	}
+	evs := h.waitEvents(t, 1)
+	if len(evs) != 1 {
+		t.Fatalf("events = %d, want 1: %+v", len(evs), evs)
+	}
+	ev := evs[0]
+	if ev.Phase != schema.PhaseFault || ev.Result != schema.ResultFaulted || ev.StatusCode != 503 || ev.ActionID != "err-503" {
+		t.Errorf("event = %+v, want fault/faulted 503 with action err-503", ev)
+	}
+}
+
+func TestProxy_DelayAppliedAndRecorded(t *testing.T) {
+	var hits int32
+	h := newHarness(t, countingUpstream(200, "ok", &hits))
+	iv := schema.Intervention{ID: "slow-120", Selector: chargeSelector(), Action: schema.Action{Type: schema.ActionDelay, DelayMs: 120}}
+	h.activate(t, iv)
+
+	start := time.Now()
+	resp, err := h.do(t, "POST", "/payments/charge", nil)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	resp.Body.Close()
+	if el := time.Since(start); el < 120*time.Millisecond {
+		t.Errorf("elapsed %v, want >= 120ms", el)
+	}
+	if hits := atomic.LoadInt32(&hits); hits != 1 {
+		t.Errorf("upstream hits = %d, want 1", hits)
+	}
+	evs := h.waitEvents(t, 1)
+	found := false
+	for _, ev := range evs {
+		if ev.ActionID == "slow-120" && ev.Result == schema.ResultFaulted && ev.StatusCode == 200 {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no event records the injected delay (action_id slow-120, result faulted, status 200): %+v", evs)
+	}
+}
+
+func TestProxy_DropResponseAfterSuccess(t *testing.T) {
+	var hits int32
+	h := newHarness(t, countingUpstream(200, `{"payment_id":"p-1"}`, &hits))
+	iv := schema.Intervention{ID: "drop-1", Selector: chargeSelector(), Action: schema.Action{Type: schema.ActionDropResponseAfterSuccess}}
+	h.activate(t, iv)
+
+	resp, err := h.do(t, "POST", "/payments/charge", nil)
+	if err == nil {
+		resp.Body.Close()
+		t.Fatalf("caller got a response (status %d); the connection must be closed without one", resp.StatusCode)
+	}
+	if hits := atomic.LoadInt32(&hits); hits != 1 {
+		t.Errorf("upstream hits = %d, want 1 (operation completes upstream, FR05)", hits)
+	}
+	evs := h.waitEvents(t, 2)
+	if len(evs) != 2 {
+		t.Fatalf("events = %d, want 2: %+v", len(evs), evs)
+	}
+	first, drop := evs[0], evs[1]
+	if first.Phase != schema.PhaseResponse || first.Result != schema.ResultForwarded || first.StatusCode != 200 {
+		t.Errorf("first event = %+v, want response/forwarded 200", first)
+	}
+	if drop.Phase != schema.PhaseFault || drop.Result != schema.ResultDropped || drop.ParentEventID != first.EventID || drop.ActionID != "drop-1" {
+		t.Errorf("drop event = %+v, want fault/dropped, parent %s, action drop-1", drop, first.EventID)
+	}
+}
+
+func TestProxy_DropAction_Non2xxRelayedUntouched(t *testing.T) {
+	var hits int32
+	h := newHarness(t, countingUpstream(500, "boom", &hits))
+	iv := schema.Intervention{ID: "drop-1", Selector: chargeSelector(), Action: schema.Action{Type: schema.ActionDropResponseAfterSuccess}}
+	h.activate(t, iv)
+
+	resp, err := h.do(t, "POST", "/payments/charge", nil)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 500 || string(body) != "boom" {
+		t.Errorf("got %d %q, want 500 \"boom\" relayed untouched", resp.StatusCode, body)
+	}
+	for _, ev := range h.waitEvents(t, 1) {
+		if ev.Result == schema.ResultDropped {
+			t.Errorf("unexpected dropped event for a non-2xx upstream reply: %+v", ev)
 		}
 	}
 }
