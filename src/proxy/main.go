@@ -115,20 +115,6 @@ func (s *eventSink) emit(ev schema.Event) {
 	resp.Body.Close()
 }
 
-var sensitiveHeaders = map[string]bool{
-	"authorization": true,
-	"cookie":        true,
-	"set-cookie":    true,
-}
-
-func redact(h http.Header) {
-	for name := range h {
-		if sensitiveHeaders[strings.ToLower(name)] {
-			h.Set(name, "[redacted]")
-		}
-	}
-}
-
 type server struct {
 	routes    map[string]*url.URL
 	run       *activeRun
@@ -153,8 +139,10 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	redact(r.Header)
-	logicalOp := r.Header.Get("X-Logical-Operation")
+	// NFR02: headers are forwarded to upstream untouched (masking them here broke the
+	// services' own auth). Secrets stay out of the journal by construction:
+	// schema.Event has no header fields, and the proxy never logs request headers.
+	logicalOp :=r.Header.Get("X-Logical-Operation")
 	source := r.Header.Get("X-Source")
 	runID := r.Header.Get("X-Run-Id")
 	attempt, _ := strconv.Atoi(r.Header.Get("X-Attempt"))

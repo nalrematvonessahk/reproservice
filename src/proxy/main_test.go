@@ -1,28 +1,10 @@
 package main
 
 import (
-	"net/http"
 	"testing"
 
 	"reproservice/internal/schema"
 )
-
-func TestRedact_MasksSensitiveHeadersOnly(t *testing.T) {
-	h := http.Header{}
-	h.Set("Authorization", "Bearer secret-token")
-	h.Set("Cookie", "session=abc123")
-	h.Set("X-Logical-Operation", "checkout-001")
-	redact(h)
-	if h.Get("Authorization") != "[redacted]" {
-		t.Fatalf("expected Authorization redacted, got %q", h.Get("Authorization"))
-	}
-	if h.Get("Cookie") != "[redacted]" {
-		t.Fatalf("expected Cookie redacted, got %q", h.Get("Cookie"))
-	}
-	if h.Get("X-Logical-Operation") != "checkout-001" {
-		t.Fatalf("non-sensitive header must survive redaction, got %q", h.Get("X-Logical-Operation"))
-	}
-}
 
 func TestParseRoutes_ValidSpec(t *testing.T) {
 	routes, err := parseRoutes("payments=http://payments:8082,inventory=http://inventory:8083")

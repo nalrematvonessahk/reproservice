@@ -234,7 +234,7 @@ func (a *API) exportRun(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, 200, map[string]any{
 		"schema_version": schema.SchemaVersion,
 		"run":            run,
-		"events":         events, // already redacted by the proxy before being logged (NFR02)
+		"events":         events, // events carry no HTTP headers by construction, so no secrets (NFR02)
 	})
 }
 
