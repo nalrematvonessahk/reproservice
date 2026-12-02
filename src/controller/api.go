@@ -45,17 +45,30 @@ func writeEnvMismatch(w http.ResponseWriter, message string, ms []EnvMismatch) {
 	})
 }
 
+type route struct {
+	Pattern string
+	Handler func(*API) http.HandlerFunc
+}
+
+// apiRoutes is the complete list of endpoints (NFR01: nothing here runs compose, SQL
+// or shell commands; routes_test.go pins the list).
+var apiRoutes = []route{
+	{"POST /api/scenarios", func(a *API) http.HandlerFunc { return a.createScenario }},
+	{"POST /api/runs", func(a *API) http.HandlerFunc { return a.createRun }},
+	{"GET /api/runs/{id}", func(a *API) http.HandlerFunc { return a.getRun }},
+	{"GET /api/runs/{id}/events", func(a *API) http.HandlerFunc { return a.listEvents }},
+	{"POST /api/runs/{id}/cancel", func(a *API) http.HandlerFunc { return a.cancelRun }},
+	{"POST /api/runs/{id}/reduce", func(a *API) http.HandlerFunc { return a.reduceRun }},
+	{"GET /api/reductions/{id}", func(a *API) http.HandlerFunc { return a.getReduction }},
+	{"GET /api/runs/{id}/export", func(a *API) http.HandlerFunc { return a.exportRun }},
+	{"POST /internal/runs/{run_id}/events", func(a *API) http.HandlerFunc { return a.ingestEvent }},
+}
+
 func (a *API) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/scenarios", a.createScenario)
-	mux.HandleFunc("POST /api/runs", a.createRun)
-	mux.HandleFunc("GET /api/runs/{id}", a.getRun)
-	mux.HandleFunc("GET /api/runs/{id}/events", a.listEvents)
-	mux.HandleFunc("POST /api/runs/{id}/cancel", a.cancelRun)
-	mux.HandleFunc("POST /api/runs/{id}/reduce", a.reduceRun)
-	mux.HandleFunc("GET /api/reductions/{id}", a.getReduction)
-	mux.HandleFunc("GET /api/runs/{id}/export", a.exportRun)
-	mux.HandleFunc("POST /internal/runs/{run_id}/events", a.ingestEvent)
+	for _, r := range apiRoutes {
+		mux.HandleFunc(r.Pattern, r.Handler(a))
+	}
 	return mux
 }
 
