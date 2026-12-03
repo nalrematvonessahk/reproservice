@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Approved redesign mockup (2026-12-02). Sample data only, no backend. Source of truth for look and layout: see src/web/DESIGN.md. Fonts load from Google Fonts here only; the app self-hosts them. -->
+<title>ReproService Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: tool workspace. Top bar + real 4-step path, then three panes split by rules:
+   faults (cause) | trace lanes + events (story) | event detail + cause chain (evidence). */
+:root {
+  --ink: #1C2127;
+  --ink-2: #48515C;
+  --ink-3: #5F6874;
+  --paper: #F4F5F7;
+  --surface: #FFFFFF;
+  --rule: #D5D9DF;
+  --rule-2: #E7EAEE;
+  --marker: #F2C230;
+  --marker-soft: rgba(242, 194, 48, 0.32);
+  --on-marker: #1C2127;
+  --breach: #B42318;
+  --breach-soft: #FBEAE7;
+  --pass: #1F7A4D;
+  --pass-soft: #E3F2E9;
+  --other: #9A5806;
+  --focus: #2F6FEB;
+  --btn-bg: #1C2127;
+  --btn-fg: #FFFFFF;
+  --lane: #C3C9D1;
+
+  --f-ui: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --f-data: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --t-xs: 13px; --t-s: 14px; --t-m: 15px; --t-l: 18px; --t-xl: 24px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ink: #E6E9ED; --ink-2: #B5BCC5; --ink-3: #959EA9;
+    --paper: #14181D; --surface: #1B2026; --rule: #343B44; --rule-2: #262C33;
+    --marker: #E2B42B; --marker-soft: rgba(226, 180, 43, 0.28); --on-marker: #14181D;
+    --breach: #F2735F; --breach-soft: #3A1E1A; --pass: #5DC08B; --pass-soft: #15301F;
+    --other: #E3A452; --focus: #7AA2FF; --btn-bg: #E6E9ED; --btn-fg: #14181D; --lane: #48515C;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #E6E9ED; --ink-2: #B5BCC5; --ink-3: #959EA9;
+  --paper: #14181D; --surface: #1B2026; --rule: #343B44; --rule-2: #262C33;
+  --marker: #E2B42B; --marker-soft: rgba(226, 180, 43, 0.28); --on-marker: #14181D;
+  --breach: #F2735F; --breach-soft: #3A1E1A; --pass: #5DC08B; --pass-soft: #15301F;
+  --other: #E3A452; --focus: #7AA2FF; --btn-bg: #E6E9ED; --btn-fg: #14181D; --lane: #48515C;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--f-ui);
+  font-size: var(--t-m);
+  line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 24px;
+}
+.shell { max-width: 1440px; margin: 0 auto; background: var(--surface); border: 1px solid var(--rule); }
+code, .mono { font-family: var(--f-data); font-size: 0.86em; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Top bar */
+.top { display: flex; align-items: center; gap: var(--s4); padding: var(--s3) var(--s5); border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: var(--s2); font-weight: 700; font-size: var(--t-l); letter-spacing: -0.01em; }
+.brand svg { display: block; }
+.context { display: flex; gap: var(--s3); align-items: baseline; color: var(--ink-2); font-size: var(--t-s); flex-wrap: wrap; }
+.context strong { color: var(--ink); font-weight: 600; }
+.top .spacer { flex: 1; }
+.verdict-chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: var(--t-s); }
+.v-breach { color: var(--breach); }
+.v-pass { color: var(--pass); }
+.v-run { color: var(--ink-2); }
+.v-infra { color: var(--ink); }
+.btn { border: 1px solid var(--btn-bg); background: var(--btn-bg); color: var(--btn-fg); padding: 7px 14px; border-radius: 6px; font-weight: 600; font-size: var(--t-s); }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--rule); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Steps: a real sequence, so numbered */
+.steps { display: flex; list-style: none; margin: 0; padding: 0 var(--s5); border-bottom: 1px solid var(--rule); overflow-x: auto; }
+.steps li { display: flex; align-items: center; }
+.steps li + li::before { content: ""; width: 40px; height: 1px; background: var(--rule); margin: 0 var(--s2); }
+.steps button { display: flex; align-items: center; gap: var(--s2); background: none; border: 0; padding: var(--s3) 2px; color: var(--ink-3); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.steps .n { width: 22px; height: 22px; border-radius: 50%; border: 1px solid currentColor; display: grid; place-items: center; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.steps .done button { color: var(--ink-2); }
+.steps .done .n { background: var(--ink-2); color: var(--surface); border-color: var(--ink-2); }
+.steps .current button { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.steps .current .n { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.steps button:disabled { cursor: not-allowed; opacity: .6; }
+
+/* Workspace */
+.ws { display: grid; grid-template-columns: 280px minmax(0, 1fr) 340px; min-height: 640px; }
+.pane { padding: var(--s5); min-width: 0; }
+.pane + .pane { border-left: 1px solid var(--rule); }
+.pane-title { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); margin-bottom: var(--s3); }
+.pane-title h2 { font-size: var(--t-m); font-weight: 600; }
+.pane-title .count { color: var(--ink-3); font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
+
+/* Faults list */
+.faults { list-style: none; margin: 0 0 var(--s5); padding: 0; display: grid; gap: var(--s3); }
+.fault { display: grid; grid-template-columns: 18px 1fr; gap: var(--s2); align-items: start; }
+.fault input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--ink); }
+.fault .id { font-family: var(--f-data); font-size: 13px; }
+.fault .act { display: inline-block; margin-top: 2px; font-weight: 600; font-size: var(--t-s); }
+.mark { background: var(--marker); color: var(--on-marker); padding: 0 4px; border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.fault .sel { color: var(--ink-2); font-size: var(--t-xs); margin-top: 2px; }
+.fault .verdict-note { font-size: var(--t-xs); font-weight: 600; margin-top: 4px; }
+.fault.cut .id, .fault.cut .act, .fault.cut .sel { text-decoration: line-through; text-decoration-color: var(--ink-3); color: var(--ink-3); }
+.fault.cut .mark { background: transparent; outline: 1px dashed var(--ink-3); color: var(--ink-3); }
+.fault.kept .verdict-note { color: var(--ink); }
+.fault.cut .verdict-note { color: var(--ink-3); text-decoration: none; }
+.reduced-head { font-size: var(--t-s); margin: 0 0 var(--s3); padding: var(--s2) var(--s3); background: var(--paper); border-left: 3px solid var(--ink); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px var(--s3); font-size: var(--t-s); margin: 0; padding-top: var(--s4); border-top: 1px solid var(--rule-2); }
+.facts dt { color: var(--ink-3); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.linkish { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-size: var(--t-s); margin-top: var(--s4); }
+
+/* Verdict headline */
+.headline { margin-bottom: var(--s5); }
+.headline .state { display: flex; align-items: center; gap: var(--s2); font-weight: 600; font-size: var(--t-s); margin-bottom: 4px; }
+.headline h1 { font-size: var(--t-xl); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; max-width: 34ch; }
+.headline p { margin: 6px 0 0; color: var(--ink-2); font-size: var(--t-s); max-width: 70ch; }
+
+/* Lanes */
+.lanes-wrap { overflow-x: auto; margin: 0 calc(-1 * var(--s2)) var(--s5); }
+.lanes { display: block; width: 100%; min-width: 620px; height: auto; }
+.lanes text { font-family: var(--f-ui); fill: var(--ink-2); }
+.lanes .lane-label { font-weight: 600; fill: var(--ink); font-size: 13px; }
+.lanes .tick { font-family: var(--f-data); font-size: 10px; fill: var(--ink-3); }
+.lanes .ev { cursor: pointer; }
+.lanes .ev:focus { outline: none; }
+.lanes .ev:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
+.lanes .ev.selected .stem { stroke-width: 2.6; }
+
+/* Events table */
+.filters { display: flex; gap: var(--s3); align-items: end; flex-wrap: wrap; margin-bottom: var(--s2); }
+.filters label { display: grid; gap: 2px; font-size: var(--t-xs); color: var(--ink-3); }
+.filters select { font: inherit; font-size: var(--t-s); padding: 5px 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--surface); color: var(--ink); min-width: 130px; }
+.shown { font-size: var(--t-xs); color: var(--ink-3); margin: 0 0 var(--s2); }
+.events { width: 100%; border-collapse: collapse; font-size: var(--t-s); }
+.events th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: var(--t-xs); padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+.events td { padding: 7px 8px; border-bottom: 1px solid var(--rule-2); vertical-align: top; }
+.events tbody tr { cursor: pointer; }
+.events tbody tr:hover { background: var(--paper); }
+.events tbody tr.selected { background: var(--paper); box-shadow: inset 3px 0 0 var(--ink); }
+.events .t { font-family: var(--f-data); font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.events .route { white-space: nowrap; }
+.events .path { font-family: var(--f-data); font-size: 12.5px; }
+.res { font-weight: 600; white-space: nowrap; }
+.res-dropped { color: var(--breach); }
+.res-faulted { color: var(--other); }
+.res-forwarded { color: var(--ink-2); font-weight: 500; }
+
+/* Detail pane */
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px var(--s3); font-size: var(--t-s); margin: 0 0 var(--s5); }
+.kv dt { color: var(--ink-3); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.chain { list-style: none; margin: 0; padding: 0; position: relative; }
+.chain li { position: relative; padding: 0 0 var(--s4) 22px; font-size: var(--t-s); }
+.chain li::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: -2px; width: 1px; background: var(--rule); }
+.chain li:last-child::before { display: none; }
+.chain .dot { position: absolute; left: 1px; top: 4px; width: 11px; height: 11px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink-2); }
+.chain .dot.fault { background: var(--marker); border-color: var(--marker); border-radius: 2px; }
+.chain .dot.breach { border: 0; width: 0; height: 0; border-radius: 0; background: none; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid var(--breach); left: 1px; }
+.chain button { background: none; border: 0; padding: 0; text-align: left; color: var(--ink); }
+.chain button:hover .what { text-decoration: underline; text-underline-offset: 3px; }
+.chain .what { font-weight: 600; display: block; }
+.chain .ref { color: var(--ink-3); font-size: var(--t-xs); }
+.chain .breach-text { color: var(--breach); }
+.sub { font-size: var(--t-s); font-weight: 600; margin: 0 0 var(--s3); }
+.hint { font-size: var(--t-s); color: var(--ink-2); margin: 0 0 var(--s4); }
+
+/* Reduce */
+.trials { width: 100%; border-collapse: collapse; font-size: var(--t-s); margin-bottom: var(--s5); }
+.trials th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: var(--t-xs); padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+.trials td { padding: 8px; border-bottom: 1px solid var(--rule-2); }
+.trials .n { font-variant-numeric: tabular-nums; color: var(--ink-3); width: 2.5em; }
+.trials .set code { margin-right: 6px; }
+.trials .why { color: var(--ink-2); font-size: var(--t-xs); }
+.minimal { display: flex; gap: var(--s5); flex-wrap: wrap; padding: var(--s4) 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin-bottom: var(--s5); }
+.minimal div { display: grid; gap: 2px; }
+.minimal .k { font-size: var(--t-xs); color: var(--ink-3); }
+.minimal .v { font-size: var(--t-l); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Verify */
+.versions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); margin-bottom: var(--s5); }
+.version { padding-top: var(--s3); border-top: 2px solid var(--ink); }
+.version h3 { font-size: var(--t-m); font-weight: 600; }
+.version .digest { color: var(--ink-3); font-size: 12px; margin: 2px 0 var(--s3); overflow-wrap: anywhere; }
+.tally { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: var(--s2); }
+.tally span { width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; border-radius: 3px; }
+.tally .f { background: var(--breach-soft); color: var(--breach); }
+.tally .p { background: var(--pass-soft); color: var(--pass); }
+.counts { font-size: var(--t-s); font-variant-numeric: tabular-nums; margin: 0; }
+.counts b { font-weight: 600; }
+.conclusion { font-size: var(--t-s); padding: var(--s3) var(--s4); background: var(--pass-soft); color: var(--ink); border-left: 3px solid var(--pass); margin: 0 0 var(--s5); }
+
+/* Export */
+.export-list { list-style: none; margin: 0 0 var(--s4); padding: 0; display: grid; gap: 6px; font-size: var(--t-s); }
+.export-list li { display: flex; gap: var(--s2); }
+.export-list .ok { color: var(--pass); font-weight: 700; }
+pre.json { background: var(--paper); border: 1px solid var(--rule); padding: var(--s4); border-radius: 4px; font-family: var(--f-data); font-size: 12.5px; line-height: 1.55; overflow: auto; max-height: 340px; margin: 0 0 var(--s4); color: var(--ink); }
+.row { display: flex; gap: var(--s2); flex-wrap: wrap; }
+
+/* Empty / infra */
+.loader { max-width: 620px; padding: var(--s6) var(--s5); }
+.loader h1 { font-size: var(--t-xl); font-weight: 600; margin-bottom: var(--s2); }
+.loader p { color: var(--ink-2); margin: 0 0 var(--s5); }
+.examples { display: grid; gap: 0; margin-bottom: var(--s5); border-top: 1px solid var(--rule); }
+.example { display: grid; grid-template-columns: 1fr auto; gap: var(--s3); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
+.example .d { color: var(--ink-2); font-size: var(--t-s); }
+textarea { width: 100%; min-height: 120px; font-family: var(--f-data); font-size: 13px; padding: var(--s3); border: 1px solid var(--rule); border-radius: 4px; background: var(--surface); color: var(--ink); resize: vertical; }
+.infra { border: 1px solid var(--ink); padding: var(--s4); margin-bottom: var(--s5); }
+.infra h2 { font-size: var(--t-l); font-weight: 600; margin-bottom: 6px; display: flex; gap: var(--s2); align-items: center; }
+.infra p { margin: 0 0 var(--s3); font-size: var(--t-s); color: var(--ink-2); }
+
+/* Mockup-only switcher */
+.mock { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; max-width: 1440px; margin: var(--s3) auto 0; font-size: var(--t-xs); color: var(--ink-3); }
+.mock button { background: none; border: 1px solid var(--rule); color: var(--ink-2); padding: 4px 10px; border-radius: 4px; font-size: var(--t-xs); }
+.mock button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
+
+@media (max-width: 1180px) {
+  .ws { grid-template-columns: 260px minmax(0, 1fr); }
+  .ws > .detail { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--rule); }
+}
+@media (max-width: 760px) {
+  body { padding-block: 0 16px; }
+  .shell { border-left: 0; border-right: 0; margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); }
+  .top { padding: var(--s3) var(--s4); }
+  .context { width: 100%; order: 3; }
+  .steps { padding: 0 var(--s4); }
+  .steps li + li::before { width: 12px; margin: 0 4px; }
+  .ws { grid-template-columns: 1fr; }
+  .pane { padding: var(--s4); }
+  .pane + .pane { border-left: 0; border-top: 1px solid var(--rule); }
+  .ws > .detail { grid-column: auto; }
+  .versions { grid-template-columns: 1fr; }
+  .events thead { display: none; }
+  .events tr { display: grid; grid-template-columns: 64px 1fr; gap: 0 var(--s2); padding: 6px 0; border-bottom: 1px solid var(--rule-2); }
+  .events td { border: 0; padding: 2px 0; }
+  .events td.t { grid-row: span 3; text-align: left; }
+  .faults-pane details:not([open]) .faults-body { display: none; }
+}
+@media (min-width: 761px) { .faults-pane summary { pointer-events: none; list-style: none; } .faults-pane summary::-webkit-details-marker { display: none; } }
+@media (pointer: coarse) { .btn, .filters select, .steps button { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@keyframes drawin { from { opacity: 0; } to { opacity: 1; } }
+.lanes .ev.fresh { animation: drawin .5s ease-out; }
+</style>
+
+<div class="shell">
+  <header class="top">
+    <div class="brand">
+      <svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true">
+        <rect x="9" y="0" width="6" height="18" rx="1" fill="var(--marker)"/>
+        <line x1="0" y1="3" x2="22" y2="3" stroke="var(--ink)" stroke-width="2"/>
+        <line x1="0" y1="9" x2="22" y2="9" stroke="var(--ink)" stroke-width="2"/>
+        <line x1="0" y1="15" x2="22" y2="15" stroke="var(--ink)" stroke-width="2"/>
+      </svg>
+      ReproService
+    </div>
+    <div class="context" id="context"></div>
+    <div class="spacer"></div>
+    <span id="verdictChip" class="verdict-chip"></span>
+    <div class="row" id="topActions"></div>
+  </header>
+  <ol class="steps" id="steps"></ol>
+  <div class="ws" id="ws"></div>
+</div>
+<div class="mock" role="group" aria-label="Mockup states">
+  <span>Mockup with sample data from multi-fault-demo. States:</span>
+  <button data-mode="result" aria-pressed="true">Original failure</button>
+  <button data-mode="running">Running</button>
+  <button data-mode="empty">No scenario</button>
+  <button data-mode="infra">Infra error</button>
+</div>
+
+<script>
+const FAULTS = [
+  { id: "fault-1", act: "Drop response after success", sel: "orders → payments  POST /charge  attempt 1", op: "checkout-002" },
+  { id: "fault-2-decoy", act: "Delay 50 ms", sel: "orders → inventory  POST /reserve  attempt 1", op: "checkout-002" },
+];
+const EV = [
+  { id: "ev-01", t: 12, phase: "request", result: "forwarded", src: "orders", dst: "payments", m: "POST", p: "/charge", a: 1 },
+  { id: "ev-02", t: 15, phase: "request", result: "faulted", src: "orders", dst: "inventory", m: "POST", p: "/reserve", a: 1, action: "fault-2-decoy", hold: 50 },
+  { id: "ev-03", t: 58, phase: "response", result: "dropped", src: "orders", dst: "payments", m: "POST", p: "/charge", a: 1, status: 200 },
+  { id: "ev-04", t: 58, phase: "fault", result: "dropped", src: "orders", dst: "payments", m: "POST", p: "/charge", a: 1, action: "fault-1", parent: "ev-03" },
+  { id: "ev-05", t: 118, phase: "response", result: "forwarded", src: "orders", dst: "inventory", m: "POST", p: "/reserve", a: 1, status: 200 },
+  { id: "ev-06", t: 1062, phase: "request", result: "forwarded", src: "orders", dst: "payments", m: "POST", p: "/charge", a: 2 },
+  { id: "ev-07", t: 1101, phase: "response", result: "forwarded", src: "orders", dst: "payments", m: "POST", p: "/charge", a: 2, status: 200 },
+];
+const VIOLATION_T = 1130;
+const LANES = ["orders", "payments", "inventory"];
+const STEPS = ["Run", "Reduce", "Verify fix", "Export"];
+
+const state = { mode: "result", step: 0, selected: "ev-04", fSvc: "", fPhase: "", fRes: "" };
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const reducedOn = () => state.mode === "result" && state.step >= 1;
+
+const GLYPH = {
+  breach: '<svg width="12" height="11" viewBox="0 0 12 11" aria-hidden="true"><path d="M6 0 L12 11 L0 11 Z" fill="var(--breach)"/></svg>',
+  pass: '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="var(--pass)" stroke-width="2"/></svg>',
+  run: '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="var(--ink-3)" stroke-width="2" stroke-dasharray="3 2.2"/></svg>',
+  infra: '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2 L10 10 M10 2 L2 10" stroke="var(--ink)" stroke-width="2.2"/></svg>',
+};
+
+function renderTop() {
+  const ctx = $("#context");
+  const chip = $("#verdictChip");
+  const act = $("#topActions");
+  if (state.mode === "empty") {
+    ctx.innerHTML = '<span>No scenario loaded</span>';
+    chip.innerHTML = ""; act.innerHTML = "";
+    return;
+  }
+  ctx.innerHTML = '<span><strong>multi-fault-demo</strong></span><span>invariant <strong>payment_exactly_once</strong></span><span class="mono">version 7c1e9a</span>';
+  if (state.mode === "running") {
+    chip.className = "verdict-chip v-run"; chip.innerHTML = GLYPH.run + " Running, 4 events so far";
+    act.innerHTML = '<button class="btn ghost">Cancel run</button>';
+  } else if (state.mode === "infra") {
+    chip.className = "verdict-chip v-infra"; chip.innerHTML = GLYPH.infra + " Infra error";
+    act.innerHTML = '<button class="btn">Run again</button>';
+  } else if (state.step === 2) {
+    chip.className = "verdict-chip v-pass"; chip.innerHTML = GLYPH.pass + " Not observed in 10 of 10 runs";
+    act.innerHTML = '<button class="btn ghost">Start a different run</button>';
+  } else {
+    chip.className = "verdict-chip v-breach"; chip.innerHTML = GLYPH.breach + " Original failure reproduced";
+    act.innerHTML = '<button class="btn ghost">Start a different run</button>';
+  }
+}
+
+function renderSteps() {
+  const ol = $("#steps");
+  const enabled = state.mode === "result";
+  const cur = state.mode === "result" ? state.step : 0;
+  ol.innerHTML = STEPS.map((s, i) => {
+    const cls = !enabled ? (i === 0 && state.mode !== "empty" ? "current" : "") : i < cur ? "done" : i === cur ? "current" : "";
+    const dis = !enabled && !(i === 0 && state.mode !== "empty");
+    return `<li class="${cls}"><button data-step="${i}" ${dis ? "disabled" : ""} ${cls === "current" ? 'aria-current="step"' : ""}><span class="n">${i + 1}</span>${s}</button></li>`;
+  }).join("");
+}
+
+function faultsPane() {
+  const reduced = reducedOn();
+  const items = FAULTS.map((f) => {
+    const kept = f.id === "fault-1";
+    const cls = reduced ? (kept ? "kept" : "cut") : "";
+    const note = reduced ? `<div class="verdict-note">${kept ? "Needed: removing it makes the failure disappear" : "Not needed: failure reproduces without it"}</div>` : "";
+    return `<li class="fault ${cls}">
+      <input type="checkbox" id="cb-${f.id}" ${reduced && !kept ? "" : "checked"} ${state.mode === "running" || reduced ? "disabled" : ""} aria-label="Apply ${f.id}">
+      <label for="cb-${f.id}">
+        <span class="id">${f.id}</span><br>
+        <span class="act"><span class="mark">${f.act}</span></span>
+        <div class="sel">${esc(f.sel)}</div>${note}
+      </label></li>`;
+  }).join("");
+  const head = reduced ? '<p class="reduced-head">Reduced to <b>1 of 2</b> faults in 6 runs</p>' : "";
+  return `<section class="pane faults-pane" aria-labelledby="faults-h"><details open><summary>
+      <div class="pane-title"><h2 id="faults-h">Faults</h2><span class="count">${reduced ? "1 of 2 needed" : "2 of 2 applied"}</span></div></summary>
+      <div class="faults-body">${head}<ul class="faults">${items}</ul>
+      <dl class="facts">
+        <dt>Operation</dt><dd>checkout-002</dd>
+        <dt>Invariant</dt><dd>payment_exactly_once</dd>
+        <dt>Budget</dt><dd>100 runs, 600 s</dd>
+        <dt>Seed</dt><dd class="mono">seed-001</dd>
+        <dt>Profile</dt><dd>orders-demo</dd>
+      </dl>
+      <button class="linkish">Load another scenario</button></div></details></section>`;
+}
+
+/* ---------- trace lanes ---------- */
+function lanesSVG(events, opts = {}) {
+  const W = 760, L = 96, R = 736, laneY = { orders: 36, payments: 92, inventory: 148 }, axisY = 184, H = 206;
+  const tMax = 1200;
+  // Piecewise scale: first 160 ms get half the width, rest compressed, so the
+  // dense opening and the retry 1 s later both stay readable. Ticks follow the same scale.
+  const x = (t) => t <= 160 ? L + (t / 160) * (R - L) * 0.5 : L + (R - L) * 0.5 + ((t - 160) / (tMax - 160)) * (R - L) * 0.5;
+  const reduced = reducedOn();
+  let g = "";
+  // lanes
+  for (const n of LANES) {
+    g += `<line x1="${L - 6}" y1="${laneY[n]}" x2="${R}" y2="${laneY[n]}" stroke="var(--lane)" stroke-width="1"/>`;
+    g += `<text class="lane-label" x="0" y="${laneY[n] + 4}">${n}</text>`;
+  }
+  // axis
+  g += `<line x1="${L}" y1="${axisY}" x2="${R}" y2="${axisY}" stroke="var(--rule)"/>`;
+  for (const t of [0, 40, 80, 120, 160, 500, 800, 1100]) {
+    g += `<line x1="${x(t)}" y1="${axisY}" x2="${x(t)}" y2="${axisY + 4}" stroke="var(--ink-3)"/>`;
+    g += `<text class="tick" x="${x(t)}" y="${axisY + 16}" text-anchor="middle">${t}</text>`;
+  }
+  g += `<text class="tick" x="${R}" y="${axisY - 6}" text-anchor="end">ms</text>`;
+  // scale break marker
+  g += `<path d="M${x(160) - 4} ${axisY + 3} l4 -6 M${x(160)} ${axisY + 3} l4 -6" stroke="var(--ink-3)"/>`;
+  // retry gap annotation
+  if (!opts.partial) {
+    g += `<line x1="${x(58)}" y1="${laneY.orders - 18}" x2="${x(1062)}" y2="${laneY.orders - 18}" stroke="var(--ink-3)" stroke-dasharray="2 3"/>`;
+    g += `<text x="${(x(58) + x(1062)) / 2}" y="${laneY.orders - 22}" text-anchor="middle" font-size="11">orders waits 1 s for the lost reply, then retries</text>`;
+  }
+  for (const e of events) {
+    const xs = x(e.t);
+    const yS = laneY[e.src], yD = laneY[e.dst];
+    const sel = state.selected === e.id ? " selected" : "";
+    let mark = "";
+    if (e.phase === "request") {
+      const color = "var(--ink-2)";
+      if (e.hold) {
+        const decoyCut = reduced;
+        mark += decoyCut
+          ? `<rect x="${xs}" y="${yD - 9}" width="${x(e.t + e.hold) - xs}" height="18" fill="none" stroke="var(--ink-3)" stroke-dasharray="3 2"/>`
+          : `<rect x="${xs}" y="${yD - 9}" width="${x(e.t + e.hold) - xs}" height="18" fill="var(--marker-soft)" stroke="var(--marker)"/>`;
+        mark += `<text x="${(xs + x(e.t + e.hold)) / 2}" y="${yD + 22}" text-anchor="middle" font-size="11">${decoyCut ? "delay not needed" : "+50 ms delay"}</text>`;
+      }
+      mark += `<line class="stem" x1="${xs}" y1="${yS}" x2="${xs}" y2="${yD - 5}" stroke="${color}" stroke-width="1.5"/>`;
+      mark += `<path d="M${xs - 4} ${yD - 9} L${xs} ${yD - 2} L${xs + 4} ${yD - 9} Z" fill="${color}"/>`;
+      mark += `<circle cx="${xs}" cy="${yS}" r="3" fill="${color}"/>`;
+    } else if (e.phase === "response" && e.result === "dropped") {
+      // drawn as part of the fault event
+      continue;
+    } else if (e.phase === "fault") {
+      const mid = (yS + yD) / 2;
+      mark += `<rect x="${xs - 9}" y="${yS - 2}" width="18" height="${yD - yS + 4}" fill="var(--marker)" rx="2"/>`;
+      mark += `<line class="stem" x1="${xs}" y1="${yD}" x2="${xs}" y2="${mid}" stroke="var(--on-marker)" stroke-width="1.5"/>`;
+      mark += `<path d="M${xs - 5} ${mid - 5} L${xs + 5} ${mid + 5} M${xs + 5} ${mid - 5} L${xs - 5} ${mid + 5}" stroke="var(--on-marker)" stroke-width="2"/>`;
+      mark += `<text x="${xs + 14}" y="${mid + 4}" font-size="11" font-weight="600" style="fill:var(--ink)">200 dropped</text>`;
+    } else {
+      const color = "var(--ink-2)";
+      mark += `<line class="stem" x1="${xs}" y1="${yD}" x2="${xs}" y2="${yS + 5}" stroke="${color}" stroke-width="1.5" stroke-dasharray="4 2"/>`;
+      mark += `<path d="M${xs - 4} ${yS + 9} L${xs} ${yS + 2} L${xs + 4} ${yS + 9} Z" fill="${color}"/>`;
+    }
+    const top = Math.min(yS, yD) - 10, h = Math.abs(yD - yS) + 20;
+    const label = `${e.id}, ${e.t} ms, ${e.phase} ${e.result}, ${e.src} to ${e.dst} ${e.m} ${e.p}`;
+    g += `<g class="ev${sel}${opts.fresh === e.id ? " fresh" : ""}" data-ev="${e.id}" tabindex="0" role="button" aria-label="${esc(label)}">
+      <rect class="hit" x="${xs - 11}" y="${top}" width="22" height="${h}" fill="transparent" ${sel ? 'stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 2"' : ""}/>${mark}</g>`;
+  }
+  if (!opts.partial) {
+    const xv = x(VIOLATION_T);
+    g += `<path d="M${xv} ${laneY.orders - 8} L${xv + 7} ${laneY.orders + 5} L${xv - 7} ${laneY.orders + 5} Z" fill="var(--breach)"/>`;
+    g += `<text x="${xv - 12}" y="${laneY.orders + 22}" text-anchor="end" font-size="11" font-weight="600" style="fill:var(--breach)">charged twice</text>`;
+  } else {
+    const xn = x(opts.now);
+    g += `<line x1="${xn}" y1="10" x2="${xn}" y2="${axisY}" stroke="var(--ink-3)" stroke-dasharray="1 3"/>`;
+    g += `<text class="tick" x="${xn + 4}" y="14">now ${opts.now} ms</text>`;
+  }
+  return `<div class="lanes-wrap"><svg class="lanes" viewBox="0 0 ${W} ${H}" role="group" aria-label="Trace lanes: requests between services over time">${g}</svg></div>`;
+}
+
+function resultCell(e) {
+  const txt = e.phase === "fault" ? `fault: ${e.result}` : e.result;
+  const extra = e.status ? ` <span class="mono">${e.status}</span>` : "";
+  const mk = e.action ? ` <span class="mark">${e.action}</span>` : "";
+  return `<span class="res res-${e.result}">${txt}</span>${extra}${mk}`;
+}
+
+function eventsTable(events) {
+  const svc = [...new Set(events.flatMap((e) => [e.src, e.dst]))];
+  const phases = [...new Set(events.map((e) => e.phase))];
+  const results = [...new Set(events.map((e) => e.result))];
+  const opt = (arr, v, all) => `<option value="">${all}</option>` + arr.map((a) => `<option ${a === v ? "selected" : ""}>${a}</option>`).join("");
+  const vis = events.filter((e) => (!state.fSvc || e.src === state.fSvc || e.dst === state.fSvc) && (!state.fPhase || e.phase === state.fPhase) && (!state.fRes || e.result === state.fRes));
+  const rows = vis.map((e) => `<tr data-ev="${e.id}" class="${state.selected === e.id ? "selected" : ""}" tabindex="0">
+      <td class="t">${e.t} ms</td>
+      <td class="route">${e.src} → ${e.dst}</td>
+      <td><span class="path">${e.m} ${e.p}</span> <span style="color:var(--ink-3)">attempt ${e.a}</span></td>
+      <td>${e.phase}</td>
+      <td>${resultCell(e)}</td></tr>`).join("");
+  return `<div class="pane-title"><h2>Events</h2></div>
+    <div class="filters">
+      <label>Service<select id="fSvc">${opt(svc, state.fSvc, "All services")}</select></label>
+      <label>Phase<select id="fPhase">${opt(phases, state.fPhase, "All phases")}</select></label>
+      <label>Result<select id="fRes">${opt(results, state.fRes, "All results")}</select></label>
+      <button class="btn ghost" id="clearF" ${vis.length === events.length ? "disabled" : ""}>Clear filters</button>
+    </div>
+    <p class="shown" aria-live="polite">Showing ${vis.length} of ${events.length} events</p>
+    <table class="events"><thead><tr><th style="text-align:right">Time</th><th>Route</th><th>Request</th><th>Phase</th><th>Result</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No events match these filters.</td></tr>'}</tbody></table>`;
+}
+
+function centerRun() {
+  return `<section class="pane center">
+    <div class="headline">
+      <div class="state v-breach">${GLYPH.breach} Original failure</div>
+      <h1>Order ord-7781 was charged twice</h1>
+      <p>payment_exactly_once failed at 1130 ms. Run <span class="mono">r-5e21</span> finished in 1.2 s with 2 faults applied.</p>
+    </div>
+    ${lanesSVG(EV)}
+    ${eventsTable(EV)}
+  </section>`;
+}
+
+function centerRunning() {
+  const evs = EV.slice(0, 4);
+  return `<section class="pane center">
+    <div class="headline">
+      <div class="state v-run">${GLYPH.run} Running</div>
+      <h1>Waiting for checkout-002 to finish</h1>
+      <p>Events appear on the lanes as the proxy records them. The verdict comes after the invariant check.</p>
+    </div>
+    ${lanesSVG(evs, { partial: true, now: 640, fresh: "ev-04" })}
+    ${eventsTable(evs)}
+  </section>`;
+}
+
+function centerReduce() {
+  const T = [
+    ["fault-1, fault-2-decoy", "breach", "Original failure", "Baseline: the full set"],
+    ["fault-1", "breach", "Original failure", "Still fails without the delay"],
+    ["fault-2-decoy", "pass", "Pass", "The delay alone does nothing"],
+    ["fault-1", "breach", "Original failure", "Confirmation 1 of 3"],
+    ["fault-1", "breach", "Original failure", "Confirmation 2 of 3"],
+    ["fault-1", "breach", "Original failure", "Confirmation 3 of 3"],
+  ];
+  const rows = T.map((r, i) => `<tr><td class="n">${i + 1}</td><td class="set">${r[0].split(", ").map((c) => `<code>${c}</code>`).join("")}</td>
+    <td><span class="verdict-chip ${r[1] === "pass" ? "v-pass" : "v-breach"}">${GLYPH[r[1]]} ${r[2]}</span></td><td class="why">${r[3]}</td></tr>`).join("");
+  return `<section class="pane center">
+    <div class="headline">
+      <div class="state">Reduced with ddmin</div>
+      <h1>One fault is enough: drop the 200 from payments</h1>
+      <p>The 50 ms delay on inventory does not affect the failure. The smaller set reproduced it in 3 of 3 confirmation runs.</p>
+    </div>
+    <div class="minimal">
+      <div><span class="k">Faults kept</span><span class="v">1 of 2</span></div>
+      <div><span class="k">Runs used</span><span class="v">6 of 100</span></div>
+      <div><span class="k">Confirmed</span><span class="v">3 of 3</span></div>
+      <div><span class="k">Time</span><span class="v">7.4 s</span></div>
+    </div>
+    <div class="pane-title"><h2>Runs tried</h2></div>
+    <table class="trials"><thead><tr><th>#</th><th>Faults applied</th><th>Outcome</th><th>What it shows</th></tr></thead><tbody>${rows}</tbody></table>
+    ${lanesSVG(EV)}
+  </section>`;
+}
+
+function tally(n, kind) {
+  return `<div class="tally" aria-hidden="true">${Array.from({ length: n }, () => kind === "f" ? '<span class="f">▲</span>' : '<span class="p">○</span>').join("")}</div>`;
+}
+function centerVerify() {
+  return `<section class="pane center">
+    <div class="headline">
+      <div class="state v-pass">${GLYPH.pass} Original failure not observed</div>
+      <h1>Version 2 did not double-charge in 10 runs</h1>
+      <p>Both versions ran 10 times with only fault-1 applied, same seed and stand profile.</p>
+    </div>
+    <div class="versions">
+      <div class="version">
+        <h3>Before the fix, version 1</h3>
+        <div class="digest mono">orders sha256:3be1f0c94a…e27d</div>
+        ${tally(10, "f")}
+        <p class="counts"><b>10</b> original failure, <b>0</b> pass</p>
+      </div>
+      <div class="version">
+        <h3>After the fix, version 2</h3>
+        <div class="digest mono">orders sha256:9a07c2d5be…41f0</div>
+        ${tally(10, "p")}
+        <p class="counts"><b>0</b> original failure, <b>10</b> pass</p>
+      </div>
+    </div>
+    <p class="conclusion">ORIGINAL_FAILURE 10/10 before the change, PASS 10/10 after it. This is evidence for these 20 runs only, not proof that the defect is gone.</p>
+  </section>`;
+}
+
+function centerExport() {
+  const json = `{
+  "schema_version": 1,
+  "run": {
+    "run_id": "r-5e21",
+    "scenario_id": "multi-fault-demo",
+    "state": "COMPLETED",
+    "outcome": "ORIGINAL_FAILURE",
+    "active_intervention_ids": ["fault-1", "fault-2-decoy"]
+  },
+  "events": [ 7 events ],
+  "scenario": { "id": "multi-fault-demo", "interventions": [ 2 ] },
+  "reduction": {
+    "algorithm": "ddmin",
+    "accepted_intervention_ids": ["fault-1"],
+    "runs_used": 6,
+    "confirmed": true
+  }
+}`;
+  return `<section class="pane center">
+    <div class="headline">
+      <div class="state">Ready to export</div>
+      <h1>Evidence for run r-5e21</h1>
+      <p>One JSON file that someone else can load to reproduce the failure on their own stand.</p>
+    </div>
+    <ul class="export-list">
+      <li><span class="ok">✓</span> Run result and outcome</li>
+      <li><span class="ok">✓</span> All 7 proxy events</li>
+      <li><span class="ok">✓</span> Scenario with both faults</li>
+      <li><span class="ok">✓</span> Reduction to fault-1, confirmed 3 of 3</li>
+      <li><span class="ok">✓</span> Secret headers removed by the controller</li>
+    </ul>
+    <pre class="json">${esc(json)}</pre>
+    <div class="row"><button class="btn">Download JSON</button><button class="btn ghost">Copy to clipboard</button></div>
+  </section>`;
+}
+
+function detailPane() {
+  const e = EV.find((x) => x.id === state.selected) || EV[3];
+  const iv = e.action ? FAULTS.find((f) => f.id === e.action) : null;
+  const ivTxt = iv ? `<dt>Fault</dt><dd><span class="mark">${iv.act}</span><br><span class="mono">${iv.id}</span></dd>` : "";
+  const parent = e.parent ? `<dt>Swallowed</dt><dd><button class="linkish" style="margin:0" data-ev="${e.parent}">response ${e.parent}</button></dd>` : "";
+  const chain = state.mode === "running" ? "" : `
+    <h3 class="sub">Why the invariant failed</h3>
+    <ol class="chain">
+      <li><span class="dot fault"></span><button data-ev="ev-04"><span class="what">fault-1 dropped the 200 from payments</span><span class="ref">58 ms, ev-04</span></button></li>
+      <li><span class="dot"></span><button data-ev="ev-03"><span class="what">payments had already charged the card</span><span class="ref">58 ms, ev-03, status 200</span></button></li>
+      <li><span class="dot"></span><button data-ev="ev-06"><span class="what">orders timed out and retried</span><span class="ref">1062 ms, ev-06, attempt 2</span></button></li>
+      <li><span class="dot"></span><button data-ev="ev-07"><span class="what">payments charged again</span><span class="ref">1101 ms, ev-07, status 200</span></button></li>
+      <li><span class="dot breach"></span><span class="what breach-text">payment_exactly_once failed</span><span class="ref">2 charges for order ord-7781</span></li>
+    </ol>`;
+  return `<aside class="pane detail" aria-labelledby="detail-h">
+    <div class="pane-title"><h2 id="detail-h">Event ${e.id}</h2><span class="count">${e.t} ms</span></div>
+    <dl class="kv">
+      <dt>Route</dt><dd>${e.src} → ${e.dst}</dd>
+      <dt>Request</dt><dd class="mono">${e.m} ${e.p}</dd>
+      <dt>Attempt</dt><dd>${e.a}</dd>
+      <dt>Phase</dt><dd>${e.phase}</dd>
+      <dt>Result</dt><dd>${resultCell({ ...e, action: null })}</dd>
+      ${ivTxt}${parent}
+      <dt>Selector</dt><dd class="mono">checkout-002 / ${e.src}→${e.dst} / ${e.m} ${e.p} / ${e.a}</dd>
+    </dl>
+    ${chain}
+  </aside>`;
+}
+
+function emptyView() {
+  return `<section class="pane loader" style="grid-column:1/-1">
+    <h1>Load a failure scenario</h1>
+    <p>A scenario lists the faults to inject and the invariant to check. Start from an example or paste your own.</p>
+    <div class="examples">
+      <div class="example"><div><b>multi-fault-demo</b><div class="d">Lost payment reply plus a harmless delay. Shows reduction.</div></div><button class="btn">Load</button></div>
+      <div class="example"><div><b>scenario.example</b><div class="d">One dropped response on POST /charge.</div></div><button class="btn ghost">Load</button></div>
+    </div>
+    <label for="paste" style="display:block;font-size:var(--t-s);font-weight:600;margin-bottom:6px">Scenario JSON</label>
+    <textarea id="paste" placeholder='{ "schema_version": 1, "id": "…" }'></textarea>
+    <div class="row" style="margin-top:var(--s3)"><button class="btn">Validate and load</button><button class="btn ghost">Upload file</button></div>
+  </section>`;
+}
+
+function infraView() {
+  return `<section class="pane center">
+    <div class="infra" role="alert">
+      <h2>${GLYPH.infra} The stand did not start, so nothing was tested</h2>
+      <p>payments did not pass its health check within 30 s. This is not a result for the scenario.</p>
+      <dl class="kv" style="margin-bottom:var(--s3)"><dt>Code</dt><dd class="mono">STAND_RESET_FAILED</dd><dt>Correlation id</dt><dd class="mono">c-41b7e0d2</dd></dl>
+      <div class="row"><button class="btn">Run again</button><button class="btn ghost">Copy error details</button></div>
+    </div>
+    <p class="hint">If it fails again, check <span class="mono">docker compose ps</span> for the payments container.</p>
+  </section>`;
+}
+
+function render() {
+  renderTop(); renderSteps();
+  const ws = $("#ws");
+  if (state.mode === "empty") ws.innerHTML = emptyView();
+  else if (state.mode === "infra") ws.innerHTML = faultsPane() + infraView() + `<aside class="pane detail"><div class="pane-title"><h2>Event detail</h2></div><p class="hint">No events were recorded because the run never started.</p></aside>`;
+  else if (state.mode === "running") ws.innerHTML = faultsPane() + centerRunning() + detailPane();
+  else ws.innerHTML = faultsPane() + [centerRun, centerReduce, centerVerify, centerExport][state.step]() + detailPane();
+  document.querySelectorAll(".mock button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === state.mode)));
+}
+
+document.addEventListener("click", (ev) => {
+  const evEl = ev.target.closest("[data-ev]");
+  if (evEl) { state.selected = evEl.dataset.ev; render(); return; }
+  const st = ev.target.closest("[data-step]");
+  if (st && !st.disabled) { state.step = +st.dataset.step; render(); return; }
+  const m = ev.target.closest("[data-mode]");
+  if (m) { state.mode = m.dataset.mode; state.step = 0; state.selected = m.dataset.mode === "running" ? "ev-02" : "ev-04"; render(); return; }
+  if (ev.target.id === "clearF") { state.fSvc = state.fPhase = state.fRes = ""; render(); }
+});
+document.addEventListener("keydown", (ev) => {
+  const el = ev.target.closest && ev.target.closest("[data-ev]");
+  if (el && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); state.selected = el.dataset.ev; render(); const again = document.querySelector(`[data-ev="${el.dataset.ev}"]`); again && again.focus(); }
+});
+document.addEventListener("change", (ev) => {
+  if (ev.target.id === "fSvc") state.fSvc = ev.target.value;
+  if (ev.target.id === "fPhase") state.fPhase = ev.target.value;
+  if (ev.target.id === "fRes") state.fRes = ev.target.value;
+  render();
+});
+render();
+</script>
+
