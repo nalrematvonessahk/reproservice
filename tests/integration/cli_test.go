@@ -38,6 +38,9 @@ func cliBaseURL() string {
 func cliBuild(t *testing.T) string {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "reprocli")
+	if runtime.GOOS == "windows" {
+		bin += ".exe" // go build -o writes the name as given; exec needs the extension
+	}
 	if out, err := exec.Command("go", "build", "-o", bin, "reproservice/src/cli").CombinedOutput(); err != nil {
 		t.Fatalf("go build reprocli: %v\n%s", err, out)
 	}
@@ -164,6 +167,21 @@ func cliScenario(t *testing.T, name string, body []byte) string {
 		t.Fatal(err)
 	}
 	return p
+}
+
+// TestCLI_BuildProducesRunnableBinary checks that the binary cliBuild writes is the one
+// exec.Command can start (DEMO-65: without .exe it is not found on Windows). It needs no
+// stand: `run` without -scenario is a usage error decided before any HTTP call.
+func TestCLI_BuildProducesRunnableBinary(t *testing.T) {
+	bin := cliBuild(t)
+	if runtime.GOOS == "windows" && filepath.Ext(bin) != ".exe" {
+		t.Fatalf("built %q without the .exe suffix", bin)
+	}
+	err := exec.Command(bin, "run").Run()
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.ExitCode() != 64 {
+		t.Fatalf("running %s: %v, want exit 64 (USAGE_ERROR)", bin, err)
+	}
 }
 
 func TestCLI_FR14_ExitCodesAgainstStand(t *testing.T) {
