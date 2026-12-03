@@ -1,0 +1,33 @@
+{
+  "started_at": "2026-12-02T19:34:36Z",
+  "rate_per_path": 100,
+  "duration": "1m0s",
+  "direct": {
+    "n": 6000,
+    "p50_ms": 1.048,
+    "p95_ms": 1.57,
+    "p99_ms": 2.242,
+    "errors": 0
+  },
+  "proxied": {
+    "n": 6000,
+    "p50_ms": 5.325,
+    "p95_ms": 7.472,
+    "p99_ms": 9.532,
+    "errors": 0
+  },
+  "direct_url": "http://payments:8082/healthz",
+  "proxied_url": "http://proxy:9000/payments/healthz",
+  "run_id_header": "overhead-probe",
+  "added_p95_ms": 5.902,
+  "target_ms": 20,
+  "target_met": true,
+  "machine": {
+    "goos": "linux",
+    "goarch": "amd64",
+    "num_cpu": 18,
+    "cpu_model": "Intel(R) Core(TM) Ultra 5 125H",
+    "docker_version": "29.4.3",
+    "note": "Docker Desktop on Windows 11 Pro, Intel Core Ultra 5 125H, 15.4 GB RAM; tool runs in a container on the stand network"
+  }
+}

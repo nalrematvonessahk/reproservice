@@ -17,21 +17,58 @@ import (
 type API struct {
 	store *store.Store
 	orch  *Orchestrator
+	stand StandEnvironment
 }
 
-func NewAPI(st *store.Store, orch *Orchestrator) *API { return &API{store: st, orch: orch} }
+func NewAPI(st *store.Store, orch *Orchestrator, stand StandEnvironment) *API {
+	return &API{store: st, orch: orch, stand: stand}
+}
+
+// environmentMatches blocks execution (a run or a reduction's candidate runs) of a
+// version recorded for another environment (FR07) and answers 409 if it does not match.
+func (a *API) environmentMatches(w http.ResponseWriter, sc *schema.Scenario) bool {
+	if ms := compareEnvironment(sc.Environment, a.stand); len(ms) > 0 {
+		writeEnvMismatch(w, "The stand no longer matches this scenario version. Re-import the scenario with ?repin=true to create a new version.", ms)
+		return false
+	}
+	return true
+}
+
+// writeEnvMismatch answers 409 ENVIRONMENT_MISMATCH (FR07) with the standard error
+// envelope plus the list of differing fields.
+func writeEnvMismatch(w http.ResponseWriter, message string, ms []EnvMismatch) {
+	httpx.WriteJSON(w, 409, map[string]any{
+		"code":           "ENVIRONMENT_MISMATCH",
+		"message":        message + " " + describeMismatches(ms),
+		"correlation_id": corrID(),
+		"mismatches":     ms,
+	})
+}
+
+type route struct {
+	Pattern string
+	Handler func(*API) http.HandlerFunc
+}
+
+// apiRoutes is the complete list of endpoints (NFR01: nothing here runs compose, SQL
+// or shell commands; routes_test.go pins the list).
+var apiRoutes = []route{
+	{"POST /api/scenarios", func(a *API) http.HandlerFunc { return a.createScenario }},
+	{"POST /api/runs", func(a *API) http.HandlerFunc { return a.createRun }},
+	{"GET /api/runs/{id}", func(a *API) http.HandlerFunc { return a.getRun }},
+	{"GET /api/runs/{id}/events", func(a *API) http.HandlerFunc { return a.listEvents }},
+	{"POST /api/runs/{id}/cancel", func(a *API) http.HandlerFunc { return a.cancelRun }},
+	{"POST /api/runs/{id}/reduce", func(a *API) http.HandlerFunc { return a.reduceRun }},
+	{"GET /api/reductions/{id}", func(a *API) http.HandlerFunc { return a.getReduction }},
+	{"GET /api/runs/{id}/export", func(a *API) http.HandlerFunc { return a.exportRun }},
+	{"POST /internal/runs/{run_id}/events", func(a *API) http.HandlerFunc { return a.ingestEvent }},
+}
 
 func (a *API) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/scenarios", a.createScenario)
-	mux.HandleFunc("POST /api/runs", a.createRun)
-	mux.HandleFunc("GET /api/runs/{id}", a.getRun)
-	mux.HandleFunc("GET /api/runs/{id}/events", a.listEvents)
-	mux.HandleFunc("POST /api/runs/{id}/cancel", a.cancelRun)
-	mux.HandleFunc("POST /api/runs/{id}/reduce", a.reduceRun)
-	mux.HandleFunc("GET /api/reductions/{id}", a.getReduction)
-	mux.HandleFunc("GET /api/runs/{id}/export", a.exportRun)
-	mux.HandleFunc("POST /internal/runs/{run_id}/events", a.ingestEvent)
+	for _, r := range apiRoutes {
+		mux.HandleFunc(r.Pattern, r.Handler(a))
+	}
 	return mux
 }
 
@@ -48,12 +85,24 @@ func (a *API) createScenario(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 422, "INVALID_SCENARIO", err.Error(), corrID())
 		return
 	}
+	// FR07: the stored version records the environment it will be replayed in.
+	// Explicit values that differ from this stand are refused unless the caller
+	// explicitly asks for a new version pinned to this stand (?repin=true).
+	pinned, mismatches := pinEnvironment(sc.Environment, a.stand)
+	if len(mismatches) > 0 {
+		if r.URL.Query().Get("repin") != "true" {
+			writeEnvMismatch(w, "The scenario was recorded in a different environment. Import it with ?repin=true to create a version for this stand.", mismatches)
+			return
+		}
+		pinned = repinEnvironment(sc.Environment, a.stand)
+	}
+	sc.Environment = pinned
 	versionID := newID("ver")
 	if err := a.store.CreateScenarioVersion(r.Context(), versionID, sc); err != nil {
 		httpx.WriteError(w, 500, "DB_ERROR", err.Error(), corrID())
 		return
 	}
-	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "version_id": versionID, "scenario_id": sc.ID})
+	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "version_id": versionID, "scenario_id": sc.ID, "environment": sc.Environment})
 }
 
 type createRunRequest struct {
@@ -93,6 +142,10 @@ func (a *API) createRun(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, 422, "UNKNOWN_INTERVENTION", "active_intervention_ids contains an id not defined in this scenario version: "+id, corrID())
 			return
 		}
+	}
+
+	if !a.environmentMatches(w, sc) {
+		return
 	}
 
 	if !a.orch.TryAcquire() {
@@ -195,6 +248,10 @@ func (a *API) reduceRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !a.environmentMatches(w, sc) {
+		return
+	}
+
 	if !a.orch.TryAcquire() {
 		httpx.WriteError(w, 409, "STAND_BUSY", "another run is currently using the stand", corrID())
 		return
@@ -234,7 +291,7 @@ func (a *API) exportRun(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, 200, map[string]any{
 		"schema_version": schema.SchemaVersion,
 		"run":            run,
-		"events":         events, // already redacted by the proxy before being logged (NFR02)
+		"events":         events, // events carry no HTTP headers by construction, so no secrets (NFR02)
 	})
 }
 

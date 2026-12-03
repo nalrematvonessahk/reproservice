@@ -60,7 +60,14 @@ func main() {
 	sut := NewSUTClient(envDefault("ORDERS_URL", "http://localhost:8081"))
 
 	orch := NewOrchestrator(st, rn, or, px, sut)
-	api := NewAPI(st, orch)
+	stand, err := standFromEnv(rn.SeedHash(), os.Getenv)
+	if err != nil {
+		log.Fatalf("controller: %v", err)
+	}
+	if len(stand.ImageDigests) == 0 {
+		log.Printf("controller: image digests unknown: started without STAND_IMAGE_DIGESTS; FR07 digest check disabled")
+	}
+	api := NewAPI(st, orch, stand)
 
 	mux := http.NewServeMux()
 	mux.Handle("/", api.Routes())

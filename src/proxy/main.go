@@ -115,20 +115,6 @@ func (s *eventSink) emit(ev schema.Event) {
 	resp.Body.Close()
 }
 
-var sensitiveHeaders = map[string]bool{
-	"authorization": true,
-	"cookie":        true,
-	"set-cookie":    true,
-}
-
-func redact(h http.Header) {
-	for name := range h {
-		if sensitiveHeaders[strings.ToLower(name)] {
-			h.Set(name, "[redacted]")
-		}
-	}
-}
-
 type server struct {
 	routes    map[string]*url.URL
 	run       *activeRun
@@ -153,7 +139,9 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	redact(r.Header)
+	// NFR02: headers are forwarded to upstream untouched (masking them here broke the
+	// services' own auth). Secrets stay out of the journal by construction:
+	// schema.Event has no header fields, and the proxy never logs request headers.
 	logicalOp := r.Header.Get("X-Logical-Operation")
 	source := r.Header.Get("X-Source")
 	runID := r.Header.Get("X-Run-Id")
@@ -188,8 +176,12 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// FR04: a delayed request is forwarded after sleeping, and its event carries the
+	// intervention id with result "faulted" so the journal shows the injected delay.
+	actionID, result := "", schema.ResultForwarded
 	if matched && iv.Action.Type == schema.ActionDelay {
 		time.Sleep(time.Duration(iv.Action.DelayMs) * time.Millisecond)
+		actionID, result = iv.ID, schema.ResultFaulted
 	}
 
 	if matched && iv.Action.Type == schema.ActionDropResponseAfterSuccess {
@@ -202,7 +194,7 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 	s.sink.emit(schema.Event{
 		EventID: eventID, RunID: runID, LogicalOperation: logicalOp, Source: source,
 		Target: target, Method: r.Method, NormalizedPath: rest, Attempt: attempt,
-		MonotonicOffsetMs: offset, Phase: schema.PhaseResponse, Result: schema.ResultForwarded,
+		MonotonicOffsetMs: offset, ActionID: actionID, Phase: schema.PhaseResponse, Result: result,
 		StatusCode: status, CreatedAt: time.Now(),
 	})
 }

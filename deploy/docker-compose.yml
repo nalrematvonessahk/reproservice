@@ -1,10 +1,18 @@
 # Local Docker Compose test stand (docs/07-architecture.md "Границы системы").
 # Only the controller is published to the host, and only on 127.0.0.1 (NFR01).
-# Everything else is reachable only inside the isolated "repro-net" network.
+# Everything else is reachable only inside the internal "repro-net" network, which
+# has no route out; the controller alone also joins "repro-edge" for its port.
 name: reproservice
 
 networks:
   repro-net:
+    driver: bridge
+    # NFR01: no route out of the test network. Services, databases and the proxy only
+    # talk to each other; tests/integration/isolation_test.go checks it.
+    internal: true
+  repro-edge:
+    # The only network with a host route; only the controller joins it, so that its
+    # port can be published to 127.0.0.1.
     driver: bridge
 
 services:
@@ -114,6 +122,10 @@ services:
       PROXY_ADMIN_URL: "http://proxy:9000"
       ORDERS_URL: "http://orders:8081"
       LISTEN_ADDR: ":7000"
+      # FR07: what this stand is. scripts/stand-up.sh fills STAND_IMAGE_DIGESTS with
+      # the built image ids; with a plain `up` it stays empty and digests are not compared.
+      STAND_PROFILE: "orders-demo"
+      STAND_IMAGE_DIGESTS: ${STAND_IMAGE_DIGESTS:-}
     depends_on:
       postgres-meta:
         condition: service_healthy
@@ -123,4 +135,4 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:7000:7000" # NFR01: host-reachable only from localhost
-    networks: [repro-net]
+    networks: [repro-net, repro-edge]
