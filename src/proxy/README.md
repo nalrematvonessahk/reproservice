@@ -18,3 +18,4 @@ HTTP interception и scheduler; владелец Tamerlan.
   - `drop_response_after_success` даёт два события со связью `parent_event_id`;
   - ответ upstream не из диапазона 2xx передаётся без изменений.
 - **NFR04.** Накладные расходы прокси измерены, см. `tests/overhead/README.md`.
+- **FR13, порядок запросов.** Запрос вмешательства с `depends_on` удерживается, пока предшественники не выполнятся в этом запуске, но не дольше `DEPENDENCY_HOLD_MS` (по умолчанию 2000 мс). Не дождался — уходит без сбоя, событие `result: "held"`, а `DELETE .../activate` возвращает `blocked`; контроллер ставит INAPPLICABLE. Тесты: `dag_test.go`. Подробности: VERIFICATION.md.

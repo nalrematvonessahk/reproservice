@@ -52,7 +52,7 @@ func TestProxyClient_Deactivate_MissingFiredIsError(t *testing.T) {
 				w.Write([]byte(body))
 			}))
 			defer srv.Close()
-			if got, err := NewProxyClient(srv.URL).Deactivate("r1"); err == nil {
+			if got, _, err := NewProxyClient(srv.URL).Deactivate("r1"); err == nil {
 				t.Fatalf("expected an error, got counts %v", got)
 			}
 		})
@@ -62,7 +62,7 @@ func TestProxyClient_Deactivate_MissingFiredIsError(t *testing.T) {
 			w.Write([]byte(`{"status":"deactivated","fired":{}}`))
 		}))
 		defer srv.Close()
-		got, err := NewProxyClient(srv.URL).Deactivate("r1")
+		got, _, err := NewProxyClient(srv.URL).Deactivate("r1")
 		if err != nil || got == nil || len(got) != 0 {
 			t.Fatalf("got %v, %v", got, err)
 		}
@@ -72,9 +72,19 @@ func TestProxyClient_Deactivate_MissingFiredIsError(t *testing.T) {
 			w.Write([]byte(`{"status":"deactivated","fired":{"a":1,"b":0}}`))
 		}))
 		defer srv.Close()
-		got, err := NewProxyClient(srv.URL).Deactivate("r1")
-		if err != nil || got["a"] != 1 || got["b"] != 0 {
-			t.Fatalf("got %v, %v", got, err)
+		got, blocked, err := NewProxyClient(srv.URL).Deactivate("r1")
+		if err != nil || got["a"] != 1 || got["b"] != 0 || len(blocked) != 0 {
+			t.Fatalf("got %v %v, %v", got, blocked, err)
+		}
+	})
+	t.Run("blocked counts are decoded (FR13)", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte(`{"status":"deactivated","fired":{"a":1,"b":1},"blocked":{"b":1}}`))
+		}))
+		defer srv.Close()
+		_, blocked, err := NewProxyClient(srv.URL).Deactivate("r1")
+		if err != nil || blocked["b"] != 1 {
+			t.Fatalf("got %v, %v", blocked, err)
 		}
 	})
 }

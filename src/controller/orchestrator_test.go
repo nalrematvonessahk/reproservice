@@ -215,20 +215,20 @@ func (w *world) Activate(runID string, ivs []schema.Intervention) error {
 	return nil
 }
 
-func (w *world) Deactivate(runID string) (map[string]int, error) {
+func (w *world) Deactivate(runID string) (map[string]int, map[string]int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.deactivateCount[runID]++
 	w.note("deactivate")
 	act := w.active[runID]
 	if w.fired != nil {
-		return w.fired(runID, act), nil
+		return w.fired(runID, act), nil, nil
 	}
 	m := map[string]int{}
 	for _, id := range act {
 		m[id] = 1
 	}
-	return m, nil
+	return m, nil, nil
 }
 
 // ---- sutAPI ----
@@ -359,7 +359,7 @@ func TestClassify(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, detail := classify(tc.checkout, tc.timedOut, tc.a, tc.active, tc.fired)
+			got, detail := classify(tc.checkout, tc.timedOut, tc.a, tc.active, tc.fired, nil)
 			if got != tc.want {
 				t.Fatalf("outcome=%s (%s), want %s", got, detail, tc.want)
 			}
@@ -373,6 +373,27 @@ func TestClassify(t *testing.T) {
 	}
 }
 
+// FR13: an intervention whose request was released without the fault because its
+// predecessor did not execute first did not run as defined, so the run is
+// INAPPLICABLE even though the selector matched once -- and the detail says why.
+func TestClassify_BlockedByUnexecutedPredecessorIsInapplicable(t *testing.T) {
+	ok := oracle.EvaluatePaymentExactlyOnce(1)
+	dup := oracle.EvaluatePaymentExactlyOnce(2)
+	once := map[string]int{"a": 1, "b": 1}
+	for _, a := range []schema.Assertion{ok, dup} {
+		got, detail := classify(nil, false, a, []string{"a", "b"}, once, map[string]int{"b": 1})
+		if got != schema.OutcomeInapplicable || !strings.Contains(detail, "intervention b") || !strings.Contains(detail, "predecessor") {
+			t.Fatalf("got %s %q", got, detail)
+		}
+	}
+	if got, _ := classify(nil, true, dup, []string{"a", "b"}, once, map[string]int{"b": 1}); got != schema.OutcomeTimeout {
+		t.Fatalf("TIMEOUT still has precedence, got %s", got)
+	}
+	if got, _ := classify(nil, false, ok, []string{"a", "b"}, once, map[string]int{"b": 0, "zzz": 3}); got != schema.OutcomePass {
+		t.Fatalf("zero or non-active blocked entries change nothing, got %s", got)
+	}
+}
+
 func TestClassify_TimeoutNeverOriginalFailure_Exhaustive(t *testing.T) {
 	for _, a := range []schema.Assertion{
 		oracle.EvaluatePaymentExactlyOnce(0), oracle.EvaluatePaymentExactlyOnce(1),
@@ -380,7 +401,7 @@ func TestClassify_TimeoutNeverOriginalFailure_Exhaustive(t *testing.T) {
 	} {
 		for _, fired := range []map[string]int{nil, {"a": 1}, {"a": 2}} {
 			for _, err := range []error{nil, errors.New("x")} {
-				got, _ := classify(err, true, a, []string{"a"}, fired)
+				got, _ := classify(err, true, a, []string{"a"}, fired, nil)
 				if got != schema.OutcomeTimeout {
 					t.Fatalf("timedOut=true must give TIMEOUT, got %s (a=%+v fired=%v err=%v)", got, a, fired, err)
 				}
