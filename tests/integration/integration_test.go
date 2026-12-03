@@ -17,11 +17,20 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
 
-const base = "http://127.0.0.1:7000"
+// base is the controller URL for the API helpers below. REPRO_CONTROLLER_URL overrides
+// it, as for the CLI tests: on macOS AirPlay holds 127.0.0.1:7000, so the stand is
+// published on 7100 with deploy/compose.local-port.yml.
+var base = func() string {
+	if u := os.Getenv("REPRO_CONTROLLER_URL"); u != "" {
+		return strings.TrimRight(u, "/")
+	}
+	return "http://127.0.0.1:7000"
+}()
 
 func postJSON(t *testing.T, path string, body []byte) (int, map[string]any) {
 	t.Helper()

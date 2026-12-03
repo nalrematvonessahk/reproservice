@@ -228,7 +228,7 @@ An engineer uses a browser to control the platform. The controller launches only
 
 VALIDATING → RESETTING → READY → RUNNING → ASSERTING → COMPLETED. Active states may transition to CANCELLED or INFRA_ERROR. A completed run separately records PASS, ORIGINAL_FAILURE, OTHER_FAILURE, TIMEOUT or INAPPLICABLE. TIMEOUT is not the original failure unless it matches a predefined timing invariant with the same ID.
 
-Reset removes only the test volume owned by that run; unrelated containers are untouched. The seed hash and health checks are verified before execution. Users select predefined fixture and assertion IDs rather than arbitrary shell commands or SQL.
+Reset restores the test database to its seed state: one transaction truncates the three application tables (orders, payments, inventory_reservations) and runs the fixed seed file. No Docker volume is recreated; the test-database schema, the metadata database and the containers are outside the reset. The shipped seed defines an empty, deterministic baseline. The seed hash (a hash of the seed file's bytes, not of the database state) is checked before the reset; row counts and health checks are verified after it, before execution. Users select predefined fixture and assertion IDs rather than arbitrary shell commands or SQL.
 
 ## Event model and stable matching
 

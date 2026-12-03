@@ -227,7 +227,7 @@ func TestCLI_FR14_ExitCodesAgainstStand(t *testing.T) {
 	t.Run("externally cancelled run exits 14", func(t *testing.T) {
 		p := cliStart(t, bin, slowPath)
 		runID := p.waitCreated(t)
-		// Not postJSON: that helper targets the fixed :7000, which on macOS is AirPlay.
+		// Cancel through the same controller URL the CLI under test uses.
 		resp, err := http.Post(cliBaseURL()+"/api/runs/"+runID+"/cancel", "application/json", nil)
 		if err != nil {
 			t.Fatal(err)
