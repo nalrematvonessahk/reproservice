@@ -21,7 +21,7 @@ interface FakeRun {
 }
 
 function startFakeController(
-  opts: { eventsNull?: boolean; reduceDelayMs?: number; exportStatus?: number; failRunPolls?: number; cancelNotRunning?: boolean; failFinalEvents?: number } = {}
+  opts: { eventsNull?: boolean; reduceDelayMs?: number; exportStatus?: number; failRunPolls?: number; cancelNotRunning?: boolean; failFinalEvents?: number; envMismatch?: boolean } = {}
 ) {
   let failPolls = opts.failRunPolls ?? 0;
   let failEvents = opts.failFinalEvents ?? 0;
@@ -47,7 +47,14 @@ function startFakeController(
     const path = url.pathname;
     const method = init?.method ?? "GET";
     calls.push(`${method} ${path}${url.search}`);
-    if (method === "POST" && path === "/api/scenarios") return j({ schema_version: 1, version_id: `ver-${++versions}`, scenario_id: "multi-fault-demo" });
+    if (method === "POST" && path === "/api/scenarios") {
+      const repin = url.searchParams.get("repin") === "true";
+      if (opts.envMismatch && !repin) {
+        return j({ code: "ENVIRONMENT_MISMATCH", message: "The scenario was recorded in a different environment.", correlation_id: "corr-env", mismatches: [{ field: "seed_hash", pinned: "sha256:old", actual: "sha256:stand" }] }, 409);
+      }
+      const environment = { compose_profile: "orders-demo", seed_id: "seed-001", seed_hash: "sha256:stand", checkout_timeout_ms: 15000, image_digests: {} };
+      return j({ schema_version: 1, version_id: `ver-${++versions}`, scenario_id: "multi-fault-demo", environment });
+    }
     if (method === "POST" && path === "/api/runs") {
       const body = JSON.parse(String(init?.body));
       const existing = runs.find((r) => r.key === body.idempotency_key);
@@ -382,5 +389,21 @@ describe("main workflow", () => {
     await click("Reset");
     expect(text()).toContain("No scenario loaded");
     expect(button("Export JSON")).toBeUndefined();
+  });
+  it("explains an environment mismatch on import and loads the version pinned to the stand", async () => {
+    const { calls } = startFakeController({ envMismatch: true });
+    await act(async () => { root.render(<App />); });
+    await choose("example-select", "multi-fault");
+    await click(/Validate & load scenario/);
+    await waitFor(() => !!container.querySelector(".mismatch-table"), "mismatch table");
+    expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/ENVIRONMENT_MISMATCH/);
+    expect(text()).toContain("sha256:old");
+    expect(text()).toContain("sha256:stand");
+    expect(button("Start run")).toBeUndefined();
+    await click("Import for this stand");
+    await waitFor(() => !!button("Start run"), "Start run button after the import");
+    expect(calls).toContain("POST /api/scenarios?repin=true");
+    expect(text()).toContain("sha256:stand");
+    expect(container.querySelector(".mismatch-table")).toBeNull();
   });
 });

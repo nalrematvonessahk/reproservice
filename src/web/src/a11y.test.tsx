@@ -5,6 +5,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import EventTimeline from "./components/EventTimeline";
+import EnvironmentMismatch from "./components/EnvironmentMismatch";
 import ExportPanel from "./components/ExportPanel";
 import ReductionPanel from "./components/ReductionPanel";
 import RunPanel from "./components/RunPanel";
@@ -103,4 +104,20 @@ describe("axe-core", () => {
     await screen.findByRole("region", { name: "Export JSON preview" });
     expect(await violations(container)).toEqual([]);
   });
+describe("environment mismatch", () => {
+  it("has no axe violations with the table and the import action", async () => {
+    const { container } = render(
+      <EnvironmentMismatch
+        onRepin={() => undefined}
+        error={{
+          code: "ENVIRONMENT_MISMATCH",
+          message: "different environment",
+          correlation_id: "c",
+          mismatches: [{ field: "seed_hash", pinned: "a", actual: "" }],
+        }}
+      />
+    );
+    expect(await violations(container)).toEqual([]);
+  });
+});
 });

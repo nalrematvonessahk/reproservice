@@ -97,4 +97,38 @@ describe("<RunPanel/>", () => {
     await userEvent.type(screen.getByLabelText("Idempotency key"), "x");
     expect(props.onIdempotencyKeyChange).toHaveBeenCalledWith("key-1x");
   });
+  it("shows the environment the version is pinned to", () => {
+    setup({
+      scenario: {
+        ...scenarioFixture,
+        environment: {
+          compose_profile: "orders-demo",
+          seed_id: "seed-001",
+          seed_hash: "sha256:abc",
+          checkout_timeout_ms: 15000,
+          image_digests: { orders: "sha256:1", payments: "sha256:2" },
+        },
+      },
+    });
+    expect(screen.getByText("sha256:abc")).toBeInTheDocument();
+    expect(screen.getByText("15000 ms")).toBeInTheDocument();
+    expect(screen.getByText("2 pinned")).toBeInTheDocument();
+  });
+
+  it("offers a re-import when the stand no longer matches the version", async () => {
+    const onRepin = vi.fn();
+    setup({
+      onRepin,
+      runError: {
+        code: "ENVIRONMENT_MISMATCH",
+        message: "The stand no longer matches this scenario version.",
+        correlation_id: "c",
+        mismatches: [{ field: "compose_profile", pinned: "orders-demo", actual: "orders-v2" }],
+      },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("ENVIRONMENT_MISMATCH");
+    expect(screen.getByText("orders-v2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Import for this stand" }));
+    expect(onRepin).toHaveBeenCalledTimes(1);
+  });
 });

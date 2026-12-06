@@ -4,6 +4,7 @@ import type { ErrorView } from "../api";
 import { normalizeScenario } from "../scenario";
 import { BUILTIN_EXAMPLES } from "../examples";
 import type { Scenario } from "../types";
+import EnvironmentMismatch from "./EnvironmentMismatch";
 
 interface Props {
   onLoaded: (scenario: Scenario, versionId: string) => void;
@@ -25,7 +26,7 @@ export default function ScenarioPanel({ onLoaded, disabled }: Props) {
     }
   }
 
-  async function handleLoad() {
+  async function handleLoad(repin = false) {
     setError(null);
     let parsed: unknown;
     try {
@@ -44,8 +45,9 @@ export default function ScenarioPanel({ onLoaded, disabled }: Props) {
     }
     setBusy(true);
     try {
-      const res = await createScenario(parsed);
-      onLoaded(normalizeScenario(parsed), res.version_id);
+      const res = await createScenario(parsed, { repin });
+      const pinned = res.environment ? { ...(parsed as object), environment: res.environment } : parsed;
+      onLoaded(normalizeScenario(pinned), res.version_id);
     } catch (e) {
       setError(describeError(e));
     } finally {
@@ -95,12 +97,16 @@ export default function ScenarioPanel({ onLoaded, disabled }: Props) {
           Upload file
           <input id="scenario-upload" type="file" accept=".json,application/json" onChange={handleUpload} disabled={disabled} />
         </label>
-        <button onClick={handleLoad} disabled={busy || disabled}>
+        <button onClick={() => handleLoad()} disabled={busy || disabled}>
           {busy ? "Validating..." : "Validate & load scenario"}
         </button>
       </div>
 
-      {error && (
+      {error && error.code === "ENVIRONMENT_MISMATCH" && (
+        <EnvironmentMismatch error={error} onRepin={() => handleLoad(true)} repinBusy={busy} />
+      )}
+
+      {error && error.code !== "ENVIRONMENT_MISMATCH" && (
         <div className="banner banner-error" role="alert">
           <strong>{error.code}</strong>
           <p>{error.message}</p>

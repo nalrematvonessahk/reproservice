@@ -28,6 +28,10 @@ export default function EventTimeline({ events, scenario }: Props) {
   const intervention = selected?.action_id
     ? scenario?.interventions.find((iv) => iv.id === selected.action_id) ?? null
     : null;
+  const interventionById = useMemo(
+    () => new Map((scenario?.interventions ?? []).map((iv) => [iv.id, iv])),
+    [scenario]
+  );
   const parentOfSelected = selected?.parent_event_id ? byId.get(selected.parent_event_id) ?? null : null;
 
   if (events.length === 0) {
@@ -109,6 +113,9 @@ export default function EventTimeline({ events, scenario }: Props) {
               {ev.source} &rarr; {ev.target} &middot; {ev.method} {ev.normalized_path} &middot; attempt {ev.attempt}
               {ev.status_code ? ` · ${ev.status_code}` : ""}
               {ev.action_id && <span className="muted"> &middot; action {ev.action_id}</span>}
+              {ev.result === "faulted" && interventionById.get(ev.action_id ?? "")?.action.type === "delay" && (
+                <span> &middot; delayed {interventionById.get(ev.action_id ?? "")?.action.delay_ms ?? 0}ms</span>
+              )}
             </span>
           </button>
         ))}
@@ -158,6 +165,15 @@ export default function EventTimeline({ events, scenario }: Props) {
                   ) : (
                     <span className="muted">not defined in the loaded scenario</span>
                   )}
+                </dd>
+              </>
+            )}
+            {selected.result === "faulted" && selected.phase === "response" && intervention?.action.type === "delay" && (
+              <>
+                <dt>fault effect</dt>
+                <dd>
+                  The request was held for {intervention.action.delay_ms ?? 0}ms and then forwarded; the status{" "}
+                  {selected.status_code ?? "n/a"} is the upstream's real answer.
                 </dd>
               </>
             )}

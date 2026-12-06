@@ -30,6 +30,7 @@ export interface Environment {
   image_digests?: Record<string, string>;
   seed_id: string;
   seed_hash?: string;
+  checkout_timeout_ms?: number;
 }
 
 export interface Budget {
@@ -139,9 +140,16 @@ export function isTerminalState(state: RunState | string | null | undefined): bo
   return state != null && (TERMINAL_STATES as readonly string[]).includes(state);
 }
 
+export interface EnvMismatch {
+  field: string;
+  pinned: string;
+  actual: string;
+}
+
 export interface ApiErrorBody {
   code: string;
   message: string;
   field?: string;
   correlation_id: string;
+  mismatches?: EnvMismatch[];
 }
