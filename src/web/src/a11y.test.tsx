@@ -8,7 +8,13 @@ import EventTimeline from "./components/EventTimeline";
 import EnvironmentMismatch from "./components/EnvironmentMismatch";
 import ExportPanel from "./components/ExportPanel";
 import ReductionPanel from "./components/ReductionPanel";
-import RunPanel from "./components/RunPanel";
+import DetailPane from "./components/DetailPane";
+import FaultsPane from "./components/FaultsPane";
+import Headline from "./components/Headline";
+import RunAlerts from "./components/RunAlerts";
+import StepStrip from "./components/StepStrip";
+import TopBar from "./components/TopBar";
+import TraceLanes from "./components/TraceLanes";
 import { ev, run, scenarioFixture } from "./fixtures";
 import type { ReduceResult } from "./types";
 
@@ -59,37 +65,68 @@ describe("axe-core", () => {
     expect(await violations(container)).toEqual([]);
   });
 
-  it("finds no violations in the run panel with a finished run and its raw JSON", async () => {
+  it("finds no violations in the faults pane with a reduction applied", async () => {
     const { container } = render(
-      <RunPanel
+      <FaultsPane
         scenario={scenarioFixture}
-        versionId="ver-1"
         activeIds={new Set(["drop-payments-response"])}
         onToggleIntervention={() => {}}
         idempotencyKey="k"
         onIdempotencyKeyChange={() => {}}
         onStart={() => {}}
-        onCancel={() => {}}
         starting={false}
         run={run({ outcome: "ORIGINAL_FAILURE" })}
-        runError={{ code: "STAND_BUSY", message: "busy", correlation_id: "c" }}
-        notice="replay"
+        reduction={reduction}
+        locked={false}
+        onLoadAnother={() => {}}
       />
+    );
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it("finds no violations in the top bar, steps, headline and alerts of a finished run", async () => {
+    const finished = run({ outcome: "ORIGINAL_FAILURE" });
+    const { container } = render(
+      <>
+        <TopBar scenario={scenarioFixture} versionId="ver-1" run={finished} eventCount={3} locked={false} onCancel={() => {}} onNewRun={() => {}} onRunAgain={() => {}} />
+        <StepStrip step={0} available={[true, true, true, true]} onStep={() => {}} />
+        <RunAlerts notice="replay" error={{ code: "STAND_BUSY", message: "busy", correlation_id: "c" }} />
+        <Headline scenario={scenarioFixture} run={finished} eventCount={3} activeCount={2} locked={false} onRunAgain={() => {}} />
+      </>
+    );
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it("finds no violations in the infra error block", async () => {
+    const { container } = render(
+      <Headline scenario={scenarioFixture} run={run({ state: "INFRA_ERROR", outcome: undefined, stop_reason: "health_check_failed" })} eventCount={0} activeCount={2} locked={false} onRunAgain={() => {}} />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("The stand did not start, so nothing was tested");
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it("finds no violations in the trace lanes and the detail pane with a selected fault", async () => {
+    const events = [
+      ev("e1", { phase: "request", monotonic_offset_ms: 10 }),
+      ev("e2", { phase: "response", status_code: 200, monotonic_offset_ms: 20 }),
+      ev("e3", { phase: "fault", result: "dropped", action_id: "drop-payments-response", parent_event_id: "e2", monotonic_offset_ms: 20 }),
+      ev("e4", { phase: "request", attempt: 2, monotonic_offset_ms: 1000 }),
+    ];
+    const finished = run({ outcome: "ORIGINAL_FAILURE" });
+    const { container } = render(
+      <>
+        <TraceLanes events={events} interventions={scenarioFixture.interventions} selectedId="e3" onSelect={() => {}} outcome="ORIGINAL_FAILURE" />
+        <EventTimeline events={events} scenario={scenarioFixture} selectedId="e3" onSelect={() => {}} />
+        <DetailPane event={events[2]} events={events} scenario={scenarioFixture} run={finished} onSelect={() => {}} />
+      </>
     );
     screen.getByRole("button", { name: "Show raw run JSON" }).click();
     expect(await violations(container)).toEqual([]);
   });
 
-  it("finds no violations in the timeline with a selected event", async () => {
-    const events = [ev("e1"), ev("e2", { phase: "fault", result: "dropped", action_id: "drop-payments-response", parent_event_id: "e1" })];
-    const { container } = render(<EventTimeline events={events} scenario={scenarioFixture} />);
-    screen.getByRole("button", { name: /fault\/dropped/ }).click();
-    expect(await violations(container)).toEqual([]);
-  });
-
   it("finds no violations in the reduction panel with a result", async () => {
     const { container } = render(
-      <ReductionPanel run={run({ outcome: "ORIGINAL_FAILURE" })} onReduce={() => {}} onCancel={() => {}} busy={false} result={reduction} error={null} />
+      <ReductionPanel run={run({ outcome: "ORIGINAL_FAILURE" })} onReduce={() => {}} onCancel={() => {}} busy={false} result={reduction} totalFaults={2} error={null} />
     );
     expect(await violations(container)).toEqual([]);
   });

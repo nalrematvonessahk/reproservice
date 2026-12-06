@@ -21,7 +21,7 @@ interface FakeRun {
 }
 
 function startFakeController(
-  opts: { eventsNull?: boolean; reduceDelayMs?: number; exportStatus?: number; failRunPolls?: number; cancelNotRunning?: boolean; failFinalEvents?: number; envMismatch?: boolean } = {}
+  opts: { eventsNull?: boolean; reduceDelayMs?: number; exportStatus?: number; failRunPolls?: number; cancelNotRunning?: boolean; failFinalEvents?: number; envMismatch?: boolean; infraError?: boolean } = {}
 ) {
   let failPolls = opts.failRunPolls ?? 0;
   let failEvents = opts.failFinalEvents ?? 0;
@@ -35,8 +35,8 @@ function startFakeController(
   ];
   const wire = (r: FakeRun) => ({
     run_id: r.run_id, scenario_id: "multi-fault-demo", version_id: r.version, idempotency_key: r.key,
-    state: r.polls < 2 ? "RUNNING" : "COMPLETED",
-    ...(r.polls < 2 ? {} : { outcome: r.active.includes("fault-1") ? "ORIGINAL_FAILURE" : "PASS" }),
+    state: r.polls < 2 ? "RUNNING" : opts.infraError ? "INFRA_ERROR" : "COMPLETED",
+    ...(r.polls < 2 || opts.infraError ? (r.polls >= 2 ? { stop_reason: "health_check_failed" } : {}) : { outcome: r.active.includes("fault-1") ? "ORIGINAL_FAILURE" : "PASS" }),
     active_intervention_ids: r.active, created_at: "t", updated_at: "t",
   });
   const j = (body: unknown, status = 200) =>
@@ -140,6 +140,19 @@ async function typeInto(el: HTMLTextAreaElement, value: string) {
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+async function useExample(key: string) {
+  const b = container.querySelector(`#example-${key}`) as HTMLButtonElement | null;
+  if (!b) throw new Error(`example not found: ${key}`);
+  await act(async () => { b.click(); });
+}
+async function goStep(label: string) {
+  const b = Array.from(container.querySelectorAll<HTMLButtonElement>(".steps button")).find((x) => x.textContent?.endsWith(label));
+  if (!b) throw new Error(`step not found: ${label}`);
+  if (b.disabled) throw new Error(`step disabled: ${label}`);
+  await act(async () => { b.click(); });
+}
+const stepButton = (label: string) =>
+  Array.from(container.querySelectorAll<HTMLButtonElement>(".steps button")).find((x) => x.textContent?.endsWith(label));
 async function waitFor(cond: () => boolean, what: string, ms = 8000) {
   const t0 = Date.now();
   while (!cond()) {
@@ -149,13 +162,13 @@ async function waitFor(cond: () => boolean, what: string, ms = 8000) {
 }
 async function loadMultiFaultAndRun() {
   await act(async () => { root.render(<App />); });
-  await choose("example-select", "multi-fault");
+  await useExample("multi-fault");
   await click(/Validate & load scenario/);
   await waitFor(() => !!button("Start run"), "Start run button");
   await click("Start run");
   await waitFor(
-    () => container.querySelector(".status-block .badge")?.textContent === "ORIGINAL_FAILURE",
-    "run status badge to show ORIGINAL_FAILURE"
+    () => (container.querySelector(".top .verdict-chip")?.textContent ?? "").includes("Original failure reproduced"),
+    "the top bar to show the original failure"
   );
 }
 
@@ -164,6 +177,8 @@ describe("main workflow", () => {
     startFakeController();
     await act(async () => { root.render(<App />); });
     expect(text()).toContain("No scenario loaded");
+    expect(text()).toContain("Load a failure scenario");
+    expect(container.querySelector(".steps")).toBeNull();
     expect(button("Start run")).toBeUndefined();
     expect(text()).not.toContain("Export JSON");
   });
@@ -211,7 +226,7 @@ describe("main workflow", () => {
     await click("Clear filters");
     expect(container.querySelectorAll("button.event-row").length).toBe(3);
 
-    const faultRow = Array.from(container.querySelectorAll("button.event-row")).find((r) => r.textContent?.includes("fault/dropped")) as HTMLButtonElement;
+    const faultRow = Array.from(container.querySelectorAll("button.event-row")).find((r) => r.getAttribute("aria-label")?.includes("fault/dropped")) as HTMLButtonElement;
     await act(async () => { faultRow.click(); });
     expect(text()).toContain("Event detail");
     expect(text()).toContain("drop_response_after_success");
@@ -285,7 +300,7 @@ describe("main workflow", () => {
     expect(doc.run.outcome).toBe("ORIGINAL_FAILURE");
     expect(doc.events).toHaveLength(3);
     expect(doc.reduction.accepted_intervention_ids).toEqual(["fault-1"]);
-    expect(button("Download file")?.disabled).toBe(false);
+    expect(button("Download JSON")?.disabled).toBe(false);
   });
 
   it("exports a run without events as an empty list and says so", async () => {
@@ -303,7 +318,7 @@ describe("main workflow", () => {
     await click("Export JSON");
     await waitFor(() => text().includes("DB_ERROR"), "export error");
     expect(text()).toContain("corr-9");
-    expect(button("Download file")?.disabled).toBe(true);
+    expect(button("Download JSON")?.disabled).toBe(true);
   });
 
   it("retries the final event fetch so a failed request does not lose the last events", async () => {
@@ -317,11 +332,10 @@ describe("main workflow", () => {
     await loadMultiFaultAndRun();
     await click("Reduce");
     await waitFor(() => button("Cancel reduction")?.disabled === false, "reduction in flight");
-    expect(button("Reset")?.disabled).toBe(true);
+    expect(button("Load another scenario")?.disabled).toBe(true);
     expect(button("Start a different run")?.disabled).toBe(true);
-    expect(button(/Validate & load scenario/)?.disabled).toBe(true);
     await waitFor(() => text().includes("stop_reason: minimal"), "reduction result");
-    expect(button("Reset")?.disabled).toBe(false);
+    expect(button("Load another scenario")?.disabled).toBe(false);
   });
 
   it("tells the user when cancelling the reduction had no effect", async () => {
@@ -352,8 +366,16 @@ describe("main workflow", () => {
   it("warns when a reused key belongs to another scenario version", async () => {
     startFakeController();
     await loadMultiFaultAndRun();
-    await click(/Validate & load scenario/); // new version, same idempotency key
+    const usedKey = (container.querySelector("#idem-key") as HTMLInputElement).value;
+    await click("Load another scenario");
+    await useExample("multi-fault");
+    await click(/Validate & load scenario/);
     await waitFor(() => !!button("Start run"), "Start run");
+    const input = container.querySelector("#idem-key") as HTMLInputElement;
+    await act(async () => {
+      setNativeValue(input, usedKey);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     await click("Start run");
     await waitFor(() => text().includes("different scenario version"), "version warning");
   });
@@ -364,11 +386,11 @@ describe("main workflow", () => {
     await choose("compare-mode", "none");
     await choose("compare-repeats", "5");
     await click("Run comparison");
-    expect(button("Reset")?.disabled).toBe(true);
+    expect(button("Load another scenario")?.disabled).toBe(true);
     await click("Cancel comparison");
     await waitFor(() => button("Run comparison")?.disabled === false, "comparison to stop", 15000);
     expect(runs.length - 1).toBeLessThan(5);
-    expect(button("Reset")?.disabled).toBe(false);
+    expect(button("Load another scenario")?.disabled).toBe(false);
   }, 20000);
 
   it("recovers the run view after the controller was unreachable for a while", async () => {
@@ -379,21 +401,21 @@ describe("main workflow", () => {
     await click("Start run");
     await waitFor(() => !!container.querySelector('[role="alert"]')?.textContent?.includes("UNAVAILABLE"), "error shown", 12000);
     // the lock must not stay on forever: polling continues and finds the finished run
-    await waitFor(() => container.querySelector(".status-block .badge")?.textContent === "ORIGINAL_FAILURE", "recovery", 15000);
+    await waitFor(() => (container.querySelector(".top .verdict-chip")?.textContent ?? "").includes("Original failure reproduced"), "recovery", 15000);
     expect(container.querySelector('[role="alert"]')).toBeNull();
   }, 30000);
 
-  it("Reset clears everything", async () => {
+  it("Load another scenario clears everything", async () => {
     startFakeController();
     await loadMultiFaultAndRun();
-    await click("Reset");
+    await click("Load another scenario");
     expect(text()).toContain("No scenario loaded");
     expect(button("Export JSON")).toBeUndefined();
   });
   it("explains an environment mismatch on import and loads the version pinned to the stand", async () => {
     const { calls } = startFakeController({ envMismatch: true });
     await act(async () => { root.render(<App />); });
-    await choose("example-select", "multi-fault");
+    await useExample("multi-fault");
     await click(/Validate & load scenario/);
     await waitFor(() => !!container.querySelector(".mismatch-table"), "mismatch table");
     expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/ENVIRONMENT_MISMATCH/);
@@ -405,5 +427,62 @@ describe("main workflow", () => {
     expect(calls).toContain("POST /api/scenarios?repin=true");
     expect(text()).toContain("sha256:stand");
     expect(container.querySelector(".mismatch-table")).toBeNull();
+  });
+  it("opens the workflow steps one by one as the run progresses", async () => {
+    startFakeController();
+    await act(async () => { root.render(<App />); });
+    expect(stepButton("Run")).toBeUndefined();
+    await useExample("multi-fault");
+    await click(/Validate & load scenario/);
+    await waitFor(() => !!stepButton("Run"), "step strip");
+    expect(stepButton("Run")?.disabled).toBe(false);
+    expect(["Reduce", "Verify fix", "Export"].map((l) => stepButton(l)?.disabled)).toEqual([true, true, true]);
+    await click("Start run");
+    await waitFor(() => stepButton("Export")?.disabled === false, "steps after the verdict");
+    expect(["Run", "Reduce", "Verify fix", "Export"].map((l) => stepButton(l)?.disabled)).toEqual([false, false, false, false]);
+    expect(stepButton("Run")?.getAttribute("aria-current")).toBe("step");
+    await goStep("Reduce");
+    expect(stepButton("Reduce")?.getAttribute("aria-current")).toBe("step");
+    expect(container.querySelector(".reduce")?.parentElement?.hasAttribute("hidden")).toBe(false);
+    expect(container.querySelector(".events")?.closest("[hidden]")).not.toBeNull();
+    await goStep("Export");
+    expect(container.querySelector(".export")?.parentElement?.hasAttribute("hidden")).toBe(false);
+    expect(container.querySelector(".detail")).toBeNull();
+  });
+
+  it("selects the fault by default and follows its cause chain to the outcome", async () => {
+    startFakeController();
+    await loadMultiFaultAndRun();
+    await waitFor(() => !!container.querySelector(".chain"), "cause chain");
+    const chain = container.querySelector(".chain")!.textContent!;
+    expect(chain).toContain("Drop response after success on orders to payments");
+    expect(chain).toContain("response from payments never reached orders");
+    expect(chain).toContain("Invariant multi-fault-demo violated".replace("multi-fault-demo", "payment_exactly_once"));
+  });
+
+  it("selects an event from the lanes and shows it in the table and the detail pane", async () => {
+    startFakeController();
+    await loadMultiFaultAndRun();
+    await waitFor(() => container.querySelectorAll("svg.lanes .ev").length >= 3, "lane marks");
+    const mark = Array.from(container.querySelectorAll<SVGGElement>("svg.lanes .ev")).find((g) => g.getAttribute("aria-label")?.startsWith("e3"));
+    await act(async () => { mark!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    expect(container.querySelector(".events tr.selected")?.textContent).toContain("inventory");
+    expect(container.querySelector(".detail")?.textContent).toContain("e3");
+  });
+
+  it("shows the infra error block with a way to run again", async () => {
+    const { calls: infraCalls } = startFakeController({ infraError: true });
+    await act(async () => { root.render(<App />); });
+    await useExample("multi-fault");
+    await click(/Validate & load scenario/);
+    await waitFor(() => !!button("Start run"), "Start run");
+    await click("Start run");
+    await waitFor(() => !!container.querySelector(".infra"), "infra block");
+    expect(container.querySelector(".infra")?.getAttribute("role")).toBe("alert");
+    expect(text()).toContain("The stand did not start, so nothing was tested");
+    expect(text()).not.toContain("Original failure reproduced");
+    expect(stepButton("Verify fix")?.disabled).toBe(true);
+    await click("Run again");
+    await waitFor(() => infraCalls.filter((c) => c === "POST /api/runs").length === 2, "second run request");
   });
 });

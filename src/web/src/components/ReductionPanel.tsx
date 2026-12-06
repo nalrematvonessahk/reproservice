@@ -13,6 +13,7 @@ interface Props {
   onCancel: () => void;
   busy: boolean;
   result: ReduceResult | null;
+  totalFaults?: number;
   error: ErrorView | null;
   onRepin?: () => void;
   repinBusy?: boolean;
@@ -20,7 +21,7 @@ interface Props {
 
 const BUDGET_EXHAUSTED = new Set(["BUDGET_EXHAUSTED_RUNS", "BUDGET_EXHAUSTED_SECONDS"]);
 
-export default function ReductionPanel({ run, onReduce, onCancel, busy, result, error, onRepin, repinBusy }: Props) {
+export default function ReductionPanel({ run, onReduce, onCancel, busy, result, totalFaults, error, onRepin, repinBusy }: Props) {
   const [algorithm, setAlgorithm] = useState<ReduceAlgorithm>("ddmin");
   const canReduce = run !== null && run.state === "COMPLETED";
   // result.confirmed === false: even the full set was not confirmed, so the "accepted"
@@ -29,8 +30,10 @@ export default function ReductionPanel({ run, onReduce, onCancel, busy, result, 
   const oneMinimal = result?.one_minimal ?? result?.stop_reason === "minimal";
 
   return (
-    <div className="card">
-      <h2>4. Reduce</h2>
+    <section className="reduce" aria-labelledby="reduce-h">
+      <div className="pane-title">
+        <h2 id="reduce-h">Reduce</h2>
+      </div>
       <p className="muted small">
         Finds a 1-minimal subset of the active interventions that still reproduces ORIGINAL_FAILURE under the same
         conditions. Not available until the run has reached a verdict.
@@ -88,6 +91,32 @@ export default function ReductionPanel({ run, onReduce, onCancel, busy, result, 
         >
           <strong>stop_reason: {result.stop_reason}</strong>
           <p>{explainStopReason(result.stop_reason)}</p>
+          <div className="minimal">
+            <div>
+              <span className="k">Faults kept</span>
+              <span className="v">
+                {result.accepted_intervention_ids.length}
+                {totalFaults !== undefined ? ` of ${totalFaults}` : ""}
+              </span>
+            </div>
+            <div>
+              <span className="k">Runs used</span>
+              <span className="v">
+                {result.runs_used}
+                {result.max_runs !== undefined ? ` of ${result.max_runs}` : ""}
+              </span>
+            </div>
+            <div>
+              <span className="k">Confirmed</span>
+              <span className="v">{confirmed ? "yes" : "no"}</span>
+            </div>
+            {result.duration_ms !== undefined && result.duration_ms > 0 && (
+              <div>
+                <span className="k">Time</span>
+                <span className="v">{(result.duration_ms / 1000).toFixed(1)} s</span>
+              </div>
+            )}
+          </div>
           <dl className="kv">
             <dt>algorithm</dt>
             <dd>{result.algorithm}</dd>
@@ -128,16 +157,11 @@ export default function ReductionPanel({ run, onReduce, onCancel, busy, result, 
                 <dd>{result.state}</dd>
               </>
             )}
-            {result.duration_ms !== undefined && result.duration_ms > 0 && (
-              <>
-                <dt>duration</dt>
-                <dd>{(result.duration_ms / 1000).toFixed(1)} s</dd>
-              </>
-            )}
+
           </dl>
           {result.error && <p className="small">{result.error}</p>}
         </div>
       )}
-    </div>
+    </section>
   );
 }
