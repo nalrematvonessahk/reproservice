@@ -1,6 +1,6 @@
 # ReproService web UI: design
 
-Status: **implemented** (DEMO-68). The running app in `src/` follows this file; checked with screenshots at 1440 and 390 px in light and dark. Not yet checked against a live Docker stand or on real phones (DEMO-70).
+Status: **implemented** (DEMO-68). The running app in `src/` follows this file; checked with screenshots at 1440 and 390 px in light and dark. Checked on 8 December 2026 against the live Docker stand in headless Edge at 1440 and 390 px, light and dark: empty, original failure, reduced, verify, export (infra error at 390 px light only), keyboard focus, no horizontal overflow, no console errors (DEMO-70). The running state was not captured because a demo run finishes in under a second. Not checked on real phones.
 
 Visual reference: [`prototype/redesign.html`](../../prototype/redesign.html) — open it in a browser. It is a clickable mockup on sample data from `src/examples/multi-fault-demo.json`. Steps ①–④ and the state switcher under it show every screen. When this document and the mockup disagree, this document wins.
 
