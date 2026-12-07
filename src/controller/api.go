@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -106,9 +107,9 @@ func (a *API) createScenario(w http.ResponseWriter, r *http.Request) {
 }
 
 type createRunRequest struct {
-	VersionID              string   `json:"version_id"`
-	IdempotencyKey         string   `json:"idempotency_key"`
-	ActiveInterventionIDs  []string `json:"active_intervention_ids,omitempty"`
+	VersionID             string   `json:"version_id"`
+	IdempotencyKey        string   `json:"idempotency_key"`
+	ActiveInterventionIDs []string `json:"active_intervention_ids,omitempty"`
 }
 
 func (a *API) createRun(w http.ResponseWriter, r *http.Request) {
@@ -306,7 +307,19 @@ func (a *API) ingestEvent(w http.ResponseWriter, r *http.Request) {
 	if ev.CreatedAt.IsZero() {
 		ev.CreatedAt = time.Now()
 	}
-	if err := a.store.InsertEvent(context.Background(), ev); err != nil {
+	if ev.RunID == "" || ev.RunID != r.PathValue("run_id") {
+		httpx.WriteError(w, 400, "INVALID_BODY", "event run_id must match the URL", corrID())
+		return
+	}
+	switch err := a.store.InsertEvent(context.Background(), ev); {
+	case errors.Is(err, store.ErrRunFinalized):
+		// DEMO-74: a stale request's event cannot change a finished run's journal.
+		httpx.WriteError(w, 409, "RUN_FINALIZED", err.Error(), corrID())
+		return
+	case errors.Is(err, store.ErrNotFound):
+		httpx.WriteError(w, 404, "RUN_NOT_FOUND", "no run "+ev.RunID, corrID())
+		return
+	case err != nil:
 		httpx.WriteError(w, 500, "DB_ERROR", err.Error(), corrID())
 		return
 	}

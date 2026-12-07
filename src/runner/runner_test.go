@@ -83,7 +83,7 @@ func TestReset_SeedModifiedAfterStartup_FailsBeforeDB(t *testing.T) {
 	if err := os.WriteFile(path, []byte("-- baseline\nINSERT INTO orders VALUES ('x','y');\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	err := r.Reset(context.Background()) // nil pool: reaching the DB would panic
+	err := r.Reset(context.Background(), "run-1") // nil pool: reaching the DB would panic
 	if err == nil {
 		t.Fatal("Reset accepted a seed file that changed after startup")
 	}
@@ -98,7 +98,7 @@ func TestReset_SeedRemovedAfterStartup_FailsBeforeDB(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	err := r.Reset(context.Background()) // nil pool: reaching the DB would panic
+	err := r.Reset(context.Background(), "run-1") // nil pool: reaching the DB would panic
 	if err == nil {
 		t.Fatal("Reset succeeded although the seed file is gone")
 	}

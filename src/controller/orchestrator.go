@@ -31,8 +31,15 @@ type runStore interface {
 	SetCandidateDecision(ctx context.Context, reductionID string, interventionIDs []string, accepted bool, confirmations int) error
 }
 
+// resetter owns the test-app database: the per-run reset and the run fence (DEMO-74).
 type resetter interface {
-	Reset(ctx context.Context) error
+	// Reset restores the seed state and admits runID as the only execution that may
+	// write to the test-app tables.
+	Reset(ctx context.Context, runID string) error
+	// Seal stops runID's writes: once it returns, none can commit.
+	Seal(ctx context.Context, runID string) error
+	// SealAll seals whichever run is admitted (recovery).
+	SealAll(ctx context.Context) error
 }
 
 type invariantChecker interface {
@@ -41,7 +48,9 @@ type invariantChecker interface {
 
 type proxyAPI interface {
 	Activate(runID string, interventions []schema.Intervention) error
-	Deactivate(runID string) (fired, blocked map[string]int, err error)
+	Settle(ctx context.Context, runID string, timeout time.Duration) (ProxySettle, error)
+	Deactivate(runID string) (ProxyFinish, error)
+	AbortActive() (endedRun string, pending int, err error)
 }
 
 type sutAPI interface {
@@ -73,13 +82,135 @@ type Orchestrator struct {
 
 	checkoutTimeout time.Duration
 
+	// needsRecovery is set when the stand's state is not known to be safe: at start
+	// (a previous controller may have stopped mid-run) and whenever ending a run did
+	// not complete (proxy unreachable, requests still in flight, fence not sealed). The
+	// next execution then recovers the stand before its reset, or fails as INFRA_ERROR.
+	needsRecovery atomic.Bool
+
 	mu      sync.Mutex
 	cancels map[string]context.CancelFunc
 }
 
 func NewOrchestrator(st runStore, rn resetter, or invariantChecker, px proxyAPI, sut sutAPI) *Orchestrator {
-	return &Orchestrator{store: st, runner: rn, oracle: or, proxy: px, sut: sut,
+	o := &Orchestrator{store: st, runner: rn, oracle: or, proxy: px, sut: sut,
 		checkoutTimeout: defaultCheckoutTimeout, cancels: map[string]context.CancelFunc{}}
+	o.needsRecovery.Store(true)
+	return o
+}
+
+// endBound bounds each database step of ending or recovering a run (the fence lock
+// timeout is 5 s); it runs detached from the run's context, so a cancelled run is still
+// cleaned up, but never unboundedly.
+const endBound = 10 * time.Second
+
+// settleTimeout is how long the controller waits, after the checkout returned, for the
+// run's requests still in flight in the proxy (e.g. a delayed request whose caller gave
+// up) to complete. It equals the checkout timeout: every such request was admitted
+// while the checkout ran, so a run whose side effects take longer than its whole
+// checkout window to land cannot be judged; it becomes INFRA_ERROR, never a verdict.
+func (o *Orchestrator) settleTimeout() time.Duration { return o.checkoutTimeout }
+
+// recoverStand ends anything a previous execution left behind -- an active proxy run,
+// requests still in flight, an open fence -- before a new run is admitted.
+func (o *Orchestrator) recoverStand(ctx context.Context) error {
+	if !o.needsRecovery.Load() {
+		return nil
+	}
+	ended, pending, err := o.proxy.AbortActive()
+	if err != nil {
+		return err
+	}
+	if pending > 0 {
+		return fmt.Errorf("%d proxied requests of an earlier run are still in flight", pending)
+	}
+	bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), endBound)
+	defer cancel()
+	if err := o.runner.SealAll(bctx); err != nil {
+		return err
+	}
+	if ended != "" {
+		log.Printf("orchestrator: recovery ended leftover proxy run %s", ended)
+	}
+	o.needsRecovery.Store(false)
+	return nil
+}
+
+// runEnd ends one admitted run exactly once: the proxy scope (if it was activated) and
+// the database fence. It never uses the run's own context for cleanup, so cancellation
+// cannot skip it.
+type runEnd struct {
+	o         *Orchestrator
+	runID     string
+	activated bool
+	done      bool
+}
+
+// abort stops everything of the run still in flight and seals the fence. The error
+// reports a stand that could not be made safe (the next execution recovers first).
+func (e *runEnd) abort(ctx context.Context) (ProxyFinish, error) {
+	e.done = true
+	var fin ProxyFinish
+	var errs []error
+	if e.activated {
+		var err error
+		fin, err = e.o.proxy.Deactivate(e.runID)
+		switch {
+		case err != nil:
+			errs = append(errs, err)
+		case fin.Pending > 0:
+			errs = append(errs, fmt.Errorf("%d requests of run %s still in flight after it ended", fin.Pending, e.runID))
+		}
+	}
+	bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), endBound)
+	defer cancel()
+	if err := e.o.runner.Seal(bctx, e.runID); err != nil {
+		errs = append(errs, err)
+	}
+	if len(errs) > 0 {
+		e.o.needsRecovery.Store(true)
+		return fin, fmt.Errorf("end run: %w", errors.Join(errs...))
+	}
+	return fin, nil
+}
+
+// settle ends a run whose operation returned: it waits (bounded) until no request of
+// the run is in flight, then ends the scope and seals the fence, so the oracle reads
+// the run's final state. It fails -- and the run must not get a verdict -- if the run
+// did not settle in time, if a request arrived after the operation ended, or if an
+// upstream call ended without a known outcome. ctx cancellation abandons the wait.
+func (e *runEnd) settle(ctx context.Context) (ProxyFinish, error) {
+	st, serr := e.o.proxy.Settle(ctx, e.runID, e.o.settleTimeout())
+	fin, aerr := e.abort(ctx)
+	if aerr != nil {
+		return fin, aerr
+	}
+	if err := ctx.Err(); err != nil {
+		return fin, err
+	}
+	if serr != nil {
+		return fin, fmt.Errorf("settlement failed: %w", serr)
+	}
+	if !st.Settled {
+		return fin, fmt.Errorf("settlement incomplete: %d requests of the run were still in flight %s after the checkout returned; the run was ended and sealed, its side effects are unknown", st.Pending, e.o.settleTimeout())
+	}
+	if n := st.LateRejected + fin.LateRejected; n > 0 {
+		return fin, fmt.Errorf("settlement incomplete: %d requests of the run arrived after its checkout returned and were rejected", n)
+	}
+	if n := fin.Ambiguous; n > 0 {
+		return fin, fmt.Errorf("settlement incomplete: %d upstream calls of the run ended without a known outcome", n)
+	}
+	return fin, nil
+}
+
+// abortIfOpen is the safety net for early returns.
+func (e *runEnd) abortIfOpen(ctx context.Context) {
+	if e.done {
+		return
+	}
+	if _, err := e.abort(ctx); err != nil {
+		log.Printf("orchestrator: run %s: %v", e.runID, err)
+	}
 }
 
 // TryAcquire atomically claims the stand for the caller, or reports false if another
@@ -174,10 +305,19 @@ func (o *Orchestrator) executeOnce(ctx context.Context, runID string, sc *schema
 	if err := o.store.UpdateState(ctx, runID, schema.StateResetting); err != nil {
 		return "", "", fmt.Errorf("-> RESETTING: %w", err)
 	}
+	// DEMO-74: never admit a run into a stand whose previous run was not ended safely.
+	if err := o.recoverStand(ctx); err != nil {
+		return "", "", fmt.Errorf("stand recovery failed, run not admitted: %w", err)
+	}
 	// FR02: a failed reset aborts here -- no proxy activation, no checkout, no oracle.
-	if err := o.runner.Reset(ctx); err != nil {
+	if err := o.runner.Reset(ctx, runID); err != nil {
+		o.needsRecovery.Store(true) // the fence may admit runID (e.g. failed verification)
 		return "", "", fmt.Errorf("reset failed: %w", err)
 	}
+	// The database now admits runID. Every path below ends the run (proxy scope and
+	// fence) exactly once; the deferred call is the safety net for early returns.
+	end := &runEnd{o: o, runID: runID}
+	defer end.abortIfOpen(ctx)
 
 	if err := o.store.UpdateState(ctx, runID, schema.StateReady); err != nil {
 		return "", "", fmt.Errorf("-> READY: %w", err)
@@ -185,14 +325,13 @@ func (o *Orchestrator) executeOnce(ctx context.Context, runID string, sc *schema
 
 	active := interventionsByID(sc.Interventions, activeIDs)
 	if err := o.proxy.Activate(runID, active); err != nil {
+		// The proxy may have activated the run even though the call failed (e.g. the
+		// answer was lost): recover the stand before the next run, or every later
+		// activation would meet a stale active run.
+		o.needsRecovery.Store(true)
 		return "", "", fmt.Errorf("activate proxy: %w", err)
 	}
-	deactivated := false
-	defer func() {
-		if !deactivated {
-			o.proxy.Deactivate(runID) // safety net on early returns; counts not needed here
-		}
-	}()
+	end.activated = true
 
 	if err := o.store.UpdateState(ctx, runID, schema.StateRunning); err != nil {
 		return "", "", fmt.Errorf("-> RUNNING: %w", err)
@@ -201,13 +340,21 @@ func (o *Orchestrator) executeOnce(ctx context.Context, runID string, sc *schema
 	orderID := runID // one order per run keeps the oracle query unambiguous
 	timedOut, checkoutErr := o.runCheckout(ctx, orderID, logicalOperationOf(sc), runID)
 	if err := ctx.Err(); err != nil {
-		return "", "", err // cancelled while the scenario was running
+		return "", "", err // cancelled while the scenario was running (the deferred abort ends it)
 	}
 
-	fired, blocked, err := o.proxy.Deactivate(runID)
-	deactivated = true
+	// The run ends before the oracle reads anything: after a timeout everything still
+	// in flight is stopped (the outcome is TIMEOUT whatever the oracle sees); otherwise
+	// the run must first settle, so the oracle never judges unsettled side effects.
+	var fin ProxyFinish
+	var err error
+	if timedOut {
+		fin, err = end.abort(ctx)
+	} else {
+		fin, err = end.settle(ctx)
+	}
 	if err != nil {
-		return "", "", fmt.Errorf("collect intervention matches: %w", err)
+		return "", "", err
 	}
 
 	if err := o.store.UpdateState(ctx, runID, schema.StateAsserting); err != nil {
@@ -223,7 +370,7 @@ func (o *Orchestrator) executeOnce(ctx context.Context, runID string, sc *schema
 		return "", "", fmt.Errorf("oracle reported an infra error, not a verdict")
 	}
 
-	outcome, detail := classify(checkoutErr, timedOut, assertion, activeIDs, fired, blocked)
+	outcome, detail := classify(checkoutErr, timedOut, assertion, activeIDs, fin.Fired, fin.Blocked)
 	return outcome, detail, nil
 }
 

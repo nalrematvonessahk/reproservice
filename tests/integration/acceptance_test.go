@@ -344,12 +344,25 @@ func TestReset_ClearsPreviousRunState(t *testing.T) {
 		t.Fatalf("run 1: per-table counts (orders,payments,reservations) = %s, want 1,2,1", got1)
 	}
 
+	// DEMO-74: outside any run the run fence admits no write at all -- neither a new row
+	// nor a change to run 1's rows.
+	for _, q := range []string{
+		`insert into orders (order_id, status) values ('fr02-foreign-order', 'tampered')`,
+		fmt.Sprintf("update orders set status='tampered' where order_id='%s'", id1),
+	} {
+		if _, err := composePSQL("postgres-testapp", "testapp", q); err == nil || !strings.Contains(err.Error(), "run fence") {
+			t.Fatalf("write outside any run was not rejected by the run fence: %v (%s)", err, q)
+		}
+	}
 	// Tamper with the test-app DB outside any run: unrelated rows in all three tables
-	// and a modified row of run 1. None of it may survive the next reset.
-	app(`insert into orders (order_id, status) values ('fr02-foreign-order', 'tampered')`)
-	app(`insert into payments (payment_id, order_id, status, amount_cents) values ('fr02-foreign-pay', 'fr02-foreign-order', 'succeeded', 1)`)
-	app(`insert into inventory_reservations (reservation_id, order_id, sku, status) values ('fr02-foreign-res', 'fr02-foreign-order', 'sku-fr02', 'reserved')`)
-	app(fmt.Sprintf("update orders set status='tampered' where order_id='%s'", id1))
+	// and a modified row of run 1. None of it may survive the next reset. The writes go
+	// around the fence with session_replication_role=replica (superuser only: triggers
+	// do not fire), standing in for any state change the fence could not stop.
+	tamper := func(q string) { app("set session_replication_role = replica; " + q) }
+	tamper(`insert into orders (order_id, status) values ('fr02-foreign-order', 'tampered')`)
+	tamper(`insert into payments (payment_id, order_id, status, amount_cents) values ('fr02-foreign-pay', 'fr02-foreign-order', 'succeeded', 1)`)
+	tamper(`insert into inventory_reservations (reservation_id, order_id, sku, status) values ('fr02-foreign-res', 'fr02-foreign-order', 'sku-fr02', 'reserved')`)
+	tamper(fmt.Sprintf("update orders set status='tampered' where order_id='%s'", id1))
 	// Each tampering write is confirmed per table, so a silently failed insert cannot
 	// make the "removed after reset" checks below pass vacuously.
 	tampered := app(fmt.Sprintf("select (select count(*) from orders where order_id='fr02-foreign-order')||','||"+

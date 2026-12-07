@@ -45,44 +45,52 @@ func TestStartRun_CancelImmediatelyIsNotLost(t *testing.T) {
 func TestProxyClient_Deactivate_MissingFiredIsError(t *testing.T) {
 	for name, body := range map[string]string{
 		"old proxy, no field": `{"status":"deactivated"}`,
-		"null counts":         `{"status":"deactivated","fired":null}`,
+		"null counts":         `{"status":"deactivated","fired":null,"pending":0}`,
+		// DEMO-74: without an in-flight count the controller cannot know whether the
+		// run's requests have stopped, so it must not treat the run as ended safely.
+		"no in-flight count": `{"status":"deactivated","fired":{"a":1}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Write([]byte(body))
 			}))
 			defer srv.Close()
-			if got, _, err := NewProxyClient(srv.URL).Deactivate("r1"); err == nil {
-				t.Fatalf("expected an error, got counts %v", got)
+			if got, err := NewProxyClient(srv.URL).Deactivate("r1"); err == nil {
+				t.Fatalf("expected an error, got counts %v", got.Fired)
 			}
 		})
 	}
 	t.Run("empty but present counts are valid", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Write([]byte(`{"status":"deactivated","fired":{}}`))
+			w.Write([]byte(`{"status":"deactivated","fired":{},"pending":0}`))
 		}))
 		defer srv.Close()
-		got, _, err := NewProxyClient(srv.URL).Deactivate("r1")
-		if err != nil || got == nil || len(got) != 0 {
+		fin, err := NewProxyClient(srv.URL).Deactivate("r1")
+		if got := fin.Fired; err != nil || got == nil || len(got) != 0 {
 			t.Fatalf("got %v, %v", got, err)
 		}
 	})
 	t.Run("counts are decoded", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Write([]byte(`{"status":"deactivated","fired":{"a":1,"b":0}}`))
+			w.Write([]byte(`{"status":"deactivated","fired":{"a":1,"b":0},"pending":2,"aborted":1,"ambiguous":3,"late_rejected":4}`))
 		}))
 		defer srv.Close()
-		got, blocked, err := NewProxyClient(srv.URL).Deactivate("r1")
+		fin, err := NewProxyClient(srv.URL).Deactivate("r1")
+		got, blocked := fin.Fired, fin.Blocked
 		if err != nil || got["a"] != 1 || got["b"] != 0 || len(blocked) != 0 {
 			t.Fatalf("got %v %v, %v", got, blocked, err)
+		}
+		if fin.Pending != 2 || fin.Aborted != 1 || fin.Ambiguous != 3 || fin.LateRejected != 4 {
+			t.Fatalf("lifecycle counts not decoded: %+v", fin)
 		}
 	})
 	t.Run("blocked counts are decoded (FR13)", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Write([]byte(`{"status":"deactivated","fired":{"a":1,"b":1},"blocked":{"b":1}}`))
+			w.Write([]byte(`{"status":"deactivated","fired":{"a":1,"b":1},"blocked":{"b":1},"pending":0}`))
 		}))
 		defer srv.Close()
-		_, blocked, err := NewProxyClient(srv.URL).Deactivate("r1")
+		fin, err := NewProxyClient(srv.URL).Deactivate("r1")
+		blocked := fin.Blocked
 		if err != nil || blocked["b"] != 1 {
 			t.Fatalf("got %v, %v", blocked, err)
 		}
