@@ -88,4 +88,39 @@ describe("<ReductionPanel/>", () => {
     setup({ error: { code: "STAND_BUSY", message: "stand is busy", correlation_id: "c1" } });
     expect(screen.getByRole("alert")).toHaveTextContent("STAND_BUSY");
   });
+  it("reports an infrastructure stop as an alert, not as a result about the interventions", () => {
+    setup({
+      result: {
+        ...result,
+        state: "COMPLETED",
+        confirmed: false,
+        one_minimal: false,
+        stop_reason: "INFRA_ERROR",
+        error: "payments health check failed",
+        duration_ms: 4200,
+      },
+    });
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("stop_reason: INFRA_ERROR");
+    expect(alert).toHaveTextContent(/says nothing about which interventions matter/);
+    expect(alert).toHaveTextContent("payments health check failed");
+    expect(alert).toHaveTextContent("4.2 s");
+    expect(alert).toHaveTextContent("NOT confirmed");
+  });
+
+  it("shows the environment mismatch with the import action instead of a generic error", async () => {
+    const onRepin = vi.fn();
+    setup({
+      onRepin,
+      error: {
+        code: "ENVIRONMENT_MISMATCH",
+        message: "The stand no longer matches this scenario version.",
+        correlation_id: "c",
+        mismatches: [{ field: "seed_hash", pinned: "a", actual: "b" }],
+      },
+    });
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Import for this stand" }));
+    expect(onRepin).toHaveBeenCalledTimes(1);
+  });
 });

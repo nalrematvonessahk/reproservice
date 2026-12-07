@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { ReduceAlgorithm, ReduceResult, Run } from "../types";
 import { explainStopReason } from "../explain";
+import type { ErrorView } from "../api";
+import EnvironmentMismatch from "./EnvironmentMismatch";
 
 interface Props {
   run: Run | null;
@@ -11,12 +13,14 @@ interface Props {
   onCancel: () => void;
   busy: boolean;
   result: ReduceResult | null;
-  error: { code: string; message: string; correlation_id: string } | null;
+  error: ErrorView | null;
+  onRepin?: () => void;
+  repinBusy?: boolean;
 }
 
 const BUDGET_EXHAUSTED = new Set(["BUDGET_EXHAUSTED_RUNS", "BUDGET_EXHAUSTED_SECONDS"]);
 
-export default function ReductionPanel({ run, onReduce, onCancel, busy, result, error }: Props) {
+export default function ReductionPanel({ run, onReduce, onCancel, busy, result, error, onRepin, repinBusy }: Props) {
   const [algorithm, setAlgorithm] = useState<ReduceAlgorithm>("ddmin");
   const canReduce = run !== null && run.state === "COMPLETED";
   // result.confirmed === false: even the full set was not confirmed, so the "accepted"
@@ -58,7 +62,11 @@ export default function ReductionPanel({ run, onReduce, onCancel, busy, result, 
       )}
       {!canReduce && !result && <p className="muted small">Run must reach COMPLETED before it can be reduced.</p>}
 
-      {error && (
+      {error && error.code === "ENVIRONMENT_MISMATCH" && (
+        <EnvironmentMismatch error={error} onRepin={onRepin} repinBusy={repinBusy} />
+      )}
+
+      {error && error.code !== "ENVIRONMENT_MISMATCH" && (
         <div className="banner banner-error" role="alert">
           <strong>{error.code}</strong>
           <p>{error.message}</p>
@@ -67,8 +75,11 @@ export default function ReductionPanel({ run, onReduce, onCancel, busy, result, 
 
       {result && (
         <div
+          role={result.stop_reason === "INFRA_ERROR" ? "alert" : undefined}
           className={`banner ${
-            oneMinimal && !result.unstable
+            result.stop_reason === "INFRA_ERROR"
+              ? "banner-error"
+              : oneMinimal && !result.unstable
               ? "banner-success"
               : BUDGET_EXHAUSTED.has(result.stop_reason)
               ? "banner-warning"
@@ -111,6 +122,18 @@ export default function ReductionPanel({ run, onReduce, onCancel, busy, result, 
             <dd>{oneMinimal ? "yes (not a proof of global minimum)" : "no -- the search did not finish"}</dd>
             <dt>unstable</dt>
             <dd>{result.unstable ? "yes -- fluctuated under repeat confirmation" : "no"}</dd>
+            {result.state !== undefined && result.state !== "COMPLETED" && (
+              <>
+                <dt>state</dt>
+                <dd>{result.state}</dd>
+              </>
+            )}
+            {result.duration_ms !== undefined && result.duration_ms > 0 && (
+              <>
+                <dt>duration</dt>
+                <dd>{(result.duration_ms / 1000).toFixed(1)} s</dd>
+              </>
+            )}
           </dl>
           {result.error && <p className="small">{result.error}</p>}
         </div>

@@ -10,7 +10,7 @@ export function explainRun(state: RunState | null, outcome?: Outcome): string {
     case "VALIDATING":
       return "Checking the scenario before touching the stand.";
     case "RESETTING":
-      return "Restoring the seed database and verifying the seed and service health checks (image digests are recorded but not verified by the controller).";
+      return "Restoring the seed database and verifying the seed and service health checks (image digests are compared with the stand when the stand reports them).";
     case "READY":
       return "Stand is reset and healthy; about to execute the checkout flow.";
     case "RUNNING":

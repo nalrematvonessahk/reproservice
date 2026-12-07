@@ -3,6 +3,8 @@ import { isTerminalState } from "../types";
 import type { Run, Scenario } from "../types";
 import StatusBadge from "./StatusBadge";
 import { explainRun } from "../explain";
+import type { ErrorView } from "../api";
+import EnvironmentMismatch from "./EnvironmentMismatch";
 
 interface Props {
   scenario: Scenario;
@@ -15,7 +17,9 @@ interface Props {
   onCancel: () => void;
   starting: boolean;
   run: Run | null;
-  runError: { code: string; message: string; correlation_id: string } | null;
+  runError: ErrorView | null;
+  onRepin?: () => void;
+  repinBusy?: boolean;
   // Informational message about the last Start click (e.g. an idempotent replay).
   notice: string | null;
 }
@@ -32,6 +36,8 @@ export default function RunPanel({
   starting,
   run,
   runError,
+  onRepin,
+  repinBusy,
   notice,
 }: Props) {
   const [showJson, setShowJson] = useState(false);
@@ -56,6 +62,32 @@ export default function RunPanel({
         <dt>budget</dt>
         <dd>
           {scenario.budget.runs} runs / {scenario.budget.seconds}s
+        </dd>
+        <dt>compose_profile</dt>
+        <dd>
+          <code>{scenario.environment.compose_profile}</code>
+        </dd>
+        <dt>seed</dt>
+        <dd>
+          <code>{scenario.environment.seed_id}</code>
+          {scenario.environment.seed_hash && (
+            <>
+              {" "}
+              <code>{scenario.environment.seed_hash}</code>
+            </>
+          )}
+        </dd>
+        {scenario.environment.checkout_timeout_ms !== undefined && (
+          <>
+            <dt>checkout timeout</dt>
+            <dd>{scenario.environment.checkout_timeout_ms} ms</dd>
+          </>
+        )}
+        <dt>image digests</dt>
+        <dd>
+          {Object.keys(scenario.environment.image_digests ?? {}).length > 0
+            ? `${Object.keys(scenario.environment.image_digests ?? {}).length} pinned`
+            : "none pinned"}
         </dd>
       </dl>
 
@@ -107,7 +139,11 @@ export default function RunPanel({
         </div>
       )}
 
-      {runError && (
+      {runError && runError.code === "ENVIRONMENT_MISMATCH" && (
+        <EnvironmentMismatch error={runError} onRepin={onRepin} repinBusy={repinBusy} />
+      )}
+
+      {runError && runError.code !== "ENVIRONMENT_MISMATCH" && (
         <div className={`banner ${runError.code === "STAND_BUSY" ? "banner-warning" : "banner-error"}`} role="alert">
           <strong>{runError.code}</strong>
           <p>{runError.message}</p>

@@ -487,3 +487,21 @@ footer {
     margin-top: 8px;
   }
 }
+
+.mismatch-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+.mismatch-table caption {
+  text-align: left;
+  padding-bottom: 4px;
+}
+.mismatch-table th,
+.mismatch-table td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid #d0d7e2;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}

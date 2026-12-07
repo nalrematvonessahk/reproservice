@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, cancelRun, createRun, describeError, waitForRun } from "../api";
 import type { ErrorView } from "../api";
+import EnvironmentMismatch from "./EnvironmentMismatch";
 import type { Run, Scenario } from "../types";
 import { MIN_REPEATS_FOR_CONCLUSION, summarizeRepeats } from "../compare";
 import StatusBadge from "./StatusBadge";
@@ -13,6 +14,8 @@ interface Props {
   reducedIds: string[] | null;
   // Lets the page keep navigation locked while repeats are in flight.
   onBusyChange?: (busy: boolean) => void;
+  onRepin?: () => void;
+  repinBusy?: boolean;
 }
 
 const REPEAT_OPTIONS = [1, MIN_REPEATS_FOR_CONCLUSION, 5];
@@ -53,7 +56,7 @@ function Environment({ scenario, versionId }: { scenario: Scenario; versionId: s
       <dt>image digests</dt>
       <dd>
         {digests.length === 0 ? (
-          <span className="muted">none pinned in this scenario (the controller does not verify digests)</span>
+          <span className="muted">none pinned in this scenario</span>
         ) : (
           digests.map(([svc, d]) => (
             <div key={svc}>
@@ -71,7 +74,7 @@ function Environment({ scenario, versionId }: { scenario: Scenario; versionId: s
 // scenario version (same seed, same scenario) with a different active_intervention_ids
 // set -- the reduced set, or an empty one to model "the fault is gone" -- repeat it, and
 // show the outcomes next to the original run.
-export default function ComparePanel({ scenario, versionId, baselineRun, reducedIds, onBusyChange }: Props) {
+export default function ComparePanel({ scenario, versionId, baselineRun, reducedIds, onBusyChange, onRepin, repinBusy }: Props) {
   const [mode, setMode] = useState<"reduced" | "none" | "all">(reducedIds ? "reduced" : "none");
   const [repeats, setRepeats] = useState(MIN_REPEATS_FOR_CONCLUSION);
   const [runs, setRuns] = useState<Run[]>([]);
@@ -198,7 +201,11 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
         </button>
       </div>
 
-      {error && (
+      {error && error.code === "ENVIRONMENT_MISMATCH" && (
+        <EnvironmentMismatch error={error} onRepin={onRepin} repinBusy={repinBusy} />
+      )}
+
+      {error && error.code !== "ENVIRONMENT_MISMATCH" && (
         <div className={`banner ${error.code === "STAND_BUSY" ? "banner-warning" : "banner-error"}`} role="alert">
           <strong>{error.code}</strong>
           <p>{error.message}</p>

@@ -63,4 +63,15 @@ describe("<EventTimeline/>", () => {
     await userEvent.keyboard("{Enter}");
     expect(screen.getByRole("heading", { name: "Event detail" })).toBeInTheDocument();
   });
+  it("shows an injected delay as a forwarded request with the intervention that held it", async () => {
+    const delayed = [
+      ev("d1", { phase: "response", result: "faulted", action_id: "delay-inventory", status_code: 200, monotonic_offset_ms: 210 }),
+    ];
+    render(<EventTimeline events={delayed} scenario={scenarioFixture} />);
+    expect(screen.getByRole("button", { name: /response\/faulted/ })).toHaveTextContent("delayed 200ms");
+    await userEvent.click(screen.getByRole("button", { name: /response\/faulted/ }));
+    const detail = screen.getByRole("heading", { name: "Event detail" }).parentElement as HTMLElement;
+    expect(within(detail).getByText(/held for 200ms and then forwarded/)).toBeInTheDocument();
+    expect(within(detail).getByText("delay-inventory")).toBeInTheDocument();
+  });
 });

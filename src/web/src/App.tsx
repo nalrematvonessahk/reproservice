@@ -5,9 +5,10 @@ import EventTimeline from "./components/EventTimeline";
 import ReductionPanel from "./components/ReductionPanel";
 import ComparePanel from "./components/ComparePanel";
 import ExportPanel from "./components/ExportPanel";
-import { API_BASE, cancelRun, createRun, describeError, isExistingRun, reduceRun } from "./api";
+import { API_BASE, cancelRun, createRun, createScenario, describeError, isExistingRun, reduceRun } from "./api";
 import type { ErrorView } from "./api";
 import { useEventPolling, useRunPolling } from "./hooks";
+import { normalizeScenario } from "./scenario";
 import { isTerminalState } from "./types";
 import type { ReduceAlgorithm, ReduceResult, Scenario } from "./types";
 
@@ -34,6 +35,7 @@ export default function App() {
   const [reduceResult, setReduceResult] = useState<ReduceResult | null>(null);
   const [reduceError, setReduceError] = useState<ErrLike | null>(null);
   const [comparing, setComparing] = useState(false);
+  const [repinning, setRepinning] = useState(false);
 
   const runError = startError ?? pollError;
   // The run the page currently shows; lets a slow reduce response detect that the user
@@ -54,6 +56,21 @@ export default function App() {
     setStartNotice(null);
     setReduceResult(null);
     setReduceError(null);
+  }
+
+  async function handleRepin() {
+    if (!scenario) return;
+    setRepinning(true);
+    try {
+      const res = await createScenario(scenario, { repin: true });
+      const pinned = res.environment ? { ...scenario, environment: res.environment } : scenario;
+      handleScenarioLoaded(normalizeScenario(pinned), res.version_id);
+      setIdempotencyKey(newIdempotencyKey());
+    } catch (e) {
+      setStartError(describeError(e));
+    } finally {
+      setRepinning(false);
+    }
   }
 
   function toggleIntervention(id: string) {
@@ -213,6 +230,8 @@ export default function App() {
               starting={starting}
               run={run}
               runError={runError}
+              onRepin={handleRepin}
+              repinBusy={repinning}
               notice={startNotice}
             />
 
@@ -227,7 +246,7 @@ export default function App() {
             <EventTimeline events={events} scenario={scenario} />
 
             {run && (
-              <ReductionPanel run={run} onReduce={handleReduce} onCancel={handleCancelReduction} busy={reducing} result={reduceResult} error={reduceError} />
+              <ReductionPanel run={run} onReduce={handleReduce} onCancel={handleCancelReduction} busy={reducing} result={reduceResult} error={reduceError} onRepin={handleRepin} repinBusy={repinning} />
             )}
 
             {run && run.state === "COMPLETED" && (
@@ -237,6 +256,8 @@ export default function App() {
                 baselineRun={run}
                 reducedIds={reduceResult ? reduceResult.accepted_intervention_ids : null}
                 onBusyChange={setComparing}
+                onRepin={handleRepin}
+                repinBusy={repinning}
               />
             )}
 

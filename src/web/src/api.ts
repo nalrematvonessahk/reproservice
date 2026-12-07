@@ -1,5 +1,7 @@
 import type {
   ApiErrorBody,
+  EnvMismatch,
+  Environment,
   ExportPayload,
   ReduceAlgorithm,
   ReduceResult,
@@ -58,17 +60,26 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 }
 
+function parseMismatches(raw: unknown): EnvMismatch[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((m): m is Record<string, unknown> => m !== null && typeof m === "object" && typeof (m as { field?: unknown }).field === "string")
+    .map((m) => ({ field: String(m.field), pinned: String(m.pinned ?? ""), actual: String(m.actual ?? "") }));
+}
+
 // The controller's error envelope is {code, message, field?, correlation_id}. Anything
 // else (a proxy's HTML 502 page, an empty body) is still turned into a usable error.
 export function parseErrorBody(status: number, statusText: string, text: string): ApiErrorBody {
   try {
     const j = JSON.parse(text) as Partial<ApiErrorBody> | null;
     if (j && typeof j === "object" && typeof j.code === "string") {
+      const mismatches = parseMismatches((j as { mismatches?: unknown }).mismatches);
       return {
         code: j.code,
         message: j.message || statusText || `HTTP ${status}`,
         field: j.field,
         correlation_id: j.correlation_id ?? "",
+        ...(mismatches.length > 0 ? { mismatches } : {}),
       };
     }
   } catch {
@@ -93,12 +104,19 @@ export interface ErrorView {
   message: string;
   field?: string;
   correlation_id: string;
+  mismatches?: EnvMismatch[];
 }
 
 // One place that turns anything thrown by the API client into something renderable.
 export function describeError(e: unknown): ErrorView {
   if (e instanceof ApiError) {
-    return { code: e.body.code, message: e.body.message, field: e.body.field, correlation_id: e.body.correlation_id };
+    return {
+      code: e.body.code,
+      message: e.body.message,
+      field: e.body.field,
+      correlation_id: e.body.correlation_id,
+      ...(e.body.mismatches ? { mismatches: e.body.mismatches } : {}),
+    };
   }
   return { code: "UNKNOWN_ERROR", message: e instanceof Error ? e.message : String(e), correlation_id: "" };
 }
@@ -107,10 +125,11 @@ export interface CreateScenarioResponse {
   schema_version: number;
   version_id: string;
   scenario_id: string;
+  environment?: Environment;
 }
 
-export function createScenario(scenarioJson: unknown): Promise<CreateScenarioResponse> {
-  return request<CreateScenarioResponse>("/api/scenarios", {
+export function createScenario(scenarioJson: unknown, opts: { repin?: boolean } = {}): Promise<CreateScenarioResponse> {
+  return request<CreateScenarioResponse>(opts.repin ? "/api/scenarios?repin=true" : "/api/scenarios", {
     method: "POST",
     body: JSON.stringify(scenarioJson),
   });
