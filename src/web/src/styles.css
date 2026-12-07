@@ -1347,6 +1347,7 @@ footer {
   select,
   .file-label,
   .key-details summary,
+  .key-details input,
   .faults-pane > details > summary {
     min-height: 44px;
   }

@@ -57,6 +57,11 @@ describe("styles.css keyboard accessibility", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[^@]*animation\s*:\s*none/);
   });
 
+  it("makes the idempotency key field a 44px touch target too", () => {
+    const block = css.match(/@media \(pointer: coarse\), \(max-width: 760px\)\s*\{\s*([^{}]*)\{[^}]*min-height\s*:\s*44px/)?.[1] ?? "";
+    expect(block).toContain(".key-details input");
+  });
+
   it("gives touch targets at least 44px on coarse pointers and narrow screens", () => {
     expect(css).toMatch(/@media \(pointer: coarse\), \(max-width: 760px\)\s*\{[^@]*min-height\s*:\s*44px/);
   });
