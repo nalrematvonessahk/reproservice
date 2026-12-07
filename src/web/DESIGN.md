@@ -35,7 +35,7 @@ Spacing 4 / 8 / 12 / 16 / 24 / 32. Radius by role: 0 for panes, 2 for marker, 4 
 - **Barlow** 400/500/600/700: the whole UI.
 - **IBM Plex Mono** 400/500: only copyable data (ids, digests, selectors, paths, JSON).
 - Scale: 13 / 14 / 15 (body) / 18 / 24. Sentence case everywhere, no all-caps labels.
-- Self-host both via `@fontsource/barlow` and `@fontsource/ibm-plex-mono` (they install on Node 16). No CDN at runtime: the stand may run offline.
+- Self-host both via `@fontsource/barlow` and `@fontsource/ibm-plex-mono` (they install on Node 18+, the version the web UI requires). No CDN at runtime: the stand may run offline.
 
 ## Layout
 
