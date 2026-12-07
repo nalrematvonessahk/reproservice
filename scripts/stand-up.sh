@@ -17,6 +17,7 @@ COMPOSE=(docker compose -f deploy/docker-compose.yml)
 json="{"
 sep=""
 for svc in $("${COMPOSE[@]}" config --services); do
+  [ "$svc" = web ] && continue  # the UI is not part of the stand environment (FR07)
   id=$("${COMPOSE[@]}" images -q "$svc" | head -n 1 | tr -d '\r')
   [ -n "$id" ] || continue
   json+="${sep}\"${svc}\":\"${id}\""

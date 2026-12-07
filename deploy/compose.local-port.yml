@@ -14,3 +14,9 @@ services:
   controller:
     ports: !override
       - "127.0.0.1:${REPRO_CONTROLLER_PORT:-7100}:7000"
+
+  # The UI bundle must point at the same host port.
+  web:
+    build:
+      args:
+        VITE_API_BASE: ${REPRO_API_BASE:-http://127.0.0.1:${REPRO_CONTROLLER_PORT:-7100}}
