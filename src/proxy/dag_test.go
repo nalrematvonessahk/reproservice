@@ -164,10 +164,16 @@ func TestProxy_DependencyOnInactiveInterventionReleasesImmediately(t *testing.T)
 	}
 }
 
-// Finishing the run wakes a held request instead of leaving it parked until the
-// hold window expires.
+// Finishing the run wakes a held request instead of leaving it parked until the hold
+// window expires -- and the woken request is NOT forwarded.
+//
+// DEMO-74: this test used to require the woken request to "pass through unfaulted"
+// (200 from upstream). That expectation was the defect itself: a request released after
+// its run ended reached upstream during the next run and wrote a row there (the
+// cancelled reduction candidate's inventory reservation that survived the next reset).
+// A request of an ended run must never reach upstream; it is answered 503 RUN_ENDED.
 func TestProxy_FinishReleasesHeldRequest(t *testing.T) {
-	h, _ := newDAGHarness(t, 10*time.Second)
+	h, reached := newDAGHarness(t, 10*time.Second)
 	ivA := schema.Intervention{ID: "a", Selector: chargeSelector(), Action: schema.Action{Type: schema.ActionDelay, DelayMs: 1}}
 	ivB := schema.Intervention{ID: "b", Selector: inventorySelector(), Action: schema.Action{Type: schema.ActionHTTPError, StatusCode: 500}, DependsOn: []string{"a"}}
 	h.activate(t, ivA, ivB)
@@ -182,16 +188,39 @@ func TestProxy_FinishReleasesHeldRequest(t *testing.T) {
 		resp.Body.Close()
 		done <- resp.StatusCode
 	}()
-	time.Sleep(200 * time.Millisecond)
+	waitInflight(t, h.s.run, 1)
+	start := time.Now()
 	if _, _, err := h.s.run.finish(h.runID); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case code := <-done:
-		if code != 200 {
-			t.Fatalf("request released by finish must pass through unfaulted, got %d", code)
+		if code != 503 {
+			t.Fatalf("a held request of an ended run must be answered 503, got %d", code)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("finish must release a held request")
 	}
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("finish took %v to wake the held request", d)
+	}
+	if got := reached(); len(got) != 0 {
+		t.Fatalf("a held request of an ended run reached upstream: %v", got)
+	}
+}
+
+// waitInflight waits until n admitted run requests are in flight in the proxy.
+func waitInflight(t *testing.T, a *activeRun, n int) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		a.mu.Lock()
+		got := a.inflightAll
+		a.mu.Unlock()
+		if got >= n {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("expected %d run requests in flight", n)
 }

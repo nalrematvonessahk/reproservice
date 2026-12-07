@@ -19,6 +19,9 @@ import (
 
 var ErrNotFound = errors.New("store: not found")
 
+// ErrRunFinalized: the run already reached a terminal state; its journal is closed.
+var ErrRunFinalized = errors.New("store: run already finalized")
+
 type Store struct {
 	pool *pgxpool.Pool
 }
@@ -139,15 +142,62 @@ func (s *Store) SetInfraError(ctx context.Context, runID, reason string) error {
 	return err
 }
 
+// InsertEvent appends a proxy event to the journal of a run that is still in
+// progress. An event for a run in a terminal state is refused (ErrRunFinalized): a
+// stale request must not change what a finished run's journal says. The run row is
+// locked FOR SHARE, so the check and the insert cannot interleave with the transition
+// to the terminal state. A replayed event id is accepted without a second row.
 func (s *Store) InsertEvent(ctx context.Context, ev schema.Event) error {
-	_, err := s.pool.Exec(ctx, `
+	tag, err := s.pool.Exec(ctx, `
 		INSERT INTO events (event_id, run_id, logical_operation, source, target, method, normalized_path,
 			attempt, parent_event_id, monotonic_offset_ms, action_id, phase, result, status_code)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,nullif($9,''),$10,nullif($11,''),$12,$13,nullif($14,0))
+		SELECT $1,$2,$3,$4,$5,$6,$7,$8,nullif($9,''),$10,nullif($11,''),$12,$13,nullif($14,0)
+		WHERE EXISTS (SELECT 1 FROM runs WHERE run_id = $2 AND state NOT IN ($15,$16,$17) FOR SHARE)
 		ON CONFLICT (event_id) DO NOTHING`,
 		ev.EventID, ev.RunID, ev.LogicalOperation, ev.Source, ev.Target, ev.Method, ev.NormalizedPath,
-		ev.Attempt, ev.ParentEventID, ev.MonotonicOffsetMs, ev.ActionID, ev.Phase, ev.Result, ev.StatusCode)
-	return err
+		ev.Attempt, ev.ParentEventID, ev.MonotonicOffsetMs, ev.ActionID, ev.Phase, ev.Result, ev.StatusCode,
+		schema.StateCompleted, schema.StateCancelled, schema.StateInfraError)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 1 {
+		return nil
+	}
+	var state string
+	var dup bool
+	err = s.pool.QueryRow(ctx, `SELECT r.state, EXISTS (SELECT 1 FROM events WHERE event_id = $2)
+		FROM runs r WHERE r.run_id = $1`, ev.RunID, ev.EventID).Scan(&state, &dup)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return ErrNotFound
+	case err != nil:
+		return err
+	case dup:
+		return nil
+	default:
+		return fmt.Errorf("%w: run %s is %s", ErrRunFinalized, ev.RunID, state)
+	}
+}
+
+// MarkInterrupted closes what a previous controller process left unfinished: runs in
+// a working state become INFRA_ERROR with reason, reductions still RUNNING become
+// INTERRUPTED (stop_reason INFRA_ERROR). Nothing is deleted. Called once at start,
+// before the API accepts requests.
+func (s *Store) MarkInterrupted(ctx context.Context, reason string) (runs, reductions int64, err error) {
+	tag, err := s.pool.Exec(ctx, `UPDATE runs SET state=$1, stop_reason=$2, updated_at=now()
+		WHERE state NOT IN ($3,$4,$5)`,
+		schema.StateInfraError, reason, schema.StateCompleted, schema.StateCancelled, schema.StateInfraError)
+	if err != nil {
+		return 0, 0, err
+	}
+	runs = tag.RowsAffected()
+	tag, err = s.pool.Exec(ctx, `UPDATE reductions SET state='INTERRUPTED', stop_reason='INFRA_ERROR', updated_at=now(),
+		body = body || jsonb_build_object('state','INTERRUPTED','stop_reason','INFRA_ERROR','error',$1::text)
+		WHERE state = 'RUNNING'`, reason)
+	if err != nil {
+		return runs, 0, err
+	}
+	return runs, tag.RowsAffected(), nil
 }
 
 func (s *Store) ListEvents(ctx context.Context, runID string, after time.Time, limit int) ([]schema.Event, error) {

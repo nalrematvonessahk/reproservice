@@ -42,8 +42,8 @@ func TestActiveRun_FinishReportsPerInterventionMatchCounts(t *testing.T) {
 		t.Fatalf("fired=%v, want %v", fired, want)
 	}
 
-	if a.runID != "" {
-		t.Fatalf("after finish no run may be active, got %q", a.runID)
+	if id := a.activeID(); id != "" {
+		t.Fatalf("after finish no run may be active, got %q", id)
 	}
 	if _, ok := a.lookup("run-1", firedSel("/charge")); ok {
 		t.Fatal("lookup after finish must not match")
@@ -65,8 +65,8 @@ func TestActiveRun_FinishForNonActiveRunErrors(t *testing.T) {
 		t.Fatal("finish for a non-active run id must error")
 	}
 	// The failed finish must not have disturbed the active run.
-	if a.runID != "run-1" {
-		t.Fatalf("active run disturbed: %q", a.runID)
+	if id := a.activeID(); id != "run-1" {
+		t.Fatalf("active run disturbed: %q", id)
 	}
 	if err := a.deactivate("run-1"); err != nil {
 		t.Fatal(err)

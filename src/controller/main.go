@@ -56,6 +56,26 @@ func main() {
 	if err := ensureSchemaWithRetry(ctx, st); err != nil {
 		log.Fatalf("controller: ensure metadata schema: %v", err)
 	}
+	// DEMO-74: install/refresh the run fence on the test-app database (idempotent, also
+	// for volumes created before it existed) and close it: whatever run a previous
+	// controller left admitted can no longer write.
+	if err := retry(ctx, "test-app run fence", func() error {
+		actx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		if err := rn.EnsureFence(actx); err != nil {
+			return err
+		}
+		return rn.SealAll(actx)
+	}); err != nil {
+		log.Fatalf("controller: install run fence: %v", err)
+	}
+	// Runs and reductions a previous controller left unfinished have no reliable
+	// outcome; say so instead of leaving them RUNNING forever.
+	if nRuns, nReds, err := st.MarkInterrupted(ctx, "controller restarted while the run was in progress; its outcome is unknown"); err != nil {
+		log.Fatalf("controller: mark interrupted runs: %v", err)
+	} else if nRuns+nReds > 0 {
+		log.Printf("controller: marked %d unfinished runs INFRA_ERROR and %d reductions INTERRUPTED after restart", nRuns, nReds)
+	}
 	px := NewProxyClient(envDefault("PROXY_ADMIN_URL", "http://localhost:9000"))
 	sut := NewSUTClient(envDefault("ORDERS_URL", "http://localhost:8081"))
 
@@ -95,6 +115,24 @@ func withLocalCORS(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// retry runs fn until it succeeds, up to 30 times a second apart (a database that is
+// still starting up).
+func retry(ctx context.Context, what string, fn func() error) error {
+	var err error
+	for attempt := 1; attempt <= 30; attempt++ {
+		if err = fn(); err == nil {
+			return nil
+		}
+		log.Printf("controller: %s not ready (attempt %d/30): %v", what, attempt, err)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+	return err
 }
 
 // ensureSchemaWithRetry tolerates the metadata DB still coming up (the compose

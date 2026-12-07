@@ -19,12 +19,12 @@ import (
 )
 
 type Runner struct {
-	pool        *pgxpool.Pool
-	seedPath    string
-	seedSQL     string
-	seedHash    string
-	healthURLs  []string
-	httpClient  *http.Client
+	pool       *pgxpool.Pool
+	seedPath   string
+	seedSQL    string
+	seedHash   string
+	healthURLs []string
+	httpClient *http.Client
 }
 
 func New(pool *pgxpool.Pool, seedSQLPath string, healthURLs []string) (*Runner, error) {
@@ -50,12 +50,15 @@ func (r *Runner) SeedHash() string { return r.seedHash }
 // ownedTables are the only tables Reset touches and verifies.
 var ownedTables = []string{"orders", "payments", "inventory_reservations"}
 
-// Reset truncates the run's own test-app tables and reloads the fixed seed. Only the
-// tables this platform owns are touched -- no other containers or volumes. Any error
-// (changed seed file, SQL failure, post-reset mismatch, failed health check) is
-// returned so the caller does not start the run (FR02) and reports an infrastructure
-// error, never an application failure.
-func (r *Runner) Reset(ctx context.Context) error {
+// Reset restores the test-app tables to the seed state and admits runID as the only
+// execution allowed to write to them (the run fence, see fence.go). Only the tables
+// this platform owns are touched -- no other containers or volumes. Truncation, seed
+// and admission are one transaction: a write of an earlier execution either committed
+// before the truncation (and is removed by it) or meets a fence that no longer admits
+// its run and is rejected. Any error (changed seed file, SQL failure, lock timeout,
+// post-reset mismatch, failed health check) is returned so the caller does not start
+// the run (FR02) and reports an infrastructure error, never an application failure.
+func (r *Runner) Reset(ctx context.Context, runID string) error {
 	// ADR-002 / docs/07-architecture.md: the seed hash is re-verified before every
 	// reset, so an edited seed file blocks the run instead of silently changing the
 	// starting state.
@@ -66,6 +69,9 @@ func (r *Runner) Reset(ctx context.Context) error {
 	if sum := sha256.Sum256(cur); hex.EncodeToString(sum[:]) != r.seedHash {
 		return fmt.Errorf("runner: seed file changed since startup (hash mismatch); refusing to run")
 	}
+	if runID == "" {
+		return fmt.Errorf("runner: reset needs the run id to admit")
+	}
 
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -73,8 +79,23 @@ func (r *Runner) Reset(ctx context.Context) error {
 	}
 	defer tx.Rollback(ctx)
 
+	// Bounded: a transaction that never finishes (e.g. a stuck write of an earlier run)
+	// makes this reset fail as an infrastructure error instead of hanging.
+	if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '`+fenceLockTimeout+`'`); err != nil {
+		return fmt.Errorf("runner: reset: %w", err)
+	}
+	// Lock order (fence.go): the tables first -- TRUNCATE waits for every in-flight
+	// write, each of which holds its table's lock until it ends -- then the fence row.
 	if _, err := tx.Exec(ctx, `TRUNCATE orders, payments, inventory_reservations`); err != nil {
 		return fmt.Errorf("runner: truncate: %w", err)
+	}
+	tag, err := tx.Exec(ctx, `UPDATE repro_fence SET state = 'resetting', run_id = NULL,
+		reset_xid = pg_current_xact_id(), updated_at = now() WHERE id = 1`)
+	if err != nil {
+		return fmt.Errorf("runner: reset: lock fence: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("runner: reset: run fence is not installed (repro_fence has no row)")
 	}
 	if r.seedSQL != "" {
 		if _, err := tx.Exec(ctx, r.seedSQL); err != nil {
@@ -85,13 +106,16 @@ func (r *Runner) Reset(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("runner: count seeded rows: %w", err)
 	}
+	if _, err := tx.Exec(ctx, `UPDATE repro_fence SET state = 'open', run_id = $1, reset_xid = NULL,
+		generation = generation + 1, updated_at = now() WHERE id = 1`, runID); err != nil {
+		return fmt.Errorf("runner: reset: admit run: %w", err)
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("runner: commit reset tx: %w", err)
 	}
 
 	// Post-commit verification: the committed state must still be exactly the seeded
-	// state. A difference means something kept writing during reset (e.g. a leftover
-	// request from the previous candidate), which would contaminate this candidate.
+	// state. With the fence only runID may write now, and it has not started yet.
 	got, err := countTables(ctx, r.pool)
 	if err != nil {
 		return fmt.Errorf("runner: verify reset: %w", err)
@@ -103,6 +127,23 @@ func (r *Runner) Reset(ctx context.Context) error {
 	}
 	return r.verifyHealth(ctx)
 }
+
+// Seal closes the fence for runID: once it returns, no write of runID can commit, and
+// every write of runID that was in flight has finished. It fails (and seals nothing)
+// if runID is not the admitted run.
+func (r *Runner) Seal(ctx context.Context, runID string) error {
+	if runID == "" {
+		return fmt.Errorf("runner: seal needs a run id")
+	}
+	return sealFence(ctx, r.pool, runID)
+}
+
+// SealAll closes the fence for whichever run it admits (recovery after a controller
+// restart or an interrupted cleanup).
+func (r *Runner) SealAll(ctx context.Context) error { return sealFence(ctx, r.pool, "") }
+
+// EnsureFence installs the run fence on the runner's database (see fence.go).
+func (r *Runner) EnsureFence(ctx context.Context) error { return EnsureFence(ctx, r.pool) }
 
 type queryer interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row

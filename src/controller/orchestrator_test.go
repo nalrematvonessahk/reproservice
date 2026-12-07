@@ -51,6 +51,19 @@ type world struct {
 	checkoutCalls   int
 	oracleCalls     int
 
+	// DEMO-74 run end: the admitted run (fence), seal calls, and injectable failures.
+	admitted           string
+	sealCount          map[string]int
+	sealErr            error
+	abortActiveErr     error
+	abortActivePending int
+	activateErr        error
+	sealAllErr         error
+	sealCtxErrs        []error // ctx.Err() seen by every Seal/SealAll call
+	deactivateErr      error
+	finish             ProxyFinish // extra fields returned by Deactivate (Fired is filled in)
+	settleFn           func(ctx context.Context, runID string, timeout time.Duration) (ProxySettle, error)
+
 	resetErr func(n int) error
 	onReset  func(n int)                                                    // runs outside the lock
 	fired    func(runID string, active []string) map[string]int             // nil: every active id fired once
@@ -65,6 +78,7 @@ func newWorld() *world {
 		outcomes:        map[string]schema.Outcome{}, infra: map[string]string{},
 		assertions: map[string]schema.Assertion{}, failState: map[schema.RunState]error{},
 		active: map[string][]string{}, activateCount: map[string]int{}, deactivateCount: map[string]int{},
+		sealCount: map[string]int{},
 	}
 }
 
@@ -182,9 +196,10 @@ func (w *world) SetCandidateDecision(_ context.Context, reductionID string, ids 
 	return nil
 }
 
-func (w *world) Reset(_ context.Context) error {
+func (w *world) Reset(_ context.Context, runID string) error {
 	w.mu.Lock()
 	w.resetCalls++
+	w.admitted = runID
 	n := w.resetCalls
 	w.note("reset")
 	hook := w.onReset
@@ -199,7 +214,59 @@ func (w *world) Reset(_ context.Context) error {
 	return nil
 }
 
+func (w *world) Seal(ctx context.Context, runID string) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.note("seal")
+	w.sealCtxErrs = append(w.sealCtxErrs, ctx.Err())
+	w.sealCount[runID]++
+	if w.sealErr != nil {
+		return w.sealErr
+	}
+	if w.admitted != runID {
+		return fmt.Errorf("seal: %s is not the admitted run (%q)", runID, w.admitted)
+	}
+	w.admitted = ""
+	return nil
+}
+
+func (w *world) SealAll(ctx context.Context) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.note("seal-all")
+	w.sealCtxErrs = append(w.sealCtxErrs, ctx.Err())
+	if w.sealAllErr != nil {
+		return w.sealAllErr
+	}
+	if w.sealErr != nil {
+		return w.sealErr
+	}
+	w.admitted = ""
+	return nil
+}
+
 // ---- proxyAPI ----
+
+func (w *world) Settle(ctx context.Context, runID string, timeout time.Duration) (ProxySettle, error) {
+	w.mu.Lock()
+	w.note("settle")
+	fn := w.settleFn
+	w.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, runID, timeout)
+	}
+	return ProxySettle{Settled: true}, nil
+}
+
+func (w *world) AbortActive() (string, int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.note("abort-active")
+	if w.abortActiveErr != nil {
+		return "", 0, w.abortActiveErr
+	}
+	return "", w.abortActivePending, nil
+}
 
 func (w *world) Activate(runID string, ivs []schema.Intervention) error {
 	w.mu.Lock()
@@ -212,23 +279,26 @@ func (w *world) Activate(runID string, ivs []schema.Intervention) error {
 	w.active[runID] = ids
 	w.activateCount[runID]++
 	w.note("activate")
-	return nil
+	return w.activateErr
 }
 
-func (w *world) Deactivate(runID string) (map[string]int, map[string]int, error) {
+func (w *world) Deactivate(runID string) (ProxyFinish, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.deactivateCount[runID]++
 	w.note("deactivate")
 	act := w.active[runID]
+	fin := w.finish
 	if w.fired != nil {
-		return w.fired(runID, act), nil, nil
+		fin.Fired = w.fired(runID, act)
+		return fin, w.deactivateErr
 	}
 	m := map[string]int{}
 	for _, id := range act {
 		m[id] = 1
 	}
-	return m, nil, nil
+	fin.Fired = m
+	return fin, w.deactivateErr
 }
 
 // ---- sutAPI ----
@@ -461,8 +531,11 @@ func TestExecuteOnce_HappyPath_StateMachineAndCallOrder(t *testing.T) {
 	if err != nil || out != schema.OutcomePass {
 		t.Fatalf("out=%s err=%v", out, err)
 	}
-	want := []string{"state:RESETTING", "reset", "state:READY", "activate", "state:RUNNING",
-		"checkout", "deactivate", "state:ASSERTING", "check"}
+	// DEMO-74: a fresh orchestrator first recovers the stand (abort-active, seal-all);
+	// the run then settles, its proxy scope ends and its fence is sealed BEFORE the
+	// oracle reads anything.
+	want := []string{"state:RESETTING", "abort-active", "seal-all", "reset", "state:READY", "activate", "state:RUNNING",
+		"checkout", "settle", "deactivate", "seal", "state:ASSERTING", "check"}
 	if got := w.logCopy(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("call order:\n got %v\nwant %v", got, want)
 	}
