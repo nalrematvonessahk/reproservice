@@ -6,7 +6,7 @@ React UI; владелец Askhat.
 
 Адрес контроллера по умолчанию `http://127.0.0.1:7000`. **На macOS порт 7000 занимает AirPlay Receiver** (ответ `Server: AirTunes`, 403): отключите его в системных настройках или опубликуйте порт контроллера иначе и задайте адрес: `VITE_API_BASE=http://127.0.0.1:7100 npm run dev`.
 
-Запуск: `cd src/web && npm install && npm run dev` (нужен Node 16+; версии зависимостей — Vite 4.x/React 18 — выбраны совместимыми с Node 16.20.2 из этой среды). Сборка: `npm run build`.
+Запуск: `cd src/web && npm install && npm run dev` (нужен Node 18+: тесты используют глобальные `Response` и `AbortController`; Vite 4.x и React 18 при этом остаются прежними). Сборка: `npm run build`.
 
 Проверено реальным запуском против живого стенда: основной путь (сценарий → запуск → ORIGINAL_FAILURE → таймлайн → reduce → export), а также нехэппи-пути (невалидный сценарий → видимая ошибка с correlation_id; STAND_BUSY 409). В процессе проверки найдена и исправлена реальная ошибка контракта: `POST /api/runs` не различал отсутствующее поле `active_intervention_ids` (= все вмешательства) и явный пустой список `[]` (= ноль активных вмешательств, нужно для базовой/исправленной версии в FR11) — исправлено в `src/controller/api.go`, покрыто тестом `tests/integration/integration_test.go:TestZeroActiveInterventions_RunsCleanBaseline`.
 
