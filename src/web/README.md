@@ -17,3 +17,5 @@ React UI; владелец Askhat.
 Тесты: `npm test` (модульные тесты клиента и сквозной сценарий `<App/>` в jsdom против фейкового контроллера; нужен Node ≥ 18), `npm run typecheck`. Контрактный тест против живого стенда: `VITE_LIVE=1 VITE_API_BASE=http://127.0.0.1:7000 npm test -- api.live` (запускает реальные прогоны и сокращение, ~1 мин).
 
 Контракт: docs/07-architecture.md. Приёмка: docs/06-requirements.md. UX-прототип находится отдельно в prototype/.
+
+Запуск в Docker (с 7 декабря 2026): сервис `web` в `deploy/docker-compose.yml` собирает интерфейс (`deploy/Dockerfile.web`, Node 20) и отдаёт его через nginx на http://localhost:8080 (только 127.0.0.1). Адрес контроллера задаётся при сборке через `REPRO_API_BASE` (по умолчанию `http://127.0.0.1:7000`). После изменений в `src/web` пересоберите: `docker compose -f deploy/docker-compose.yml up -d --build web`.

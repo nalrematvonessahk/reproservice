@@ -1,7 +1,7 @@
 # Local Docker Compose test stand (docs/07-architecture.md "Границы системы").
-# Only the controller is published to the host, and only on 127.0.0.1 (NFR01).
+# Only the controller API and the static web UI are published, and only on 127.0.0.1 (NFR01).
 # Everything else is reachable only inside the internal "repro-net" network, which
-# has no route out; the controller alone also joins "repro-edge" for its port.
+# has no route out; the controller and the static web UI join "repro-edge" for their ports.
 name: reproservice
 
 networks:
@@ -11,8 +11,8 @@ networks:
     # talk to each other; tests/integration/isolation_test.go checks it.
     internal: true
   repro-edge:
-    # The only network with a host route; only the controller joins it, so that its
-    # port can be published to 127.0.0.1.
+    # The only network with a host route. The controller joins it so that its port can
+    # be published to 127.0.0.1; the static web UI uses it for its own port only.
     driver: bridge
 
 services:
@@ -136,3 +136,17 @@ services:
     ports:
       - "127.0.0.1:7000:7000" # NFR01: host-reachable only from localhost
     networks: [repro-net, repro-edge]
+
+  web:
+    # Static UI. The browser calls the controller on the host port, so the web
+    # container is not on repro-net and cannot reach the stand (NFR01). Not part of
+    # the stand environment: scripts/stand-up.sh leaves it out of STAND_IMAGE_DIGESTS.
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        VITE_API_BASE: ${REPRO_API_BASE:-http://127.0.0.1:7000}
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
+    ports:
+      - "127.0.0.1:${REPRO_WEB_PORT:-8080}:80" # NFR01: localhost only
+    networks: [repro-edge]
