@@ -265,32 +265,146 @@ func TestCancel_RunAndReduction(t *testing.T) {
 	})
 }
 
-// FR02: every run starts from the seeded state; rows written by the previous run are
-// gone after the next reset. Needs docker + the compose stand (skipped otherwise).
-func TestReset_ClearsPreviousRunState(t *testing.T) {
-	psql := func(q string) (string, error) {
-		cmd := exec.Command("docker", "compose", "-f", "../../deploy/docker-compose.yml", "exec", "-T", "postgres-testapp",
-			"psql", "-U", "reproservice", "-d", "testapp", "-tAc", q)
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		err := cmd.Run()
-		return strings.TrimSpace(out.String()), err
+// composePSQL runs one query through `docker compose exec` in the given database
+// container (postgres-testapp or postgres-meta) and returns trimmed, unaligned output.
+func composePSQL(service, db, q string) (string, error) {
+	cmd := exec.Command("docker", "compose", "-f", "../../deploy/docker-compose.yml", "exec", "-T", service,
+		"psql", "-U", "reproservice", "-d", db, "-v", "ON_ERROR_STOP=1", "-tAc", q)
+	var out, stderr bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))
 	}
-	if _, err := psql("select 1"); err != nil {
+	return strings.TrimSpace(out.String()), nil
+}
+
+// FR02: every run starts from the restored seed baseline. The shipped seed
+// (deploy/sql/seed.sql) defines an EMPTY baseline for orders, payments and
+// inventory_reservations, so the restored pre-execution state is "no rows"; after the
+// checkout a run's tables hold exactly that run's own rows. The pre-execution state
+// cannot be observed from outside a run, so it is checked by its consequence: after a
+// run, no row in any of the three tables belongs to anything but that run.
+// Needs docker + the compose stand (skipped otherwise).
+func TestReset_ClearsPreviousRunState(t *testing.T) {
+	if _, err := composePSQL("postgres-testapp", "testapp", "select 1"); err != nil {
 		t.Skipf("docker compose exec unavailable: %v", err)
 	}
+	app := func(q string) string {
+		t.Helper()
+		out, err := composePSQL("postgres-testapp", "testapp", q)
+		if err != nil {
+			t.Fatalf("testapp psql: %v (%s)", err, q)
+		}
+		return out
+	}
+	meta := func(q string) string {
+		t.Helper()
+		out, err := composePSQL("postgres-meta", "reproservice_meta", q)
+		if err != nil {
+			t.Fatalf("meta psql: %v (%s)", err, q)
+		}
+		return out
+	}
+	tables := []string{"orders", "payments", "inventory_reservations"}
+	// Only the given run's rows exist; it made exactly one order, one succeeded payment
+	// per charge that landed, and one reservation. Returns per-table counts.
+	onlyRunRows := func(runID string, wantPayments int) string {
+		t.Helper()
+		for _, tbl := range tables {
+			if n := app(fmt.Sprintf("select count(*) from %s where order_id <> '%s'", tbl, runID)); n != "0" {
+				stray := app(fmt.Sprintf("select string_agg(order_id||' at '||created_at, '; ') from %s where order_id <> '%s'", tbl, runID))
+				t.Fatalf("%s: %s rows not created by run %s survived the reset: %s", tbl, n, runID, stray)
+			}
+		}
+		if s := app(fmt.Sprintf("select status from orders where order_id='%s'", runID)); s != "completed" {
+			t.Fatalf("run %s order status = %q, want completed", runID, s)
+		}
+		if n := app(fmt.Sprintf("select count(*) from payments where order_id='%s' and status='succeeded'", runID)); n != fmt.Sprint(wantPayments) {
+			t.Fatalf("run %s: %s succeeded payments, want %d", runID, n, wantPayments)
+		}
+		return app("select (select count(*) from orders)||','||(select count(*) from payments)||','||(select count(*) from inventory_reservations)")
+	}
+
 	vid := createVersion(t, "../../config/scenario.example.json")
+	// Metadata history before this test's runs; resets must never touch it.
+	metaCounts := "select (select count(*) from scenario_versions)||','||(select count(*) from runs)||','||(select count(*) from assertions)"
+	metaBefore := meta(metaCounts)
+	t.Logf("metadata before (versions,runs,assertions): %s", metaBefore)
+
+	// Run 1 reproduces the double payment; rows left by earlier tests are gone.
 	first := runAndWait(t, vid, nil)
 	id1 := first["run_id"].(string)
-	if n, _ := psql(fmt.Sprintf("select count(*) from payments where order_id='%s'", id1)); n != "2" {
-		t.Fatalf("expected the double payment to be present after run 1, got %q", n)
+	if first["outcome"] != "ORIGINAL_FAILURE" {
+		t.Fatalf("run 1: expected ORIGINAL_FAILURE, got %v", first)
 	}
-	runAndWait(t, vid, []string{}) // next run: reset happens first
-	if n, _ := psql(fmt.Sprintf("select count(*) from payments where order_id='%s'", id1)); n != "0" {
-		t.Fatalf("reset did not clear run 1's payments, got %q", n)
+	got1 := onlyRunRows(id1, 2)
+	t.Logf("run 1 %s: outcome %v, counts (orders,payments,reservations) %s", id1, first["outcome"], got1)
+	if got1 != "1,2,1" {
+		t.Fatalf("run 1: per-table counts (orders,payments,reservations) = %s, want 1,2,1", got1)
 	}
-	if n, _ := psql("select (select count(*) from orders)||','||(select count(*) from inventory_reservations)"); n != "1,1" {
-		t.Fatalf("only the latest run's rows may remain (1 order, 1 reservation), got %q", n)
+
+	// Tamper with the test-app DB outside any run: unrelated rows in all three tables
+	// and a modified row of run 1. None of it may survive the next reset.
+	app(`insert into orders (order_id, status) values ('fr02-foreign-order', 'tampered')`)
+	app(`insert into payments (payment_id, order_id, status, amount_cents) values ('fr02-foreign-pay', 'fr02-foreign-order', 'succeeded', 1)`)
+	app(`insert into inventory_reservations (reservation_id, order_id, sku, status) values ('fr02-foreign-res', 'fr02-foreign-order', 'sku-fr02', 'reserved')`)
+	app(fmt.Sprintf("update orders set status='tampered' where order_id='%s'", id1))
+	// Each tampering write is confirmed per table, so a silently failed insert cannot
+	// make the "removed after reset" checks below pass vacuously.
+	tampered := app(fmt.Sprintf("select (select count(*) from orders where order_id='fr02-foreign-order')||','||"+
+		"(select count(*) from payments where order_id='fr02-foreign-order')||','||"+
+		"(select count(*) from inventory_reservations where order_id='fr02-foreign-order')||','||"+
+		"(select status from orders where order_id='%s')", id1))
+	t.Logf("after tampering (foreign orders,payments,reservations; run 1 order status): %s", tampered)
+	if tampered != "1,1,1,tampered" {
+		t.Fatalf("tampering did not take effect in every table: %s, want 1,1,1,tampered", tampered)
+	}
+
+	// Runs 2 and 3 (no fault): each starts from the same restored baseline, so each
+	// ends with the same run-scoped state and the oracle sees exactly one payment.
+	var ids []string
+	for i := 2; i <= 3; i++ {
+		r := runAndWait(t, vid, []string{})
+		id := r["run_id"].(string)
+		ids = append(ids, id)
+		if r["outcome"] != "PASS" {
+			t.Fatalf("run %d: expected PASS, got %v", i, r)
+		}
+		got := onlyRunRows(id, 1)
+		t.Logf("run %d %s: outcome %v, counts (orders,payments,reservations) %s", i, id, r["outcome"], got)
+		if got != "1,1,1" {
+			t.Fatalf("run %d: per-table counts (orders,payments,reservations) = %s, want 1,1,1", i, got)
+		}
+	}
+
+	// The oracle's recorded verdicts match the rows it counted, and the metadata DB
+	// was not touched by the test-app resets. (boolean || text renders as true/false.)
+	for _, c := range []struct{ id, actual, violated string }{{id1, "2", "true"}, {ids[0], "1", "false"}, {ids[1], "1", "false"}} {
+		got := meta(fmt.Sprintf("select actual||','||violated from assertions where run_id='%s' and invariant_id='payment_exactly_once'", c.id))
+		t.Logf("assertion %s: actual,violated = %s", c.id, got)
+		if got != c.actual+","+c.violated {
+			t.Fatalf("assertion for run %s = %q, want %s,%s", c.id, got, c.actual, c.violated)
+		}
+	}
+	if got := meta(fmt.Sprintf("select count(*) from runs where run_id in ('%s','%s','%s')", id1, ids[0], ids[1])); got != "3" {
+		t.Fatalf("metadata DB lost run rows: %s of 3 present", got)
+	}
+	if got := meta(fmt.Sprintf("select count(*) from scenario_versions where version_id='%s'", vid)); got != "1" {
+		t.Fatalf("metadata DB lost the scenario version: %s rows", got)
+	}
+	// Exactly this test's three runs and assertions were added; nothing was removed.
+	var bv, br, ba, av, ar, aa int
+	if _, err := fmt.Sscanf(strings.ReplaceAll(metaBefore, ",", " "), "%d %d %d", &bv, &br, &ba); err != nil {
+		t.Fatalf("parse metadata counts %q: %v", metaBefore, err)
+	}
+	metaAfter := meta(metaCounts)
+	t.Logf("metadata after (versions,runs,assertions): %s", metaAfter)
+	if _, err := fmt.Sscanf(strings.ReplaceAll(metaAfter, ",", " "), "%d %d %d", &av, &ar, &aa); err != nil {
+		t.Fatalf("parse metadata counts %q: %v", metaAfter, err)
+	}
+	if av != bv || ar != br+3 || aa != ba+3 {
+		t.Fatalf("metadata changed beyond this test's 3 runs: before %s, after %s", metaBefore, metaAfter)
 	}
 }
 
