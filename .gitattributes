@@ -3,3 +3,4 @@
 *.json text eol=lf
 *.pptx binary
 *.png binary
+*.sh text eol=lf

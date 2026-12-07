@@ -41,6 +41,14 @@ type activeRun struct {
 	runID         string
 	interventions map[string]schema.Intervention // keyed by Selector.Key()
 	fired         map[string]int                 // intervention ID -> number of selector matches this run (FR03)
+
+	// FR13 ordering state: which interventions are active, which have executed, how
+	// many matched requests were released without their fault because a predecessor
+	// never executed, and a channel closed (and replaced) whenever any of it changes.
+	active   map[string]bool
+	executed map[string]bool
+	blocked  map[string]int
+	changed  chan struct{}
 }
 
 func (a *activeRun) activate(runID string, ivs []schema.Intervention) error {
@@ -56,31 +64,100 @@ func (a *activeRun) activate(runID string, ivs []schema.Intervention) error {
 	a.runID = runID
 	a.interventions = m
 	a.fired = make(map[string]int, len(ivs))
+	a.active = make(map[string]bool, len(ivs))
 	for _, iv := range ivs {
 		a.fired[iv.ID] = 0
+		a.active[iv.ID] = true
 	}
+	a.executed = map[string]bool{}
+	a.blocked = map[string]int{}
+	a.changed = make(chan struct{})
 	return nil
 }
 
 func (a *activeRun) deactivate(runID string) error {
-	_, err := a.finish(runID)
+	_, _, err := a.finish(runID)
 	return err
 }
 
 // finish ends the run's fault scope and returns how many times each activated
-// intervention's selector matched (0 = the event never occurred, >1 = ambiguous);
-// the controller turns either into INAPPLICABLE.
-func (a *activeRun) finish(runID string) (map[string]int, error) {
+// intervention's selector matched (0 = the event never occurred, >1 = ambiguous) and
+// how many of those matches were released without the fault because a predecessor
+// did not execute first (FR13); the controller turns any of these into INAPPLICABLE.
+// Requests still held for this run are woken and pass through unfaulted.
+func (a *activeRun) finish(runID string) (map[string]int, map[string]int, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.runID != runID {
-		return nil, fmt.Errorf("run %s is not the active run", runID)
+		return nil, nil, fmt.Errorf("run %s is not the active run", runID)
 	}
-	fired := a.fired
+	fired, blocked := a.fired, a.blocked
 	a.runID = ""
 	a.interventions = nil
 	a.fired = nil
-	return fired, nil
+	a.active, a.executed, a.blocked = nil, nil, nil
+	if a.changed != nil {
+		close(a.changed)
+		a.changed = nil
+	}
+	return fired, blocked, nil
+}
+
+// awaitPredecessors implements FR13 "release only after the predecessor": it holds
+// the caller until every intervention iv depends on has executed in this run. It
+// returns false -- and counts iv as blocked -- if a predecessor is not active in this
+// run (it can never execute) or does not execute within hold; it returns false
+// without counting if the run ends while waiting.
+func (a *activeRun) awaitPredecessors(runID string, iv schema.Intervention, hold time.Duration) bool {
+	deadline := time.Now().Add(hold)
+	for {
+		a.mu.Lock()
+		if a.runID != runID {
+			a.mu.Unlock()
+			return false
+		}
+		ready, possible := true, true
+		for _, dep := range iv.DependsOn {
+			if !a.active[dep] {
+				possible = false
+			}
+			if !a.executed[dep] {
+				ready = false
+			}
+		}
+		if ready {
+			a.mu.Unlock()
+			return true
+		}
+		remaining := time.Until(deadline)
+		if !possible || remaining <= 0 {
+			a.blocked[iv.ID]++
+			a.mu.Unlock()
+			return false
+		}
+		changed := a.changed
+		a.mu.Unlock()
+
+		timer := time.NewTimer(remaining)
+		select {
+		case <-changed:
+		case <-timer.C:
+		}
+		timer.Stop()
+	}
+}
+
+// markExecuted records that iv's fault has been carried out in this run and wakes
+// requests waiting on it (FR13).
+func (a *activeRun) markExecuted(runID, id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.runID != runID || a.executed[id] {
+		return
+	}
+	a.executed[id] = true
+	close(a.changed)
+	a.changed = make(chan struct{})
 }
 
 func (a *activeRun) lookup(runID string, sel schema.Selector) (schema.Intervention, bool) {
@@ -120,6 +197,9 @@ type server struct {
 	run       *activeRun
 	sink      *eventSink
 	startedAt time.Time
+	// holdTimeout bounds how long a request waits for its predecessor (FR13). It must
+	// stay well under the checkout timeout so a held request cannot cause a TIMEOUT.
+	holdTimeout time.Duration
 }
 
 func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
@@ -160,6 +240,24 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	iv, matched := s.run.lookup(runID, sel)
+
+	// FR13: a request whose intervention depends on others is held until they have
+	// executed. If that does not happen, the request is released without the fault
+	// and the journal says so; the run reports it as blocked.
+	if matched && len(iv.DependsOn) > 0 && !s.run.awaitPredecessors(runID, iv, s.holdTimeout) {
+		offset := time.Since(s.startedAt).Milliseconds()
+		status := s.forward(w, r, upstream, rest)
+		s.sink.emit(schema.Event{
+			EventID: newID(), RunID: runID, LogicalOperation: logicalOp, Source: source,
+			Target: target, Method: r.Method, NormalizedPath: rest, Attempt: attempt,
+			MonotonicOffsetMs: offset, ActionID: iv.ID, Phase: schema.PhaseResponse,
+			Result: schema.ResultHeld, StatusCode: status, CreatedAt: time.Now(),
+		})
+		return
+	}
+	if matched {
+		defer s.run.markExecuted(runID, iv.ID)
+	}
 
 	offset := time.Since(s.startedAt).Milliseconds()
 	eventID := newID()
@@ -312,12 +410,12 @@ func (s *server) handleAdminActivate(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleAdminDeactivate(w http.ResponseWriter, r *http.Request) {
 	runID := r.PathValue("run_id")
-	fired, err := s.run.finish(runID)
+	fired, blocked, err := s.run.finish(runID)
 	if err != nil {
 		httpx.WriteError(w, 409, "NOT_ACTIVE_RUN", err.Error(), "")
 		return
 	}
-	httpx.WriteJSON(w, 200, map[string]any{"status": "deactivated", "fired": fired})
+	httpx.WriteJSON(w, 200, map[string]any{"status": "deactivated", "fired": fired, "blocked": blocked})
 }
 
 func main() {
@@ -326,11 +424,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("proxy: %v", err)
 	}
+	holdMs, err := strconv.Atoi(envDefault("DEPENDENCY_HOLD_MS", "2000"))
+	if err != nil || holdMs < 0 {
+		log.Fatalf("proxy: DEPENDENCY_HOLD_MS must be a non-negative integer")
+	}
 	s := &server{
-		routes:    routes,
-		run:       &activeRun{},
-		sink:      &eventSink{controllerURL: os.Getenv("CONTROLLER_INTERNAL_URL"), client: &http.Client{Timeout: 2 * time.Second}},
-		startedAt: time.Now(),
+		routes:      routes,
+		run:         &activeRun{},
+		sink:        &eventSink{controllerURL: os.Getenv("CONTROLLER_INTERNAL_URL"), client: &http.Client{Timeout: 2 * time.Second}},
+		startedAt:   time.Now(),
+		holdTimeout: time.Duration(holdMs) * time.Millisecond,
 	}
 
 	mux := http.NewServeMux()

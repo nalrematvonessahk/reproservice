@@ -41,7 +41,7 @@ type invariantChecker interface {
 
 type proxyAPI interface {
 	Activate(runID string, interventions []schema.Intervention) error
-	Deactivate(runID string) (map[string]int, error)
+	Deactivate(runID string) (fired, blocked map[string]int, err error)
 }
 
 type sutAPI interface {
@@ -204,7 +204,7 @@ func (o *Orchestrator) executeOnce(ctx context.Context, runID string, sc *schema
 		return "", "", err // cancelled while the scenario was running
 	}
 
-	fired, err := o.proxy.Deactivate(runID)
+	fired, blocked, err := o.proxy.Deactivate(runID)
 	deactivated = true
 	if err != nil {
 		return "", "", fmt.Errorf("collect intervention matches: %w", err)
@@ -223,7 +223,7 @@ func (o *Orchestrator) executeOnce(ctx context.Context, runID string, sc *schema
 		return "", "", fmt.Errorf("oracle reported an infra error, not a verdict")
 	}
 
-	outcome, detail := classify(checkoutErr, timedOut, assertion, activeIDs, fired)
+	outcome, detail := classify(checkoutErr, timedOut, assertion, activeIDs, fired, blocked)
 	return outcome, detail, nil
 }
 
@@ -240,7 +240,7 @@ func (o *Orchestrator) executeOnce(ctx context.Context, runID string, sc *schema
 //  4. OTHER_FAILURE    -- the operation failed, or the invariant was violated some other
 //     way (e.g. no charge at all); not the bug being reproduced.
 //  5. PASS             -- operation succeeded and the invariant holds.
-func classify(checkoutErr error, timedOut bool, a schema.Assertion, activeIDs []string, fired map[string]int) (schema.Outcome, string) {
+func classify(checkoutErr error, timedOut bool, a schema.Assertion, activeIDs []string, fired, blocked map[string]int) (schema.Outcome, string) {
 	if timedOut {
 		return schema.OutcomeTimeout, "checkout did not complete within the timeout"
 	}
@@ -249,6 +249,13 @@ func classify(checkoutErr error, timedOut bool, a schema.Assertion, activeIDs []
 	for _, id := range ids {
 		if n := fired[id]; n != 1 {
 			return schema.OutcomeInapplicable, fmt.Sprintf("intervention %s matched %d events (expected exactly 1)", id, n)
+		}
+	}
+	// FR13: the request matched, but its predecessor had not executed, so the proxy
+	// released it without the fault -- the scenario did not run in the defined order.
+	for _, id := range ids {
+		if blocked[id] > 0 {
+			return schema.OutcomeInapplicable, fmt.Sprintf("intervention %s was not applied: its predecessor (depends_on) did not execute first", id)
 		}
 	}
 	if a.Violated && a.Kind != schema.ViolationMissing {
