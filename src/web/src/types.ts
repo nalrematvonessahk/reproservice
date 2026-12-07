@@ -74,7 +74,7 @@ export interface Run {
 }
 
 export type EventPhase = "request" | "response" | "fault";
-export type EventResult = "forwarded" | "faulted" | "dropped";
+export type EventResult = "forwarded" | "faulted" | "dropped" | "held";
 
 export interface RunEvent {
   event_id: string;

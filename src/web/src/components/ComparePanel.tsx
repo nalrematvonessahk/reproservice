@@ -4,7 +4,8 @@ import type { ErrorView } from "../api";
 import EnvironmentMismatch from "./EnvironmentMismatch";
 import type { Run, Scenario } from "../types";
 import { MIN_REPEATS_FOR_CONCLUSION, summarizeRepeats } from "../compare";
-import StatusBadge from "./StatusBadge";
+import StatusBadge, { badgeForRun, glyphForRun } from "./StatusBadge";
+import Glyph from "./Glyph";
 import { explainRun } from "../explain";
 
 interface Props {
@@ -160,8 +161,10 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
   const versionMismatch = runs.some((r) => r.version_id !== baselineRun.version_id);
 
   return (
-    <div className="card">
-      <h2>5. Compare versions</h2>
+    <section className="verify" aria-labelledby="verify-h">
+      <div className="pane-title">
+        <h2 id="verify-h">Verify fix</h2>
+      </div>
       <p className="muted small">
         Re-runs the same scenario version (same seed and scenario) with a different active intervention set, repeats
         it, and shows each result next to the original run. This models a fix by removing the fault; it does not
@@ -213,20 +216,32 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
         </div>
       )}
 
-      <div className="compare-grid">
-        <div>
-          <h3>Before (original run)</h3>
+      <div className="versions">
+        <div className="version">
+          <h3>Before: original run</h3>
           <StatusBadge state={baselineRun.state} outcome={baselineRun.outcome} />
           <p className="small muted">{baselineRun.active_intervention_ids.length} intervention(s) active, 1 run</p>
           <Environment scenario={scenario} versionId={baselineRun.version_id} />
         </div>
-        <div>
-          <h3>After (candidate set)</h3>
+        <div className="version">
+          <h3>After: candidate set</h3>
           {runs.length === 0 ? (
             <p className="muted small">{running ? "Waiting for the first result..." : "Not run yet."}</p>
           ) : (
             <>
-              <ul className="plain-list">
+              <div className="tally" role="list" aria-label="Result of each repeated run">
+                {runs.map((r, i) => {
+                  const badge = badgeForRun(r.state, r.outcome);
+                  const kind = glyphForRun(r.state, r.outcome);
+                  const cls = kind === "breach" ? "f" : kind === "pass" ? "p" : "o";
+                  return (
+                    <span key={r.run_id} role="listitem" className={cls} title={`#${i + 1}: ${badge.text}`} aria-label={`Run ${i + 1}: ${badge.text}`}>
+                      <Glyph kind={kind} />
+                    </span>
+                  );
+                })}
+              </div>
+              <ul className="plain-list counts">
                 {runs.map((r, i) => (
                   <li key={r.run_id}>
                     #{i + 1} <StatusBadge state={r.state} outcome={r.outcome} />
@@ -253,6 +268,6 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
           <p>{summary.text}</p>
         </div>
       )}
-    </div>
+    </section>
   );
 }

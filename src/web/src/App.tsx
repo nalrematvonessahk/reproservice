@@ -1,6 +1,12 @@
 import { useRef, useState } from "react";
 import ScenarioPanel from "./components/ScenarioPanel";
-import RunPanel from "./components/RunPanel";
+import TopBar from "./components/TopBar";
+import StepStrip from "./components/StepStrip";
+import FaultsPane from "./components/FaultsPane";
+import Headline from "./components/Headline";
+import RunAlerts from "./components/RunAlerts";
+import TraceLanes from "./components/TraceLanes";
+import DetailPane from "./components/DetailPane";
 import EventTimeline from "./components/EventTimeline";
 import ReductionPanel from "./components/ReductionPanel";
 import ComparePanel from "./components/ComparePanel";
@@ -36,6 +42,8 @@ export default function App() {
   const [reduceError, setReduceError] = useState<ErrLike | null>(null);
   const [comparing, setComparing] = useState(false);
   const [repinning, setRepinning] = useState(false);
+  const [step, setStep] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const runError = startError ?? pollError;
   // The run the page currently shows; lets a slow reduce response detect that the user
@@ -46,12 +54,24 @@ export default function App() {
   // Anything that holds the stand and is controlled from a panel that Reset or loading
   // another scenario would unmount: keep those controls locked until it ends.
   const standHeld = runActive || reducing || comparing;
+  const terminal = run !== null && isTerminalState(run.state);
+  const stepAvailable = [scenario !== null, terminal, run?.state === "COMPLETED", terminal];
+  const currentStep = stepAvailable[step] ? step : 0;
+  const selectedEvent =
+    events.find((e) => e.event_id === selectedId) ??
+    events.find((e) => e.result === "dropped" && !!e.action_id) ??
+    events.find((e) => !!e.action_id && e.result !== "held") ??
+    null;
+  const acceptedIds = reduceResult && (reduceResult.confirmed ?? true) ? reduceResult.accepted_intervention_ids : null;
+  const showDetail = currentStep <= 1;
 
   function handleScenarioLoaded(sc: Scenario, vid: string) {
     setScenario(sc);
     setVersionId(vid);
     setActiveIds(new Set(sc.interventions.map((iv) => iv.id)));
     setRunId(null);
+    setStep(0);
+    setSelectedId(null);
     setStartError(null);
     setStartNotice(null);
     setReduceResult(null);
@@ -82,8 +102,10 @@ export default function App() {
     });
   }
 
-  async function handleStart() {
+  async function handleStart(keyOverride?: string) {
     if (!versionId) return;
+    setStep(0);
+    setSelectedId(null);
     setStartError(null);
     setStartNotice(null);
     setReduceResult(null);
@@ -94,7 +116,7 @@ export default function App() {
       const requested = scenario!.interventions.map((iv) => iv.id).filter((id) => activeIds.has(id));
       const res = await createRun({
         version_id: versionId,
-        idempotency_key: idempotencyKey,
+        idempotency_key: keyOverride ?? idempotencyKey,
         active_intervention_ids: requested,
       });
       if (isExistingRun(res)) {
@@ -162,8 +184,16 @@ export default function App() {
     }
   }
 
+  function handleRunAgain() {
+    const key = newIdempotencyKey();
+    setIdempotencyKey(key);
+    void handleStart(key);
+  }
+
   function handleNewRun() {
     setRunId(null);
+    setStep(0);
+    setSelectedId(null);
     setStartError(null);
     setStartNotice(null);
     setReduceResult(null);
@@ -172,6 +202,8 @@ export default function App() {
   }
 
   function handleFullReset() {
+    setStep(0);
+    setSelectedId(null);
     setScenario(null);
     setVersionId(null);
     setActiveIds(new Set());
@@ -183,91 +215,123 @@ export default function App() {
     setIdempotencyKey(newIdempotencyKey());
   }
 
+  const activeCount = run ? run.active_intervention_ids.length : activeIds.size;
+
   return (
-    <div className="app">
-      <header>
-        <div>
-          <h1 className="brand">ReproService</h1>
-          <span className="tag">REPRODUCE &middot; REDUCE &middot; VERIFY</span>
-        </div>
-        <button
-          className="secondary"
-          onClick={handleFullReset}
-          disabled={reducing || comparing}
-          title={reducing || comparing ? "Cancel the reduction/comparison in progress first" : undefined}
-        >
-          Reset
-        </button>
-      </header>
+    <div className="shell">
+      <TopBar
+        scenario={scenario}
+        versionId={versionId}
+        run={run}
+        eventCount={events.length}
+        locked={standHeld}
+        onCancel={handleCancel}
+        onNewRun={handleNewRun}
+        onRunAgain={handleRunAgain}
+      />
       <aside className="notice" aria-label="Controller address">
-        Live controller at <code>{API_BASE}</code>. All data below comes from real API calls against the
-        running Docker Compose stand -- nothing on this page is synthetic.
+        Controller at <code>{API_BASE}</code>
       </aside>
 
-      <main>
-        {!scenario && (
-          <div className="card empty-state">
-            <h2>No scenario loaded</h2>
-            <p className="muted">
-              Pick a built-in example or paste your own scenario JSON below, then validate it to get a version_id.
-            </p>
-          </div>
-        )}
+      {scenario && versionId && <StepStrip step={currentStep} available={stepAvailable} onStep={setStep} />}
 
-        <ScenarioPanel onLoaded={handleScenarioLoaded} disabled={standHeld} />
+      <main className={`ws${showDetail && scenario ? "" : " no-detail"}${scenario ? "" : " loader-ws"}`}>
+        {!scenario && <ScenarioPanel onLoaded={handleScenarioLoaded} disabled={standHeld} />}
 
         {scenario && versionId && (
           <>
-            <RunPanel
+            <FaultsPane
               scenario={scenario}
-              versionId={versionId}
               activeIds={activeIds}
               onToggleIntervention={toggleIntervention}
               idempotencyKey={idempotencyKey}
               onIdempotencyKeyChange={setIdempotencyKey}
-              onStart={handleStart}
-              onCancel={handleCancel}
+              onStart={() => handleStart()}
               starting={starting}
               run={run}
-              runError={runError}
-              onRepin={handleRepin}
-              repinBusy={repinning}
-              notice={startNotice}
+              reduction={reduceResult}
+              locked={standHeld && !runActive}
+              onLoadAnother={handleFullReset}
             />
 
-            {run && (
-              <div className="row" style={{ margin: "8px 0 24px" }}>
-                <button className="secondary" onClick={handleNewRun} disabled={standHeld}>
-                  Start a different run
-                </button>
+            <section className="pane center" aria-label="Workspace">
+              {currentStep !== 0 && startError && <RunAlerts notice={null} error={startError} onRepin={handleRepin} repinBusy={repinning} />}
+              <div hidden={currentStep !== 0}>
+                <RunAlerts notice={startNotice} error={runError} onRepin={handleRepin} repinBusy={repinning} />
+                <Headline
+                  scenario={scenario}
+                  run={run}
+                  eventCount={events.length}
+                  activeCount={activeCount}
+                  locked={standHeld}
+                  onRunAgain={handleRunAgain}
+                />
+                <TraceLanes
+                  events={events}
+                  interventions={scenario.interventions}
+                  selectedId={selectedEvent?.event_id ?? null}
+                  onSelect={setSelectedId}
+                  outcome={run?.state === "COMPLETED" ? run.outcome : undefined}
+                  running={runActive}
+                />
+                <EventTimeline
+                  events={events}
+                  scenario={scenario}
+                  selectedId={selectedEvent?.event_id ?? null}
+                  onSelect={setSelectedId}
+                />
               </div>
-            )}
 
-            <EventTimeline events={events} scenario={scenario} />
+              <div hidden={currentStep !== 1}>
+                <ReductionPanel
+                  run={run}
+                  onReduce={handleReduce}
+                  onCancel={handleCancelReduction}
+                  busy={reducing}
+                  result={reduceResult}
+                  totalFaults={scenario.interventions.length}
+                  error={reduceError}
+                  onRepin={handleRepin}
+                  repinBusy={repinning}
+                />
+                <TraceLanes
+                  events={events}
+                  interventions={scenario.interventions}
+                  selectedId={selectedEvent?.event_id ?? null}
+                  onSelect={setSelectedId}
+                  acceptedIds={acceptedIds}
+                  outcome={run?.state === "COMPLETED" ? run.outcome : undefined}
+                />
+              </div>
 
-            {run && (
-              <ReductionPanel run={run} onReduce={handleReduce} onCancel={handleCancelReduction} busy={reducing} result={reduceResult} error={reduceError} onRepin={handleRepin} repinBusy={repinning} />
-            )}
+              <div hidden={currentStep !== 2}>
+                {run && run.state === "COMPLETED" && (
+                  <ComparePanel
+                    scenario={scenario}
+                    versionId={versionId}
+                    baselineRun={run}
+                    reducedIds={reduceResult ? reduceResult.accepted_intervention_ids : null}
+                    onBusyChange={setComparing}
+                    onRepin={handleRepin}
+                    repinBusy={repinning}
+                  />
+                )}
+              </div>
 
-            {run && run.state === "COMPLETED" && (
-              <ComparePanel
-                scenario={scenario}
-                versionId={versionId}
-                baselineRun={run}
-                reducedIds={reduceResult ? reduceResult.accepted_intervention_ids : null}
-                onBusyChange={setComparing}
-                onRepin={handleRepin}
-                repinBusy={repinning}
-              />
-            )}
+              <div hidden={currentStep !== 3}>
+                {run && isTerminalState(run.state) && (
+                  <ExportPanel key={run.run_id} run={run} scenario={scenario} reduction={reduceResult} />
+                )}
+              </div>
+            </section>
 
-            {run && isTerminalState(run.state) && (
-              <ExportPanel key={run.run_id} run={run} scenario={scenario} reduction={reduceResult} />
+            {showDetail && (
+              <DetailPane event={selectedEvent} events={events} scenario={scenario} run={run} onSelect={setSelectedId} />
             )}
           </>
         )}
       </main>
-      <footer>SE-2416 &middot; ReproService web UI &middot; talks to a live controller, no mocks</footer>
+      <footer>SE-2416 diploma project</footer>
     </div>
   );
 }

@@ -1,9 +1,7 @@
 import type { Outcome, RunState } from "../types";
+import Glyph from "./Glyph";
+import type { GlyphKind } from "./Glyph";
 
-// Central place mapping run state/outcome to a visually distinct badge. Per
-// docs/08-ux.md every one of these must read as a different state at a glance:
-// empty, running, cancelled, original failure, other failure, infra error,
-// inapplicable -- not just a generic "done"/"error".
 const WORKING_STATES: RunState[] = ["VALIDATING", "RESETTING", "READY", "RUNNING", "ASSERTING"];
 
 export function badgeForRun(state: RunState | null, outcome?: Outcome): { text: string; tone: string } {
@@ -30,10 +28,32 @@ export function badgeForRun(state: RunState | null, outcome?: Outcome): { text: 
   return { text: state, tone: "tone-neutral" };
 }
 
+export function glyphForRun(state: RunState | null, outcome?: Outcome): GlyphKind {
+  if (!state) return "neutral";
+  if (WORKING_STATES.includes(state)) return "run";
+  if (state === "CANCELLED") return "cancelled";
+  if (state === "INFRA_ERROR") return "infra";
+  switch (outcome) {
+    case "PASS":
+      return "pass";
+    case "ORIGINAL_FAILURE":
+      return "breach";
+    case "OTHER_FAILURE":
+      return "other";
+    case "TIMEOUT":
+      return "timeout";
+    case "INAPPLICABLE":
+      return "inapplicable";
+    default:
+      return "neutral";
+  }
+}
+
 export default function StatusBadge({ state, outcome }: { state: RunState | null; outcome?: Outcome }) {
   const { text, tone } = badgeForRun(state, outcome);
   return (
     <span className={`badge ${tone}`} role="status" aria-live="polite">
+      <Glyph kind={glyphForRun(state, outcome)} />
       {text}
     </span>
   );

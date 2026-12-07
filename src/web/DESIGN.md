@@ -1,6 +1,6 @@
 # ReproService web UI: design
 
-Status: **approved direction, not yet implemented** (2026-12-02). The running app in `src/` still uses the old single-column layout from `styles.css`. Until the redesign lands, this file describes the target, not the current state.
+Status: **implemented** (DEMO-68). The running app in `src/` follows this file; checked with screenshots at 1440 and 390 px in light and dark. Not yet checked against a live Docker stand or on real phones (DEMO-70).
 
 Visual reference: [`prototype/redesign.html`](../../prototype/redesign.html) — open it in a browser. It is a clickable mockup on sample data from `src/examples/multi-fault-demo.json`. Steps ①–④ and the state switcher under it show every screen. When this document and the mockup disagree, this document wins.
 

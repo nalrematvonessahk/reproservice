@@ -70,17 +70,30 @@ export default function ScenarioPanel({ onLoaded, disabled }: Props) {
   }
 
   return (
-    <div className="card">
-      <h2>1. Scenario</h2>
-      <label htmlFor="example-select">Built-in example</label>
-      <select id="example-select" value={exampleKey} onChange={(e) => pickExample(e.target.value)} disabled={disabled}>
+    <section className="loader" aria-labelledby="loader-h">
+      <h2 id="loader-h">Load a failure scenario</h2>
+      <p className="lead">Pick an example or paste scenario JSON. Validating it creates a version you can run.</p>
+
+      <div className="examples">
         {BUILTIN_EXAMPLES.map((ex) => (
-          <option key={ex.key} value={ex.key}>
-            {ex.label}
-          </option>
+          <div className="example" key={ex.key}>
+            <div>
+              <strong>{ex.label}</strong>
+              <div className="d">{ex.description}</div>
+            </div>
+            <button
+              id={`example-${ex.key}`}
+              className="ghost"
+              aria-pressed={exampleKey === ex.key}
+              aria-label={`Use ${ex.label}`}
+              onClick={() => pickExample(ex.key)}
+              disabled={disabled}
+            >
+              {exampleKey === ex.key ? "Selected" : "Use example"}
+            </button>
+          </div>
         ))}
-      </select>
-      <p className="muted small">{BUILTIN_EXAMPLES.find((e) => e.key === exampleKey)?.description}</p>
+      </div>
 
       <label htmlFor="scenario-text">Scenario JSON (paste or edit)</label>
       <textarea
@@ -114,6 +127,6 @@ export default function ScenarioPanel({ onLoaded, disabled }: Props) {
           {error.correlation_id && <p className="small muted">correlation_id: {error.correlation_id}</p>}
         </div>
       )}
-    </div>
+    </section>
   );
 }

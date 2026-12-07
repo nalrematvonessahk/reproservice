@@ -14,6 +14,7 @@ export default function ExportPanel({ run, scenario, reduction }: Props) {
   const [doc, setDoc] = useState<ExportDocument | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
 
   async function handleExport() {
@@ -21,6 +22,7 @@ export default function ExportPanel({ run, scenario, reduction }: Props) {
     setError(null);
     try {
       const payload = await exportRun(run.run_id);
+      setCopied(false);
       setDoc(buildExportDocument(payload, scenario, reduction));
       setTruncated(mayBeTruncated(payload));
     } catch (e) {
@@ -28,6 +30,16 @@ export default function ExportPanel({ run, scenario, reduction }: Props) {
       setError(describeError(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleCopy() {
+    if (!doc) return;
+    try {
+      await navigator.clipboard.writeText(serializeExport(doc));
+      setCopied(true);
+    } catch {
+      setCopied(false);
     }
   }
 
@@ -46,20 +58,37 @@ export default function ExportPanel({ run, scenario, reduction }: Props) {
   }
 
   return (
-    <div className="card">
-      <h2>6. Export evidence</h2>
-      <p className="muted small">
-        Fetches the run and its full event log (the proxy redacts sensitive headers before logging; the log holds no
-        headers or bodies) and adds the scenario configuration
-        {reduction ? " and the reduction result" : ""} shown on this page. Export again after reducing to include
-        the reduction.
-      </p>
+    <section className="export" aria-labelledby="export-h">
+      <div className="pane-title">
+        <h2 id="export-h">Export evidence</h2>
+      </div>
+      <ul className="export-list">
+        <li>
+          <span className="ok" aria-hidden="true">+</span>
+          <span>The run and its full event log</span>
+        </li>
+        <li>
+          <span className="ok" aria-hidden="true">+</span>
+          <span>The scenario configuration shown on this page</span>
+        </li>
+        <li>
+          <span className="ok" aria-hidden="true">+</span>
+          <span>{reduction ? "The reduction result" : "The reduction result, once you have reduced"}</span>
+        </li>
+        <li>
+          <span className="ok" aria-hidden="true">+</span>
+          <span>Secret headers removed by the controller; the log holds no headers or bodies</span>
+        </li>
+      </ul>
       <div className="row">
         <button onClick={handleExport} disabled={busy}>
           {busy ? "Exporting..." : doc ? "Refresh export" : "Export JSON"}
         </button>
-        <button className="secondary" onClick={handleDownload} disabled={!doc}>
-          Download file
+        <button className="ghost" onClick={handleDownload} disabled={!doc}>
+          Download JSON
+        </button>
+        <button className="ghost" onClick={handleCopy} disabled={!doc}>
+          {copied ? "Copied" : "Copy JSON"}
         </button>
       </div>
       {error && (
@@ -86,6 +115,6 @@ export default function ExportPanel({ run, scenario, reduction }: Props) {
           <pre className="export-pre" tabIndex={0} role="region" aria-label="Export JSON preview">{serializeExport(doc)}</pre>
         </>
       )}
-    </div>
+    </section>
   );
 }

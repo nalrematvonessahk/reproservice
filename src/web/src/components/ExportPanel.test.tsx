@@ -34,14 +34,14 @@ describe("<ExportPanel/>", () => {
   it("exports the run with the scenario configuration", async () => {
     const fetchFn = mockFetch(200, { schema_version: 1, run: run(), events: [ev("e1"), ev("e2")] });
     render(<ExportPanel run={run()} scenario={scenarioFixture} reduction={null} />);
-    expect(screen.getByRole("button", { name: "Download file" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Download JSON" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Export JSON" }));
     const preview = await screen.findByRole("region", { name: "Export JSON preview" });
     expect(preview).toHaveAttribute("tabindex", "0");
     expect(preview).toHaveTextContent('"id": "double-payment-demo"');
     expect(screen.getByText(/2 event\(s\)/)).toBeInTheDocument();
     expect(String(fetchFn.mock.calls[0][0])).toContain("/api/runs/run-1/export");
-    expect(screen.getByRole("button", { name: "Download file" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Download JSON" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Refresh export" })).toBeInTheDocument();
   });
 
@@ -75,7 +75,7 @@ describe("<ExportPanel/>", () => {
     await userEvent.click(screen.getByRole("button", { name: "Export JSON" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("boom");
-    expect(screen.getByRole("button", { name: "Download file" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Download JSON" })).toBeDisabled();
   });
 
   it("downloads the document under a run-specific file name", async () => {
@@ -90,7 +90,7 @@ describe("<ExportPanel/>", () => {
     render(<ExportPanel run={run()} scenario={scenarioFixture} reduction={null} />);
     await userEvent.click(screen.getByRole("button", { name: "Export JSON" }));
     await screen.findByRole("region", { name: "Export JSON preview" });
-    await userEvent.click(screen.getByRole("button", { name: "Download file" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download JSON" }));
     await waitFor(() => expect(clicked).toEqual(["reproservice-run-1.json"]));
     expect(createUrl).toHaveBeenCalledTimes(1);
   });
