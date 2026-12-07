@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Run, RunEvent, Scenario } from "../types";
 import { buildCauseChain } from "../chain";
+import { runStart } from "../lanes";
 
 interface Props {
   event: RunEvent | null;
@@ -50,9 +51,10 @@ export default function DetailPane({ event, events, scenario, run, onSelect }: P
               <>
                 <dt>action_id</dt>
                 <dd>
-                  <span className="mark">
+                  <span className={event.result === "held" ? "" : "mark"}>
                     <code>{event.action_id}</code>
                   </span>
+                  {event.result === "held" && " (not applied: the request was released without this fault)"}
                 </dd>
                 <dt>intervention</dt>
                 <dd>
@@ -90,7 +92,7 @@ export default function DetailPane({ event, events, scenario, run, onSelect }: P
               <h3 className="sub">Parent event</h3>
               <p>
                 The response this fault acted on: {parent.phase}/{parent.result} for {parent.source} &rarr; {parent.target} {parent.method}{" "}
-                {parent.normalized_path} (status {parent.status_code ?? "n/a"}) at {parent.monotonic_offset_ms}ms
+                {parent.normalized_path} (status {parent.status_code ?? "n/a"}) at {parent.monotonic_offset_ms - runStart(events)}ms
               </p>
             </div>
           )}

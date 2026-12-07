@@ -35,7 +35,7 @@ export default function Headline({ scenario, run, eventCount, activeCount, locke
       <div className="infra" role="alert">
         <h2>
           <Glyph kind="infra" />
-          The stand did not start, so nothing was tested
+          {verdict.title}
         </h2>
         <p>{verdict.detail}</p>
         <dl className="facts plain">
@@ -80,7 +80,12 @@ export default function Headline({ scenario, run, eventCount, activeCount, locke
         <p className="meta">
           Run <code>{run.run_id}</code>
           {seconds !== null && run.state === "COMPLETED" ? ` finished in ${seconds.toFixed(1)} s` : ""}
-          {` with ${activeCount} fault${activeCount === 1 ? "" : "s"} applied.`}
+          {` with ${activeCount} fault${activeCount === 1 ? "" : "s"} ${run.outcome === "INAPPLICABLE" || run.state !== "COMPLETED" ? "selected" : "applied"}.`}
+        </p>
+      )}
+      {run?.stop_reason && (
+        <p className="meta">
+          <code>{run.stop_reason}</code>
         </p>
       )}
     </div>

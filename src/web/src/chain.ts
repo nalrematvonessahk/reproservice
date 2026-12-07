@@ -1,5 +1,6 @@
 import type { Intervention, Run, RunEvent } from "./types";
 import { isTerminalState } from "./types";
+import { runStart } from "./lanes";
 
 export type ChainKind = "fault" | "response" | "retry" | "outcome";
 
@@ -55,17 +56,19 @@ export function buildCauseChain(
   invariantId: string
 ): ChainStep[] {
   if (!selected) return [];
-  const fault = selected.action_id
+  const fault = selected.action_id && selected.result !== "held"
     ? selected
     : events.find((e) => e.parent_event_id === selected.event_id && !!e.action_id) ?? null;
   if (!fault) return [];
 
+  const start = runStart(events);
+  const when = (e: RunEvent) => `${e.event_id} at ${e.monotonic_offset_ms - start} ms`;
   const iv = interventions.find((i) => i.id === fault.action_id);
   const steps: ChainStep[] = [
     {
       kind: "fault",
       title: `${actionLabel(iv)} on ${fault.source} to ${fault.target}`,
-      ref: `${fault.event_id} at ${fault.monotonic_offset_ms} ms`,
+      ref: when(fault),
       eventId: fault.event_id,
     },
   ];
@@ -79,7 +82,7 @@ export function buildCauseChain(
         fault.result === "dropped"
           ? `${status}response from ${parent.target} never reached ${parent.source}`
           : `${status}response from ${parent.target}`,
-      ref: `${parent.event_id} at ${parent.monotonic_offset_ms} ms`,
+      ref: when(parent),
       eventId: parent.event_id,
     });
   }
@@ -87,17 +90,17 @@ export function buildCauseChain(
   const later = events
     .filter(
       (e) =>
-        e.phase === "request" &&
         sameCall(e, fault) &&
         e.attempt > fault.attempt &&
         e.monotonic_offset_ms >= fault.monotonic_offset_ms
     )
-    .sort((a, b) => a.monotonic_offset_ms - b.monotonic_offset_ms || a.attempt - b.attempt);
+    .sort((a, b) => a.monotonic_offset_ms - b.monotonic_offset_ms || a.attempt - b.attempt)
+    .filter((e, i, all) => all.findIndex((o) => o.attempt === e.attempt) === i);
   for (const r of later) {
     steps.push({
       kind: "retry",
       title: `Attempt ${r.attempt} of ${r.method} ${r.normalized_path} sent to ${r.target}`,
-      ref: `${r.event_id} at ${r.monotonic_offset_ms} ms`,
+      ref: when(r),
       eventId: r.event_id,
     });
   }

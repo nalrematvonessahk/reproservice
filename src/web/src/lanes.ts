@@ -65,6 +65,11 @@ export function makeScale(offsets: number[], left = LANE_LEFT, right = LANE_RIGH
   return { x, ticks: ticksBetween(0, max, niceStep(max / 6)), breakAt: null, max };
 }
 
+export function runStart(events: RunEvent[]): number {
+  const offsets = events.map((e) => e.monotonic_offset_ms).filter((o) => Number.isFinite(o));
+  return offsets.length > 0 ? Math.min(...offsets) : 0;
+}
+
 export function laneOrder(events: RunEvent[]): string[] {
   const seen: string[] = [];
   for (const e of events) {
@@ -116,8 +121,8 @@ export interface LaneOptions {
   running?: boolean;
 }
 
-function describe(e: RunEvent): string {
-  return `${e.event_id}, ${e.monotonic_offset_ms} ms, ${e.phase} ${e.result}, ${e.source} to ${e.target} ${e.method} ${e.normalized_path}`;
+function describe(e: RunEvent, at: number): string {
+  return `${e.event_id}, ${at} ms, ${e.phase} ${e.result}, ${e.source} to ${e.target} ${e.method} ${e.normalized_path}`;
 }
 
 export function buildLaneModel(events: RunEvent[], interventions: Intervention[], opts: LaneOptions = {}): LaneModel {
@@ -127,11 +132,14 @@ export function buildLaneModel(events: RunEvent[], interventions: Intervention[]
   const byAction = new Map(interventions.map((iv) => [iv.id, iv]));
   const byId = new Map(events.map((e) => [e.event_id, e]));
 
+  const start = runStart(events);
+  const at = (e: RunEvent) => e.monotonic_offset_ms - start;
+
   const reach: number[] = [];
   for (const e of events) {
-    reach.push(e.monotonic_offset_ms);
+    reach.push(at(e));
     const iv = e.action_id ? byAction.get(e.action_id) : undefined;
-    if (e.result === "faulted" && iv?.action.type === "delay") reach.push(e.monotonic_offset_ms + (iv.action.delay_ms ?? 0));
+    if (e.result === "faulted" && iv?.action.type === "delay") reach.push(at(e) + (iv.action.delay_ms ?? 0));
   }
   const scale = makeScale(reach);
 
@@ -140,7 +148,7 @@ export function buildLaneModel(events: RunEvent[], interventions: Intervention[]
   for (const e of events) {
     const iv = e.action_id ? byAction.get(e.action_id) : undefined;
     const removed = !!e.action_id && !!opts.acceptedIds && !opts.acceptedIds.includes(e.action_id);
-    const baseX = scale.x(e.monotonic_offset_ms);
+    const baseX = scale.x(at(e));
     const bucket = Math.round(baseX / 8);
     const n = used.get(bucket) ?? 0;
     used.set(bucket, n + 1);
@@ -151,7 +159,7 @@ export function buildLaneModel(events: RunEvent[], interventions: Intervention[]
     let band: LaneBand | null = null;
     let text = "";
     if (e.result === "faulted" && iv?.action.type === "delay") {
-      const endX = scale.x(e.monotonic_offset_ms + (iv.action.delay_ms ?? 0));
+      const endX = scale.x(at(e) + (iv.action.delay_ms ?? 0));
       band = { x: baseX, width: Math.max(8, endX - baseX), y: yTarget - 9, height: 18, text: `+${iv.action.delay_ms ?? 0} ms delay` };
     }
 
@@ -175,7 +183,7 @@ export function buildLaneModel(events: RunEvent[], interventions: Intervention[]
       crossed: kind === "fault",
       band,
       text,
-      aria: describe(e),
+      aria: describe(e, at(e)),
     });
   }
 

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { RunEvent, Scenario } from "../types";
 import { NO_FILTER, distinct, filterEvents } from "../events";
 import type { EventFilter } from "../events";
+import { runStart } from "../lanes";
 
 interface Props {
   events: RunEvent[];
@@ -16,6 +17,7 @@ export default function EventTimeline({ events, scenario, selectedId, onSelect }
   const phases = useMemo(() => distinct(events.map((e) => e.phase)), [events]);
   const results = useMemo(() => distinct(events.map((e) => e.result)), [events]);
   const visible = useMemo(() => filterEvents(events, filter), [events, filter]);
+  const start = useMemo(() => runStart(events), [events]);
   const interventions = useMemo(() => new Map((scenario?.interventions ?? []).map((iv) => [iv.id, iv])), [scenario]);
 
   if (events.length === 0) {
@@ -103,9 +105,9 @@ export default function EventTimeline({ events, scenario, selectedId, onSelect }
                     <button
                       className="event-row"
                       aria-pressed={selectedId === ev.event_id}
-                      aria-label={`${ev.phase}/${ev.result} at ${ev.monotonic_offset_ms} ms, ${ev.source} to ${ev.target} ${ev.method} ${ev.normalized_path}`}
+                      aria-label={`${ev.phase}/${ev.result} at ${ev.monotonic_offset_ms - start} ms, ${ev.source} to ${ev.target} ${ev.method} ${ev.normalized_path}`}
                     >
-                      {ev.monotonic_offset_ms} ms
+                      {ev.monotonic_offset_ms - start} ms
                     </button>
                   </td>
                   <td className="route">
@@ -121,7 +123,8 @@ export default function EventTimeline({ events, scenario, selectedId, onSelect }
                   <td>
                     <span className={`res res-${ev.result}`}>{ev.phase === "fault" ? `fault: ${ev.result}` : ev.result}</span>
                     {ev.status_code ? <span className="path"> {ev.status_code}</span> : null}
-                    {ev.action_id && <span className="mark chip"> {ev.action_id}</span>}
+                    {ev.action_id && ev.result !== "held" && <span className="mark chip"> {ev.action_id}</span>}
+                    {ev.action_id && ev.result === "held" && <span className="attempt"> {ev.action_id} not applied</span>}
                     {delayed && <span className="attempt"> delayed {iv?.action.delay_ms ?? 0}ms</span>}
                   </td>
                 </tr>

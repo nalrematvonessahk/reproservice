@@ -78,3 +78,18 @@ describe("<EventTimeline/>", () => {
     expect(screen.getByRole("button", { name: /response\/faulted/ }).closest("tr")).toHaveTextContent("delayed 200ms");
   });
 });
+
+describe("<EventTimeline/> on proxy data", () => {
+  it("shows time since the first event of the run", () => {
+    setup({ events: [ev("a", { monotonic_offset_ms: 600000 }), ev("b", { attempt: 2, monotonic_offset_ms: 600012 })] });
+    expect(screen.getByText("12 ms")).toBeInTheDocument();
+    expect(screen.queryByText("600012 ms")).toBeNull();
+  });
+
+  it("does not mark a held request as an injected fault", () => {
+    setup({ events: [ev("h1", { target: "inventory", result: "held", action_id: "delay-inventory", status_code: 200 })] });
+    const row = screen.getByRole("button", { name: /response\/held/ }).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("delay-inventory not applied");
+    expect(row.querySelector(".mark")).toBeNull();
+  });
+});

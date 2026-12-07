@@ -42,7 +42,7 @@ const TITLE: Record<string, string> = {
   PASS: "The invariant {inv} held",
   OTHER_FAILURE: "A different failure appeared",
   TIMEOUT: "An expected interaction timed out",
-  INAPPLICABLE: "A fault never matched a request",
+  INAPPLICABLE: "A fault was never applied",
 };
 
 export function verdictFor(run: Run | null, scenario: Scenario, eventCount: number): Verdict {
@@ -70,7 +70,8 @@ export function verdictFor(run: Run | null, scenario: Scenario, eventCount: numb
     return { glyph, tone, chip: "Cancelled", title: "The run was cancelled", detail: explainRun(run.state) };
   }
   if (run.state === "INFRA_ERROR") {
-    return { glyph, tone, chip: "Infra error", title: "The stand did not start, so nothing was tested", detail: explainRun(run.state) };
+    const title = eventCount > 0 ? "The stand failed, so there is no verdict" : "The stand did not start, so nothing was tested";
+    return { glyph, tone, chip: "Infra error", title, detail: explainRun(run.state) };
   }
   const outcome = (run.outcome ?? "") as Outcome;
   const key = outcome || "COMPLETED";

@@ -118,3 +118,20 @@ describe("<FaultsPane/>", () => {
     expect(props.onLoadAnother).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("<FaultsPane/> after an unfinished reduction", () => {
+  it("does not claim a kept fault is needed unless the set is 1-minimal", () => {
+    setup({
+      run: run(),
+      reduction: { ...reduced, accepted_intervention_ids: ["drop-payments-response", "delay-inventory"], one_minimal: false, stop_reason: "BUDGET_EXHAUSTED_RUNS" },
+    });
+    expect(screen.queryByText(/the failure stopped without it/)).toBeNull();
+    expect(screen.getAllByText("Kept: not shown to be needed")).toHaveLength(2);
+    expect(screen.getByText("2 of 2 kept")).toBeInTheDocument();
+  });
+
+  it("shows what a fault depends on", () => {
+    setup();
+    expect(screen.getByText("depends_on: drop-payments-response")).toBeInTheDocument();
+  });
+});

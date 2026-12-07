@@ -34,6 +34,7 @@ export default function FaultsPane({
   const total = scenario.interventions.length;
   const reduced = reduction !== null && (reduction.confirmed ?? true) && reduction.accepted_intervention_ids.length > 0 ? reduction : null;
   const keptIds = new Set(reduced?.accepted_intervention_ids ?? []);
+  const proven = reduced?.one_minimal === true && !reduced.unstable;
   const operations = Array.from(new Set(scenario.interventions.map((iv) => iv.selector.logical_operation)));
   const digests = Object.keys(scenario.environment.image_digests ?? {}).length;
 
@@ -43,7 +44,7 @@ export default function FaultsPane({
         <summary>
           <span className="pane-title">
             <h2 id="faults-h">Faults</h2>
-            <span className="count">{reduced ? `${keptIds.size} of ${total} needed` : `${activeIds.size} of ${total} applied`}</span>
+            <span className="count">{reduced ? `${keptIds.size} of ${total} ${proven ? "needed" : "kept"}` : `${activeIds.size} of ${total} applied`}</span>
           </span>
         </summary>
         <div className="faults-body">
@@ -73,7 +74,7 @@ export default function FaultsPane({
                       {iv.selector.source} &rarr; {iv.selector.target} &middot; {iv.selector.method} {iv.selector.normalized_path} &middot; attempt {iv.selector.attempt}
                     </span>
                     {iv.depends_on.length > 0 && <span className="sel">depends_on: {iv.depends_on.join(", ")}</span>}
-                    {state === "kept" && <span className="verdict-note">Needed: the failure stopped without it</span>}
+                    {state === "kept" && <span className="verdict-note">{proven ? "Needed: the failure stopped without it" : "Kept: not shown to be needed"}</span>}
                     {state === "cut" && <span className="verdict-note">Not needed: the failure reproduces without it</span>}
                   </label>
                 </li>

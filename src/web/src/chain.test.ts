@@ -56,3 +56,23 @@ describe("actionLabel", () => {
     expect(actionLabel(undefined)).toBe("Injected fault");
   });
 });
+
+describe("buildCauseChain on proxy data without request events", () => {
+  const real = [
+    ev("p1", { status_code: 200, monotonic_offset_ms: 22260 }),
+    ev("p2", { phase: "fault", result: "dropped", action_id: "drop-payments-response", parent_event_id: "p1", status_code: 200, monotonic_offset_ms: 22266 }),
+    ev("p3", { attempt: 2, status_code: 200, monotonic_offset_ms: 22271 }),
+  ];
+
+  it("shows the retry and counts time from the first event", () => {
+    const steps = buildCauseChain(real[1], real, scenarioFixture.interventions, failed, "payment_exactly_once");
+    expect(steps.map((s) => s.kind)).toEqual(["fault", "response", "retry", "outcome"]);
+    expect(steps[2].eventId).toBe("p3");
+    expect(steps[0].ref).toBe("p2 at 6 ms");
+  });
+
+  it("builds no chain for a held request, because the fault was not applied", () => {
+    const held = ev("h1", { target: "inventory", result: "held", action_id: "delay-inventory", status_code: 200 });
+    expect(buildCauseChain(held, [held], scenarioFixture.interventions, failed, "payment_exactly_once")).toEqual([]);
+  });
+});

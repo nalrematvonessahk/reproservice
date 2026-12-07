@@ -20,7 +20,7 @@ export function explainRun(state: RunState | null, outcome?: Outcome): string {
     case "CANCELLED":
       return "Run was cancelled by request before it reached a verdict. Not a pass, not a failure -- no verdict was produced.";
     case "INFRA_ERROR":
-      return "The stand itself failed (health check, reset, or container problem) -- this is NOT an invariant violation. The scenario's fault logic was never meaningfully exercised.";
+      return "The stand itself failed (health check, reset, or container problem) -- this is NOT an invariant violation. No verdict about the invariant can be drawn from this run.";
     case "COMPLETED":
       switch (outcome) {
         case "PASS":
@@ -32,7 +32,7 @@ export function explainRun(state: RunState | null, outcome?: Outcome): string {
         case "TIMEOUT":
           return "An expected interaction did not complete within the time budget. Distinct from the declared invariant violation unless it is itself the invariant being checked.";
         case "INAPPLICABLE":
-          return "An intervention's selector never matched any event in the time window -- the fault was never exercised, so no verdict about the invariant can be drawn from this run.";
+          return "An intervention was never applied: no request matched its selector, or a fault it depends on did not execute first. No verdict about the invariant can be drawn from this run.";
         default:
           return "Run completed.";
       }

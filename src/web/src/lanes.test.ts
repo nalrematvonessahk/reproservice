@@ -106,3 +106,20 @@ describe("buildLaneModel", () => {
     expect(m.marks).toEqual([]);
   });
 });
+
+describe("run-relative time", () => {
+  const late = [
+    ev("a", { status_code: 200, monotonic_offset_ms: 600000 }),
+    ev("b", { target: "inventory", result: "faulted", action_id: "delay-inventory", status_code: 200, monotonic_offset_ms: 600010 }),
+    ev("c", { attempt: 2, status_code: 200, monotonic_offset_ms: 600020 }),
+  ];
+
+  it("measures the axis from the first event of the run, not from the proxy start", () => {
+    const m = buildLaneModel(late, scenarioFixture.interventions);
+    expect(m.marks[0].x).toBe(LANE_LEFT);
+    expect(m.ticks[0].t).toBe(0);
+    expect(Math.max(...m.ticks.map((t) => t.t))).toBeLessThan(1000);
+    expect(m.marks[1].band!.width).toBeGreaterThan(100);
+    expect(m.marks[0].aria).toContain(", 0 ms, ");
+  });
+});

@@ -21,7 +21,7 @@ interface FakeRun {
 }
 
 function startFakeController(
-  opts: { eventsNull?: boolean; reduceDelayMs?: number; exportStatus?: number; failRunPolls?: number; cancelNotRunning?: boolean; failFinalEvents?: number; envMismatch?: boolean; infraError?: boolean } = {}
+  opts: { eventsNull?: boolean; reduceDelayMs?: number; exportStatus?: number; failRunPolls?: number; cancelNotRunning?: boolean; failFinalEvents?: number; envMismatch?: boolean; infraError?: boolean; reduceMismatch?: boolean } = {}
 ) {
   let failPolls = opts.failRunPolls ?? 0;
   let failEvents = opts.failFinalEvents ?? 0;
@@ -52,6 +52,7 @@ function startFakeController(
       if (opts.envMismatch && !repin) {
         return j({ code: "ENVIRONMENT_MISMATCH", message: "The scenario was recorded in a different environment.", correlation_id: "corr-env", mismatches: [{ field: "seed_hash", pinned: "sha256:old", actual: "sha256:stand" }] }, 409);
       }
+      if (repin && opts.reduceMismatch) return j({ code: "DB_ERROR", message: "repin failed", correlation_id: "corr-repin" }, 500);
       const environment = { compose_profile: "orders-demo", seed_id: "seed-001", seed_hash: "sha256:stand", checkout_timeout_ms: 15000, image_digests: {} };
       return j({ schema_version: 1, version_id: `ver-${++versions}`, scenario_id: "multi-fault-demo", environment });
     }
@@ -73,7 +74,7 @@ function startFakeController(
         return j(wire(r));
       }
       if (m[2] === "/events") {
-        if (r.polls < 2 || opts.eventsNull) return j({ events: null, cursor: "" });
+        if (r.polls < 2 || opts.eventsNull || opts.infraError) return j({ events: null, cursor: "" });
         if (failEvents > 0) { failEvents--; return j({ code: "DB_ERROR", message: "db hiccup", correlation_id: "" }, 500); }
         // like the real controller: the cursor is millisecond-truncated, so the last
         // event of the previous page comes back again
@@ -82,6 +83,7 @@ function startFakeController(
         return j({ events: list, cursor: "1795281068114" });
       }
       if (m[2] === "/reduce") {
+        if (opts.reduceMismatch) return j({ code: "ENVIRONMENT_MISMATCH", message: "different environment", correlation_id: "corr-env", mismatches: [{ field: "seed_hash", pinned: "a", actual: "b" }] }, 409);
         await new Promise((res) => setTimeout(res, opts.reduceDelayMs ?? 0));
         return j({ reduction_id: "red-1", run_id: r.run_id, algorithm: "ddmin", state: "COMPLETED", accepted_intervention_ids: ["fault-1"], runs_used: 7, max_runs: 100, stop_reason: "minimal", unstable: false, confirmed: true, one_minimal: true, confirmation_runs: 6, cache_hits: 0, skipped_invalid: 0, duration_ms: 10 });
       }
@@ -428,6 +430,18 @@ describe("main workflow", () => {
     expect(text()).toContain("sha256:stand");
     expect(container.querySelector(".mismatch-table")).toBeNull();
   });
+  it("shows why importing for this stand failed on the step where it was asked", async () => {
+    startFakeController({ reduceMismatch: true });
+    await loadMultiFaultAndRun();
+    await goStep("Reduce");
+    await click(/^Reduce/);
+    await waitFor(() => !!button(/Import for this stand/), "repin button");
+    await click(/Import for this stand/);
+    await waitFor(() => text().includes("repin failed"), "repin error");
+    const alert = Array.from(container.querySelectorAll('[role="alert"]')).find((a) => a.textContent?.includes("repin failed"))!;
+    expect(alert.closest("[hidden]")).toBeNull();
+  });
+
   it("opens the workflow steps one by one as the run progresses", async () => {
     startFakeController();
     await act(async () => { root.render(<App />); });

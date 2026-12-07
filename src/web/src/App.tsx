@@ -60,7 +60,7 @@ export default function App() {
   const selectedEvent =
     events.find((e) => e.event_id === selectedId) ??
     events.find((e) => e.result === "dropped" && !!e.action_id) ??
-    events.find((e) => !!e.action_id) ??
+    events.find((e) => !!e.action_id && e.result !== "held") ??
     null;
   const acceptedIds = reduceResult && (reduceResult.confirmed ?? true) ? reduceResult.accepted_intervention_ids : null;
   const showDetail = currentStep <= 1;
@@ -255,6 +255,7 @@ export default function App() {
             />
 
             <section className="pane center" aria-label="Workspace">
+              {currentStep !== 0 && startError && <RunAlerts notice={null} error={startError} onRepin={handleRepin} repinBusy={repinning} />}
               <div hidden={currentStep !== 0}>
                 <RunAlerts notice={startNotice} error={runError} onRepin={handleRepin} repinBusy={repinning} />
                 <Headline
