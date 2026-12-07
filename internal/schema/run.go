@@ -79,6 +79,9 @@ const (
 	ResultForwarded EventResult = "forwarded"
 	ResultFaulted   EventResult = "faulted"
 	ResultDropped   EventResult = "dropped"
+	// ResultHeld: the request matched an intervention whose predecessor (depends_on)
+	// did not execute in time, so it was released WITHOUT the fault (FR13).
+	ResultHeld EventResult = "held"
 )
 
 // Event is the append-only proxy log record, matched against intervention selectors.

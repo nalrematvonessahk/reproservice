@@ -33,7 +33,7 @@ func TestActiveRun_FinishReportsPerInterventionMatchCounts(t *testing.T) {
 		t.Fatal("a different run id must not match or count")
 	}
 
-	fired, err := a.finish("run-1")
+	fired, _, err := a.finish("run-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,20 +48,20 @@ func TestActiveRun_FinishReportsPerInterventionMatchCounts(t *testing.T) {
 	if _, ok := a.lookup("run-1", firedSel("/charge")); ok {
 		t.Fatal("lookup after finish must not match")
 	}
-	if _, err := a.finish("run-1"); err == nil {
+	if _, _, err := a.finish("run-1"); err == nil {
 		t.Fatal("second finish must error")
 	}
 }
 
 func TestActiveRun_FinishForNonActiveRunErrors(t *testing.T) {
 	a := &activeRun{}
-	if _, err := a.finish("nobody"); err == nil {
+	if _, _, err := a.finish("nobody"); err == nil {
 		t.Fatal("finish with nothing active must error")
 	}
 	if err := a.activate("run-1", []schema.Intervention{{ID: "a", Selector: firedSel("/charge")}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.finish("run-2"); err == nil {
+	if _, _, err := a.finish("run-2"); err == nil {
 		t.Fatal("finish for a non-active run id must error")
 	}
 	// The failed finish must not have disturbed the active run.
