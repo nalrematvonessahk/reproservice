@@ -22,11 +22,11 @@ const (
 type Outcome string
 
 const (
-	OutcomePass             Outcome = "PASS"
-	OutcomeOriginalFailure  Outcome = "ORIGINAL_FAILURE"
-	OutcomeOtherFailure     Outcome = "OTHER_FAILURE"
-	OutcomeTimeout          Outcome = "TIMEOUT"
-	OutcomeInapplicable     Outcome = "INAPPLICABLE"
+	OutcomePass            Outcome = "PASS"
+	OutcomeOriginalFailure Outcome = "ORIGINAL_FAILURE"
+	OutcomeOtherFailure    Outcome = "OTHER_FAILURE"
+	OutcomeTimeout         Outcome = "TIMEOUT"
+	OutcomeInapplicable    Outcome = "INAPPLICABLE"
 )
 
 // workingStates can transition to CANCELLED or INFRA_ERROR at any time.
@@ -118,12 +118,12 @@ func (e Event) Selector() Selector {
 // Assertion is the oracle's verdict for a run, carrying the specific invariant ID
 // per FR06 -- an infra failure must never be reported as an invariant violation.
 type Assertion struct {
-	RunID       string  `json:"run_id"`
-	InvariantID string  `json:"invariant_id"`
-	Expected    string  `json:"expected"`
-	Actual      string  `json:"actual"`
-	Violated    bool    `json:"violated"`
-	InfraError  bool    `json:"infra_error"`
+	RunID       string `json:"run_id"`
+	InvariantID string `json:"invariant_id"`
+	Expected    string `json:"expected"`
+	Actual      string `json:"actual"`
+	Violated    bool   `json:"violated"`
+	InfraError  bool   `json:"infra_error"`
 	// Kind says HOW the invariant was violated ("duplicate" or "missing"); empty when
 	// not violated. It is not persisted: the orchestrator uses it to tell the original
 	// business failure (a duplicate charge) from an unrelated one (no charge at all).

@@ -121,8 +121,8 @@ type Result struct {
 	// cache have no entry. The controller persists these as candidates.accepted /
 	// candidates.confirmations.
 	Decisions []Decision
-	Error            string // set for StopInfraError / StopCancelled
-	Duration         time.Duration
+	Error     string // set for StopInfraError / StopCancelled
+	Duration  time.Duration
 }
 
 // Decision is the confirmation verdict for one candidate that reproduced on screening.
