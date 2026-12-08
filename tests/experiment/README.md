@@ -250,6 +250,14 @@ go run ./tests/experiment summary -dir tests/experiment/out/official/nfr03-s1
 
 Keep the whole campaign directory, whatever the result. `tests/results.csv` is not written.
 
+### Results
+
+| What | Data | Status |
+|---|---|---|
+| Debug smoke test, 3 replays of `debug-drop-decoy` | 3/3 | tool check only, not evaluation data |
+| Official NFR03 campaign `nfr03-s1`, 30 replays of S1 | 30/30, Wilson 95% 0.886–1.000, target met | [evidence/nfr03-s1](evidence/nfr03-s1/README.md) |
+| DEMO-50 comparative experiment (reduction algorithms) | not run here | outside DEMO-43 |
+
 ## Metrics
 
 | Metric | Available | Source |

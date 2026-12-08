@@ -1,0 +1,3 @@
+# Read-only cross-check of the 30 run IDs in the metadata database
+runs=30 completed=30 original_failure=30
+reductions_of_these_runs=0

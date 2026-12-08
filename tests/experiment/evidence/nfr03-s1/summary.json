@@ -1,0 +1,281 @@
+{
+  "campaign": "nfr03-s1",
+  "mode": "official",
+  "scenario_id": "s1-lost-payment-response",
+  "scenario_sha256": "7557b469e2b4f59bf6f14db55deb0cec79992f26726e85c0f40db24c1b381470",
+  "commit": "1ba464b11ed000364fba89b58d47906aa29d9da9",
+  "stand_digest": "2f8446c0a9904f0b859f15d9dc55f49136521293dd349f23d456015b4a8ee65b",
+  "seed_sha256": "9298b7a32810489c93eacc86a2d57edfd7893d529cd6b115f579e0df88756ac9",
+  "image_provenance": "match",
+  "stand_image_digests": {
+    "controller": "5cdf36462e0e594721eb6267fbee7d39db50922d4f489dbdbebda35fad77393c",
+    "inventory": "8a72ed1ff7af4bc10d9a9cec409782a0d741dbe33cd06e198c5cd4206f69d2d6",
+    "orders": "c5c5be7d59f673bfeb6133f17960e79d93ff5bc670e98944db7f26b3681c0340",
+    "payments": "8f75ea3f24b42abb93de4d211e44585d7ab03b9c474205b7be81bb4be2cdaacd",
+    "postgres-meta": "81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+    "postgres-testapp": "81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+    "proxy": "d88616bdf6abb9b584cc76d3fe290e2ec661fafb2e342316573ab1312a9ae883"
+  },
+  "integrity_problems": 0,
+  "planned": 30,
+  "not_started": 0,
+  "original_failure": 30,
+  "by_outcome": {
+    "CANCELLED": 0,
+    "INAPPLICABLE": 0,
+    "INFRA_ERROR": 0,
+    "INTERRUPTED": 0,
+    "ORIGINAL_FAILURE": 30,
+    "OTHER_FAILURE": 0,
+    "PASS": 0,
+    "TIMEOUT": 0
+  },
+  "rate": 1,
+  "wilson_95": [
+    0.8864866068260312,
+    0.9999999999999999
+  ],
+  "nfr03_target": "MET",
+  "attempts": [
+    {
+      "seq": 1,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t01",
+      "run_id": "run-1796761690372006378-159",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 41,
+      "attempt_wall_ms": 217
+    },
+    {
+      "seq": 2,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t02",
+      "run_id": "run-1796761690833912711-162",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 19,
+      "attempt_wall_ms": 225
+    },
+    {
+      "seq": 3,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t03",
+      "run_id": "run-1796761691275257003-165",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 20,
+      "attempt_wall_ms": 219
+    },
+    {
+      "seq": 4,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t04",
+      "run_id": "run-1796761691775226879-168",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 16,
+      "attempt_wall_ms": 219
+    },
+    {
+      "seq": 5,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t05",
+      "run_id": "run-1796761692215889462-171",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 18,
+      "attempt_wall_ms": 217
+    },
+    {
+      "seq": 6,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t06",
+      "run_id": "run-1796761692668580712-174",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 22,
+      "attempt_wall_ms": 222
+    },
+    {
+      "seq": 7,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t07",
+      "run_id": "run-1796761693164421629-177",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 20,
+      "attempt_wall_ms": 235
+    },
+    {
+      "seq": 8,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t08",
+      "run_id": "run-1796761693637792171-180",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 16,
+      "attempt_wall_ms": 226
+    },
+    {
+      "seq": 9,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t09",
+      "run_id": "run-1796761694087727463-183",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 19,
+      "attempt_wall_ms": 227
+    },
+    {
+      "seq": 10,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t10",
+      "run_id": "run-1796761694537645380-186",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 22,
+      "attempt_wall_ms": 230
+    },
+    {
+      "seq": 11,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t11",
+      "run_id": "run-1796761695004636922-189",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 21,
+      "attempt_wall_ms": 279
+    },
+    {
+      "seq": 12,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t12",
+      "run_id": "run-1796761695501365880-192",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 18,
+      "attempt_wall_ms": 219
+    },
+    {
+      "seq": 13,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t13",
+      "run_id": "run-1796761695940823464-195",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 15,
+      "attempt_wall_ms": 216
+    },
+    {
+      "seq": 14,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t14",
+      "run_id": "run-1796761696375071881-198",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 15,
+      "attempt_wall_ms": 217
+    },
+    {
+      "seq": 15,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t15",
+      "run_id": "run-1796761696813150423-201",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 17,
+      "attempt_wall_ms": 220
+    },
+    {
+      "seq": 16,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t16",
+      "run_id": "run-1796761697247097215-204",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 15,
+      "attempt_wall_ms": 214
+    },
+    {
+      "seq": 17,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t17",
+      "run_id": "run-1796761697689659756-207",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 17,
+      "attempt_wall_ms": 214
+    },
+    {
+      "seq": 18,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t18",
+      "run_id": "run-1796761698133560173-210",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 16,
+      "attempt_wall_ms": 219
+    },
+    {
+      "seq": 19,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t19",
+      "run_id": "run-1796761698566163340-213",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 15,
+      "attempt_wall_ms": 217
+    },
+    {
+      "seq": 20,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t20",
+      "run_id": "run-1796761699009074465-216",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 17,
+      "attempt_wall_ms": 210
+    },
+    {
+      "seq": 21,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t21",
+      "run_id": "run-1796761699439244757-219",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 18,
+      "attempt_wall_ms": 221
+    },
+    {
+      "seq": 22,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t22",
+      "run_id": "run-1796761699893249966-222",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 16,
+      "attempt_wall_ms": 217
+    },
+    {
+      "seq": 23,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t23",
+      "run_id": "run-1796761700328711758-225",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 16,
+      "attempt_wall_ms": 216
+    },
+    {
+      "seq": 24,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t24",
+      "run_id": "run-1796761700783982341-228",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 17,
+      "attempt_wall_ms": 218
+    },
+    {
+      "seq": 25,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t25",
+      "run_id": "run-1796761701223115008-231",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 16,
+      "attempt_wall_ms": 217
+    },
+    {
+      "seq": 26,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t26",
+      "run_id": "run-1796761701713174050-234",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 15,
+      "attempt_wall_ms": 226
+    },
+    {
+      "seq": 27,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t27",
+      "run_id": "run-1796761702164295175-237",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 16,
+      "attempt_wall_ms": 222
+    },
+    {
+      "seq": 28,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t28",
+      "run_id": "run-1796761702618443634-240",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 18,
+      "attempt_wall_ms": 216
+    },
+    {
+      "seq": 29,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t29",
+      "run_id": "run-1796761703055045676-243",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 17,
+      "attempt_wall_ms": 215
+    },
+    {
+      "seq": 30,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t30",
+      "run_id": "run-1796761703501471051-246",
+      "outcome": "ORIGINAL_FAILURE",
+      "run_wall_ms": 17,
+      "attempt_wall_ms": 217
+    }
+  ]
+}
