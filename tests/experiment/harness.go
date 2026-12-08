@@ -114,13 +114,16 @@ func (h *Harness) inspect(ctx context.Context) error {
 		h.seedStatus[sc.Parsed.ID] = st
 		ids[i] = sc.Parsed.ID
 	}
-	h.plan, err = BuildPlan(h.cfg.Campaign, ids, h.cfg.Algorithms, h.cfg.Trials)
+	h.plan, err = planFor(identityOf(h.cfg, scs), ids)
 	return err
 }
 
 // Prepare inspects, then takes the stand and campaign locks and creates or resumes the
 // campaign directory. Nothing is executed on the stand.
 func (h *Harness) Prepare(ctx context.Context) error {
+	if h.retryInfra && h.cfg.replayOnly() {
+		return fmt.Errorf("-retry-infra is not allowed with replay policy %s: no replay is ever repeated", ReplayOriginalSet)
+	}
 	if err := h.inspect(ctx); err != nil {
 		return err
 	}
@@ -172,6 +175,9 @@ func (h *Harness) Prepare(ctx context.Context) error {
 			HostSnapshot: h.env.HostSnapshot(), ScenarioSeedStatus: h.seedStatus, Plan: h.plan,
 			MetricsUnavailable: metricsUnavailable, Rules: harnessRules,
 		}
+		if h.cfg.replayOnly() {
+			m.Rules = replayOnlyRules
+		}
 		if err := writeJSONAtomic(mpath, m); err != nil {
 			return err
 		}
@@ -217,7 +223,12 @@ func (h *Harness) Run(ctx context.Context) (RunSummary, error) {
 	attempts := filepath.Join(h.dir, attemptsFile)
 	for _, e := range h.plan {
 		ts := h.state.trials[e.TrialID]
-		if ts.done(h.retryInfra) {
+		last := 0
+		if ts != nil {
+			last = ts.lastStart
+		}
+		// Replay-only: any trace of an earlier attempt, finished or not, is final.
+		if ts.done(h.retryInfra) || h.cfg.replayOnly() && nextAttempt(h.dir, e.TrialID, last) > 1 {
 			s.Skipped++
 			continue
 		}
@@ -230,10 +241,6 @@ func (h *Harness) Run(ctx context.Context) (RunSummary, error) {
 		if err := h.preflightTrial(ctx); err != nil {
 			appendJSONL(attempts, AttemptEvent{Event: "campaign_abort", TrialID: e.TrialID, Reason: err.Error(), At: time.Now().UTC()})
 			return s, fmt.Errorf("%w before %s: %v", errAborted, e.TrialID, err)
-		}
-		last := 0
-		if ts != nil {
-			last = ts.lastStart
 		}
 		attempt := nextAttempt(h.dir, e.TrialID, last)
 		if err := appendJSONL(attempts, AttemptEvent{Event: "trial_start", TrialID: e.TrialID, Attempt: attempt, At: time.Now().UTC()}); err != nil {
@@ -258,6 +265,13 @@ func (h *Harness) Run(ctx context.Context) (RunSummary, error) {
 			intOrNull(rec.RunsUsed), intOrNull(rec.FinalActions), replayShort(rec.Replay), rec.TrialWallMs)
 		if rec.Status == StatusInterrupted {
 			return s, ctx.Err()
+		}
+	}
+	// A change during the last replay has no following preflight, so check once more.
+	if h.cfg.replayOnly() && s.Executed > 0 {
+		if err := h.preflightTrial(ctx); err != nil {
+			appendJSONL(attempts, AttemptEvent{Event: eventClosingCheckFailed, Reason: err.Error(), At: time.Now().UTC()})
+			return s, fmt.Errorf("%w: closing check: %v", errAborted, err)
 		}
 	}
 	return s, nil
@@ -322,8 +336,16 @@ func (h *Harness) runTrial(ctx context.Context, e PlanEntry, attempt int) TrialR
 	if b, err := json.MarshalIndent(h.env.HostSnapshot(), "", "  "); err == nil {
 		save("host.json", b)
 	}
-	err := h.trialSteps(ctx, &rec, sc, e, attempt, save)
+	var err error
+	if h.cfg.replayOnly() {
+		err = h.replayOnlyTrial(ctx, &rec, sc, e, attempt, save)
+	} else {
+		err = h.trialSteps(ctx, &rec, sc, e, attempt, save)
+	}
 	rec.Status, rec.ErrorCategory = classifyError(ctx, err)
+	if h.cfg.replayOnly() && err != nil {
+		rec.Replay.Outcome = failedOutcome(rec.Status, rec.ErrorCategory)
+	}
 	if err != nil {
 		rec.Error = err.Error()
 	}

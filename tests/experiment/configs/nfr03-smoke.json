@@ -1,0 +1,7 @@
+{
+  "mode": "debug",
+  "campaign": "nfr03-smoke",
+  "base_url": "http://127.0.0.1:7100",
+  "scenarios": ["tests/experiment/scenarios/debug-drop-decoy.json"],
+  "replay": { "policy": "original_set", "count": 3 }
+}

@@ -20,6 +20,15 @@ func trialID(campaign, scenarioID, algorithm string, index int) string {
 	return fmt.Sprintf("%s.%s.%s.t%02d", campaign, scenarioID, algorithm, index)
 }
 
+// planFor is the plan a campaign identity implies. A replay-only campaign has one trial
+// per replay.
+func planFor(id CampaignIdentity, scenarioIDs []string) ([]PlanEntry, error) {
+	if id.Replay.Policy == ReplayOriginalSet {
+		return BuildPlan(id.Campaign, scenarioIDs, []string{originalLabel}, id.Replay.Count)
+	}
+	return BuildPlan(id.Campaign, scenarioIDs, id.Algorithms, id.Trials)
+}
+
 // BuildPlan lays trials out as blocks: block k runs every scenario once with every
 // algorithm. Within block k the scenario order is rotated by k-1 and the algorithm order
 // alternates (as configured on odd k, reversed on even k), as tests/EVALUATION.md asks

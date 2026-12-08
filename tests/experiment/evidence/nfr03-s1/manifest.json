@@ -1,0 +1,413 @@
+{
+  "schema_version": 2,
+  "identity": {
+    "mode": "official",
+    "campaign": "nfr03-s1",
+    "scenarios": [
+      {
+        "path": "tests/experiment/scenarios/s1-lost-payment-response.json",
+        "id": "s1-lost-payment-response",
+        "sha256": "7557b469e2b4f59bf6f14db55deb0cec79992f26726e85c0f40db24c1b381470"
+      }
+    ],
+    "algorithms": [],
+    "trials": 0,
+    "replay": {
+      "policy": "original_set",
+      "count": 30
+    },
+    "parent_not_reproduced": "",
+    "seed_file": "deploy/sql/seed.sql"
+  },
+  "identity_hash": "673e1f5b55ebcba20ff86905bea1040603c22be6f11d3dc26048841ecef63525",
+  "campaign_uid": "c2e4f1849723628c",
+  "created_at": "2026-12-08T20:28:09.428592Z",
+  "environment": {
+    "commit": "1ba464b11ed000364fba89b58d47906aa29d9da9",
+    "dirty": false,
+    "images": {
+      "controller": "sha256:5cdf36462e0e594721eb6267fbee7d39db50922d4f489dbdbebda35fad77393c",
+      "inventory": "sha256:8a72ed1ff7af4bc10d9a9cec409782a0d741dbe33cd06e198c5cd4206f69d2d6",
+      "orders": "sha256:c5c5be7d59f673bfeb6133f17960e79d93ff5bc670e98944db7f26b3681c0340",
+      "payments": "sha256:8f75ea3f24b42abb93de4d211e44585d7ab03b9c474205b7be81bb4be2cdaacd",
+      "postgres-meta": "sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+      "postgres-testapp": "sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+      "proxy": "sha256:d88616bdf6abb9b584cc76d3fe290e2ec661fafb2e342316573ab1312a9ae883"
+    },
+    "stand_digest": "2f8446c0a9904f0b859f15d9dc55f49136521293dd349f23d456015b4a8ee65b",
+    "seed_sha256": "9298b7a32810489c93eacc86a2d57edfd7893d529cd6b115f579e0df88756ac9",
+    "containers": {
+      "controller": "reproservice-controller-1",
+      "inventory": "reproservice-inventory-1",
+      "orders": "reproservice-orders-1",
+      "payments": "reproservice-payments-1",
+      "postgres-meta": "reproservice-postgres-meta-1",
+      "postgres-testapp": "reproservice-postgres-testapp-1",
+      "proxy": "reproservice-proxy-1"
+    },
+    "container_ids": {
+      "controller": "ca14d62a08bd192aeb73bec79547903e5dfac4dc050186fe11d63465bc436da2",
+      "inventory": "5bcfafe9a85536ae0e0ad25fe14e23671b40e6cebc5dba6534f6ff00fef140ed",
+      "orders": "c39c9c15aa1bf527e517935842a116d0b82a40dfc8e16bd04f8d455e04c2f4a3",
+      "payments": "05901fe6672f9e7ed2a1a23467f58bdd71abbf269c30cb5d447ee9424d7f552d",
+      "postgres-meta": "7aa8dc173c01c9aa78cfb711b4c01c6a3a0e8a17381211858719a08b1fd1ef50",
+      "postgres-testapp": "a95897c27e6c7ef1a86c1f222d7c3364fadd7f654795c92d9197527f783ba656",
+      "proxy": "355e09d358b8bad379837c1f4953c95f803250cda6699252bbb3ed0b98b33f6e"
+    },
+    "revisions": {
+      "controller": "1ba464b11ed000364fba89b58d47906aa29d9da9",
+      "inventory": "1ba464b11ed000364fba89b58d47906aa29d9da9",
+      "orders": "1ba464b11ed000364fba89b58d47906aa29d9da9",
+      "payments": "1ba464b11ed000364fba89b58d47906aa29d9da9",
+      "proxy": "1ba464b11ed000364fba89b58d47906aa29d9da9"
+    },
+    "provenance": "match",
+    "stand_image_digests": {
+      "controller": "5cdf36462e0e594721eb6267fbee7d39db50922d4f489dbdbebda35fad77393c",
+      "inventory": "8a72ed1ff7af4bc10d9a9cec409782a0d741dbe33cd06e198c5cd4206f69d2d6",
+      "orders": "c5c5be7d59f673bfeb6133f17960e79d93ff5bc670e98944db7f26b3681c0340",
+      "payments": "8f75ea3f24b42abb93de4d211e44585d7ab03b9c474205b7be81bb4be2cdaacd",
+      "postgres-meta": "81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+      "postgres-testapp": "81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+      "proxy": "d88616bdf6abb9b584cc76d3fe290e2ec661fafb2e342316573ab1312a9ae883"
+    }
+  },
+  "docker": {
+    "architecture": "aarch64",
+    "cgroup_version": "2",
+    "compose_version": "5.6.1",
+    "mem_total_bytes": "4106604544",
+    "ncpu": "8",
+    "operating_system": "Docker Desktop",
+    "server_version": "29.9.2"
+  },
+  "host": {
+    "go_version": "go1.27.4",
+    "goarch": "arm64",
+    "goos": "darwin",
+    "num_cpu": "8"
+  },
+  "host_snapshot_at_creation": {
+    "redacted": "process list, load and power state of the developer machine; not copied into the evidence package"
+  },
+  "scenario_seed_hash_status": {
+    "s1-lost-payment-response": "verified"
+  },
+  "plan": [
+    {
+      "seq": 1,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t01",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 1,
+      "block": 1,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 2,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t02",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 2,
+      "block": 2,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 3,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t03",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 3,
+      "block": 3,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 4,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t04",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 4,
+      "block": 4,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 5,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t05",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 5,
+      "block": 5,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 6,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t06",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 6,
+      "block": 6,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 7,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t07",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 7,
+      "block": 7,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 8,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t08",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 8,
+      "block": 8,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 9,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t09",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 9,
+      "block": 9,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 10,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t10",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 10,
+      "block": 10,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 11,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t11",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 11,
+      "block": 11,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 12,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t12",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 12,
+      "block": 12,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 13,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t13",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 13,
+      "block": 13,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 14,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t14",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 14,
+      "block": 14,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 15,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t15",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 15,
+      "block": 15,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 16,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t16",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 16,
+      "block": 16,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 17,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t17",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 17,
+      "block": 17,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 18,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t18",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 18,
+      "block": 18,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 19,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t19",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 19,
+      "block": 19,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 20,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t20",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 20,
+      "block": 20,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 21,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t21",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 21,
+      "block": 21,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 22,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t22",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 22,
+      "block": 22,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 23,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t23",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 23,
+      "block": 23,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 24,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t24",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 24,
+      "block": 24,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 25,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t25",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 25,
+      "block": 25,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 26,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t26",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 26,
+      "block": 26,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 27,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t27",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 27,
+      "block": 27,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 28,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t28",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 28,
+      "block": 28,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 29,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t29",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 29,
+      "block": 29,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    },
+    {
+      "seq": 30,
+      "trial_id": "nfr03-s1.s1-lost-payment-response.original.t30",
+      "scenario_id": "s1-lost-payment-response",
+      "algorithm": "original",
+      "trial_index": 30,
+      "block": 30,
+      "position_in_block": 1,
+      "algorithm_order": 1
+    }
+  ],
+  "metrics_unavailable": {
+    "background_processes": "captured as a best-effort host snapshot per trial (host.json), not as a controlled measurement",
+    "reset_ms": "the controller does not record reset duration: runs keep only created_at/updated_at (updated_at is overwritten on every state change); per-execution wall time (reset + checkout + oracle) is available as executions.wall_ms_*"
+  },
+  "harness_rules": [
+    "replay-only: each trial is one run of the scenario's full intervention set; no parent run and no reduction",
+    "each planned replay is attempted at most once: INFRA_ERROR, INTERRUPTED and killed attempts are never re-run or replaced",
+    "every run is reset by the controller; a 409 STAND_BUSY (no run was created) is retried and counted in stand_busy_retries",
+    "NFR03 rate = ORIGINAL_FAILURE / planned replays, with every other outcome in the denominator; no rate while a replay is not started",
+    "before every replay: controller identity, running services, container IDs, image IDs, seed hashes and Git commit must equal the manifest, else the campaign aborts",
+    "pilot/official: clean Git tree and images labelled with the recorded commit (image provenance 'match')",
+    "after a session's last replay the same environment checks run again; a failure is recorded and fails verify",
+    "pilot/official: the controller's STAND_IMAGE_DIGESTS must name the images every stand service runs (FR07)",
+    "one harness process per stand (stand lock) and per campaign (campaign lock)"
+  ]
+}

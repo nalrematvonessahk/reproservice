@@ -120,7 +120,11 @@ func (f *fakeController) handler() http.Handler {
 			f.parentInfraNext--
 			run.State, run.StopReason = schema.StateInfraError, "reset failed"
 		case !parent && len(f.replayOutcomes) > 0:
-			run.Outcome = schema.Outcome(f.replayOutcomes[f.replayIdx%len(f.replayOutcomes)])
+			if o := f.replayOutcomes[f.replayIdx%len(f.replayOutcomes)]; o == "INFRA_ERROR" {
+				run.State, run.StopReason = schema.StateInfraError, "reset failed"
+			} else {
+				run.Outcome = schema.Outcome(o)
+			}
 			f.replayIdx++
 		case strings.Contains(strings.Join(active, ","), "drop"):
 			run.Outcome = schema.OutcomeOriginalFailure
@@ -214,6 +218,17 @@ type fakeEnv struct {
 	seedLog       string
 	fc            *fakeController
 	metaRowsDelta int
+	declared      map[string]string // controller's STAND_IMAGE_DIGESTS
+}
+
+func (e *fakeEnv) ContainerEnv(_, key string) (string, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if key != "STAND_IMAGE_DIGESTS" || e.declared == nil {
+		return "", nil
+	}
+	b, err := json.Marshal(e.declared)
+	return string(b), err
 }
 
 func newFakeEnv(fc *fakeController, seedHash string) *fakeEnv {
