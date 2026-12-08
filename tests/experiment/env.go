@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -22,6 +23,7 @@ type Env interface {
 	StandContainers(project string) (map[string]Container, error)
 	ContainerFileSHA256(container, path string) (string, error)
 	ContainerLogSeedHash(container string) (string, error)
+	ContainerEnv(container, key string) (string, error)
 	MetaQueryJSON(container, sql string) ([]byte, error)
 	HostSnapshot() map[string]string
 	DockerInfo() map[string]string
@@ -180,6 +182,20 @@ func (e shellEnv) ContainerLogSeedHash(container string) (string, error) {
 	return string(m[len(m)-1][1]), nil
 }
 
+// ContainerEnv returns one variable of the container's configured environment, "" if unset.
+func (e shellEnv) ContainerEnv(container, key string) (string, error) {
+	b, err := e.run("docker", "inspect", "-f", `{{range .Config.Env}}{{println .}}{{end}}`, container)
+	if err != nil {
+		return "", err
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(line, key+"="); ok {
+			return v, nil
+		}
+	}
+	return "", nil
+}
+
 // MetaQueryJSON runs one SELECT in the metadata DB and returns its single JSON value.
 // Callers embed only identifiers validated by safeIDRe.
 func (e shellEnv) MetaQueryJSON(container, sql string) ([]byte, error) {
@@ -249,6 +265,9 @@ type EnvFingerprint struct {
 	// "match" (every built image is labelled with exactly Commit), or a description of
 	// why not. Pilot/official campaigns require "match" and a clean tree.
 	Provenance string `json:"provenance"`
+	// StandImageDigests is what the controller was told the stand runs (FR07). Recorded
+	// by replay-only campaigns.
+	StandImageDigests map[string]string `json:"stand_image_digests,omitempty"`
 }
 
 const provenanceMatch = "match"
@@ -342,7 +361,42 @@ func Fingerprint(env Env, c *Config) (EnvFingerprint, error) {
 	if inContainer != fp.SeedSHA256 || logged != fp.SeedSHA256 {
 		return fp, fmt.Errorf("seed hash mismatch: repository %s, controller container file %s, controller startup log %s", fp.SeedSHA256, inContainer, logged)
 	}
+	if c.replayOnly() {
+		if fp.StandImageDigests, err = standImageDigests(env, fp, c.Mode != ModeDebug); err != nil {
+			return fp, err
+		}
+	}
 	return fp, nil
+}
+
+// standImageDigests reads the controller's STAND_IMAGE_DIGESTS (written by
+// scripts/stand-up.sh). Without it the controller skips the FR07 image check, and a stale
+// value pins versions to images that are not running; when required, every stand service
+// must be declared with the image it actually runs.
+func standImageDigests(env Env, fp EnvFingerprint, required bool) (map[string]string, error) {
+	raw, err := env.ContainerEnv(fp.Containers["controller"], "STAND_IMAGE_DIGESTS")
+	if err != nil {
+		return nil, fmt.Errorf("STAND_IMAGE_DIGESTS: %w", err)
+	}
+	var declared map[string]string
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &declared); err != nil {
+			return nil, fmt.Errorf("STAND_IMAGE_DIGESTS: %w", err)
+		}
+	}
+	if !required {
+		return declared, nil
+	}
+	var bad []string
+	for _, svc := range requiredServices {
+		if strings.TrimPrefix(declared[svc], "sha256:") != strings.TrimPrefix(fp.Images[svc], "sha256:") {
+			bad = append(bad, fmt.Sprintf("%s: declared %q, running %q", svc, declared[svc], fp.Images[svc]))
+		}
+	}
+	if len(bad) > 0 {
+		return nil, fmt.Errorf("STAND_IMAGE_DIGESTS does not describe the running stand (FR07): %s", strings.Join(bad, "; "))
+	}
+	return declared, nil
 }
 
 // compareFingerprint reports every difference between the pinned campaign environment

@@ -41,6 +41,7 @@ exactly (`image_provenance: match`). Debug campaigns record the mismatch and run
 go run ./tests/experiment run      -config tests/experiment/configs/debug-smoke.json [-dry-run] [-max-trials N] [-retry-infra] [-base-url URL]
 go run ./tests/experiment verify   -dir tests/experiment/out/debug/debug-smoke
 go run ./tests/experiment csv      -dir tests/experiment/out/debug/debug-smoke
+go run ./tests/experiment summary  -dir tests/experiment/out/debug/nfr03-smoke   # replay-only campaigns
 go run ./tests/experiment revision [-out-dir DIR]
 ```
 
@@ -64,7 +65,7 @@ Exit codes:
   "scenarios": ["path/to/scenario.json"],
   "algorithms": ["ddmin", "dependency_aware"],
   "trials": 10,
-  "replay": { "policy": "none | per_trial | per_accepted_set", "count": 30 },
+  "replay": { "policy": "none | per_trial | per_accepted_set | original_set", "count": 30 },
   "parent_not_reproduced": "reduce | record_only"
 }
 ```
@@ -164,6 +165,90 @@ Other clients of the controller (the web UI, `tests/integration`) are not covere
 lock. The controller's 409 STAND_BUSY prevents overlapping runs: the harness retries a 409
 for up to 60 s and counts it in `stand_busy_retries`, and longer contention becomes
 `INFRA_ERROR STAND_BUSY`. Do not use the stand for anything else during a campaign.
+
+## Replay-only campaigns (NFR03, DEMO-43)
+
+`replay.policy: "original_set"` runs the scenario's **full** intervention set
+`replay.count` times. There is no parent run and no reduction. The config takes exactly one
+scenario and must not set `algorithms`, `trials` or `parent_not_reproduced`.
+
+Each replay is one trial (`<campaign>.<scenario>.original.tNN`): preflight (the same checks
+as above, so environment pinning, seed verification and image provenance are re-checked
+before every replay), a new scenario version, one run that the controller resets and fences
+like any other, then the raw run, export and host snapshot.
+
+**No replacements.** A replay is attempted at most once. `INFRA_ERROR`, `INTERRUPTED` and
+killed attempts are final, `-retry-infra` is refused and `verify` reports a second attempt.
+Resuming only runs replays that were never started.
+After a session's last replay the environment is checked once more; a failure is recorded
+and `verify` reports it. A failed preflight is not an attempt:
+it aborts the session before the replay starts. A 409 `STAND_BUSY` creates no run, so it is
+retried and counted in `stand_busy_retries`.
+
+`summary` prints, as JSON, every attempt (run ID, outcome, durations, error) and the counts
+of `ORIGINAL_FAILURE`, `PASS`, `OTHER_FAILURE`, `TIMEOUT`, `INAPPLICABLE`, `INFRA_ERROR`,
+`CANCELLED` and `INTERRUPTED`. `INFRA_ERROR` includes `RUN_WAIT_TIMEOUT` (see
+`error_category`); `TIMEOUT` is only the controller's outcome.
+
+- `rate` = `ORIGINAL_FAILURE` / planned replays, with a Wilson 95% interval. Every other
+  outcome stays in the denominator. Both are `null` while a replay is not started.
+- `nfr03_target` is `MET`, `NOT_MET` or `INCOMPLETE` only for an `official` campaign of 30
+  replays (met: ≥27), otherwise `NOT_APPLICABLE`; it is `INVALID` when `verify` finds a
+  problem. At 27/30 the interval is about
+  0.74–0.97: meeting the target does not show that the true rate is at least 0.9.
+
+### Smoke test (not evaluation data)
+
+```
+go run ./tests/experiment run     -config tests/experiment/configs/nfr03-smoke.json
+go run ./tests/experiment verify  -dir tests/experiment/out/debug/nfr03-smoke
+go run ./tests/experiment summary -dir tests/experiment/out/debug/nfr03-smoke
+```
+
+### Official scenario S1
+
+`scenarios/s1-lost-payment-response.json` is the first scenario of tests/EVALUATION.md
+("response lost after payment"). It was written for DEMO-43 on 2026-12-09, after the team
+confirmed that S1 alone is sufficient for DEMO-43. It is derived from existing files, not
+from any earlier measurement:
+
+- intervention: `dbg-drop` of `scenarios/debug-drop-decoy.json` (same action and selector
+  fields), with the `dbg-decoy` delay removed;
+- `logical_operation: checkout-001`: from `config/scenario.example.json` (`fault-1`, the
+  same fault, marked `example-not-executable`);
+- invariant `payment_exactly_once`: payments commits the first charge, the proxy drops the
+  response, orders retries, and the ledger holds two payments instead of one;
+- `seed_hash`: SHA-256 of `deploy/sql/seed.sql`; `checkout_timeout_ms`: the controller's 15 s;
+- `image_digests` is empty on purpose: the controller pins the stand's
+  `STAND_IMAGE_DIGESTS` when the version is imported (FR07). Digests cannot be written in
+  the file, because the images are built from the commit that contains it.
+
+The full set is this one intervention; nothing is reduced.
+
+### Official campaign
+
+The stand must be built from a clean commit **and** started with `STAND_IMAGE_DIGESTS`.
+Official replay-only campaigns refuse a stand whose declared digests are missing or differ
+from the running images. `scripts/stand-up.sh` publishes port 7000 only, so on macOS run
+its steps with the port override (never `down -v`):
+
+```
+export SOURCE_REVISION=$(go run ./tests/experiment revision)
+compose() { docker compose -f deploy/docker-compose.yml -f deploy/compose.local-port.yml "$@"; }
+services="postgres-meta postgres-testapp inventory payments orders proxy controller"
+compose build $(echo $services) && compose up --no-start $(echo $services)
+digests=$(for s in $(echo $services); do printf '"%s":"%s",' "$s" "$(compose images -q "$s" | head -n 1)"; done)
+STAND_IMAGE_DIGESTS="{${digests%,}}" compose up -d $(echo $services)
+```
+
+```
+go run ./tests/experiment run     -config tests/experiment/configs/nfr03-s1.json -dry-run
+go run ./tests/experiment run     -config tests/experiment/configs/nfr03-s1.json
+go run ./tests/experiment verify  -dir tests/experiment/out/official/nfr03-s1
+go run ./tests/experiment summary -dir tests/experiment/out/official/nfr03-s1
+```
+
+Keep the whole campaign directory, whatever the result. `tests/results.csv` is not written.
 
 ## Metrics
 

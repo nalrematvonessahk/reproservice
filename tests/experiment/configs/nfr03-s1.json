@@ -1,0 +1,7 @@
+{
+  "mode": "official",
+  "campaign": "nfr03-s1",
+  "base_url": "http://127.0.0.1:7100",
+  "scenarios": ["tests/experiment/scenarios/s1-lost-payment-response.json"],
+  "replay": { "policy": "original_set", "count": 30 }
+}

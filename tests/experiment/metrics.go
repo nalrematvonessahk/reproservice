@@ -214,6 +214,10 @@ type ReplaySummary struct {
 	ByOutcome       map[string]int `json:"by_outcome,omitempty"`
 	RunIDs          []string       `json:"run_ids,omitempty"`
 	SkippedReason   string         `json:"skipped_reason,omitempty"`
+	// Set only by replay-only campaigns, where a record is exactly one replay.
+	Outcome   string `json:"outcome,omitempty"`
+	Detail    string `json:"detail,omitempty"`
+	RunWallMs *int64 `json:"run_wall_ms,omitempty"` // controller runs.updated_at - created_at
 }
 
 // ReplayGroup is a completed set of replays shared by trials (policy per_accepted_set).
@@ -278,13 +282,17 @@ func classifyError(ctx context.Context, err error) (string, string) {
 		return StatusInfraError, ErrCatParentInfra
 	case errors.Is(err, errParentCancelled):
 		return StatusInfraError, ErrCatParentCancelled
+	case errors.Is(err, errReplayInfra):
+		return StatusInfraError, ErrCatReplayInfra
+	case errors.Is(err, errReplayCancelled):
+		return StatusInfraError, ErrCatReplayCancelled
 	case errors.Is(err, errReducerInfra):
 		return StatusInfraError, ErrCatReducerInfra
 	case errors.Is(err, errReductionCancelled):
 		return StatusInfraError, ErrCatReductionCancel
 	case errors.As(err, &ae):
 		switch {
-		case ae.Status == 409:
+		case ae.Status == 409 && ae.Code == "STAND_BUSY":
 			return StatusInfraError, ErrCatStandBusy
 		case ae.Status >= 500:
 			return StatusInfraError, ErrCatController5xx

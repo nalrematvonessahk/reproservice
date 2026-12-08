@@ -159,7 +159,7 @@ func writeJSONAtomic(path string, v any) error {
 
 // AttemptEvent is a line of attempts.jsonl.
 type AttemptEvent struct {
-	Event   string    `json:"event"` // session_start | trial_start | campaign_abort
+	Event   string    `json:"event"` // session_start | trial_start | campaign_abort | closing_check_failed
 	TrialID string    `json:"trial_id,omitempty"`
 	Attempt int       `json:"attempt,omitempty"`
 	Reason  string    `json:"reason,omitempty"`

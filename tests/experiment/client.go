@@ -100,12 +100,20 @@ func apiErr(status int, raw []byte) error {
 	return &APIError{Status: status, Code: e.Code, Body: string(raw)}
 }
 
+// standBusy tells contention apart from the controller's other 409 (ENVIRONMENT_MISMATCH).
+func standBusy(raw []byte) bool {
+	var e struct {
+		Code string `json:"code"`
+	}
+	return json.Unmarshal(raw, &e) == nil && e.Code == "STAND_BUSY"
+}
+
 // doRetryBusy repeats a request while the controller answers 409 STAND_BUSY, up to busyWait.
 func (c *Client) doRetryBusy(ctx context.Context, method, path string, body any, timeout time.Duration) (int, []byte, error) {
 	deadline := time.Now().Add(c.busyWait)
 	for {
 		status, raw, err := c.doT(ctx, method, path, body, timeout)
-		if err != nil || status != http.StatusConflict || time.Now().After(deadline) {
+		if err != nil || status != http.StatusConflict || !standBusy(raw) || time.Now().After(deadline) {
 			return status, raw, err
 		}
 		c.BusyRetries++

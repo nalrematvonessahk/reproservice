@@ -4,12 +4,14 @@
 //
 //	go run ./tests/experiment run    -config tests/experiment/configs/debug-smoke.json
 //	go run ./tests/experiment verify -dir tests/experiment/out/debug/debug-smoke
+//	go run ./tests/experiment summary -dir <replay-only campaign directory>
 //	go run ./tests/experiment csv    -dir tests/experiment/out/debug/debug-smoke
 //	go run ./tests/experiment revision   # value for SOURCE_REVISION when building the stand
 package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -32,7 +34,7 @@ func main() { os.Exit(run(os.Args[1:])) }
 
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: experiment run|verify|csv|revision [flags]")
+		fmt.Fprintln(os.Stderr, "usage: experiment run|verify|summary|csv|revision [flags]")
 		return exitUsage
 	}
 	switch args[0] {
@@ -42,10 +44,12 @@ func run(args []string) int {
 		return cmdVerify(args[1:])
 	case "csv":
 		return cmdCSV(args[1:])
+	case "summary":
+		return cmdSummary(args[1:])
 	case "revision":
 		return cmdRevision(args[1:])
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (run, verify, csv, revision)\n", args[0])
+		fmt.Fprintf(os.Stderr, "unknown command %q (run, verify, summary, csv, revision)\n", args[0])
 		return exitUsage
 	}
 }
@@ -153,6 +157,28 @@ func cmdVerify(args []string) int {
 		return exitIntegrity
 	}
 	fmt.Println("integrity OK")
+	return exitOK
+}
+
+// cmdSummary prints the NFR03 result of a replay-only campaign as JSON.
+func cmdSummary(args []string) int {
+	fs := flag.NewFlagSet("summary", flag.ContinueOnError)
+	dir := fs.String("dir", "", "campaign directory (required)")
+	if err := fs.Parse(args); err != nil || *dir == "" {
+		fmt.Fprintln(os.Stderr, "summary: -dir is required")
+		return exitUsage
+	}
+	s, err := Summarize(*dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "summary:", err)
+		return exitUsage
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(s); err != nil {
+		fmt.Fprintln(os.Stderr, "summary:", err)
+		return exitUsage
+	}
 	return exitOK
 }
 

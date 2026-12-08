@@ -34,7 +34,12 @@ const (
 	ReplayNone           = "none"
 	ReplayPerTrial       = "per_trial"
 	ReplayPerAcceptedSet = "per_accepted_set"
+	// ReplayOriginalSet is the replay-only campaign (nfr03.go): count runs of the full
+	// intervention set, no reduction.
+	ReplayOriginalSet = "original_set"
 )
+
+func (c *Config) replayOnly() bool { return c.Replay.Policy == ReplayOriginalSet }
 
 // What to do when the parent run (full intervention set) does not end in
 // ORIGINAL_FAILURE. Pending team decision, so there is no default.
@@ -149,7 +154,7 @@ func (c *Config) Validate() error {
 		}
 		seen[p] = true
 	}
-	if len(c.Algorithms) == 0 {
+	if len(c.Algorithms) == 0 && !c.replayOnly() {
 		add("algorithms: at least one algorithm is required (no default)")
 	}
 	seenAlgo := map[string]bool{}
@@ -162,7 +167,11 @@ func (c *Config) Validate() error {
 		}
 		seenAlgo[a] = true
 	}
-	if c.Trials < 1 || c.Trials > 100 {
+	if c.replayOnly() {
+		if len(c.Scenarios) != 1 || len(c.Algorithms) != 0 || c.Trials != 0 || c.ParentNotReproduced != "" {
+			add("replay policy %s takes exactly one scenario and no algorithms, trials or parent_not_reproduced", ReplayOriginalSet)
+		}
+	} else if c.Trials < 1 || c.Trials > 100 {
 		add("trials must be in [1,100] (no default), got %d", c.Trials)
 	}
 	switch c.Replay.Policy {
@@ -170,18 +179,21 @@ func (c *Config) Validate() error {
 		if c.Replay.Count != 0 {
 			add("replay: count must be 0 for policy none")
 		}
-	case ReplayPerTrial, ReplayPerAcceptedSet:
+	case ReplayPerTrial, ReplayPerAcceptedSet, ReplayOriginalSet:
 		if c.Replay.Count < 1 || c.Replay.Count > 1000 {
 			add("replay: count must be in [1,1000], got %d", c.Replay.Count)
 		}
 	case "":
-		add("replay.policy is required (none, per_trial or per_accepted_set; no default)")
+		add("replay.policy is required (none, per_trial, per_accepted_set or original_set; no default)")
 	default:
 		add("replay: unknown policy %q", c.Replay.Policy)
 	}
 	switch c.ParentNotReproduced {
 	case ParentReduce, ParentRecordOnly:
 	case "":
+		if c.replayOnly() {
+			break
+		}
 		add("parent_not_reproduced is required (reduce or record_only; no default)")
 	default:
 		add("parent_not_reproduced: unknown value %q (reduce or record_only)", c.ParentNotReproduced)

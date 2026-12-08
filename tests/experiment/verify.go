@@ -41,7 +41,7 @@ func Verify(dir string) (VerifyReport, error) {
 	for i, s := range m.Identity.Scenarios {
 		ids[i] = s.ID
 	}
-	plan, err := BuildPlan(m.Identity.Campaign, ids, m.Identity.Algorithms, m.Identity.Trials)
+	plan, err := planFor(m.Identity, ids)
 	if err != nil {
 		bad("plan: %v", err)
 	}
@@ -89,6 +89,9 @@ func Verify(dir string) (VerifyReport, error) {
 			bad("%s: not in the campaign plan", id)
 			continue
 		}
+		if m.Identity.Replay.Policy == ReplayOriginalSet && t.lastStart > 1 {
+			bad("%s: %d attempts; a replay-only trial is attempted at most once", id, t.lastStart)
+		}
 		for a := 1; a <= t.lastStart; a++ {
 			if !t.started[a] {
 				bad("%s: attempt %d missing (attempts must be numbered 1..n)", id, a)
@@ -128,6 +131,11 @@ func Verify(dir string) (VerifyReport, error) {
 		}
 	}
 	r.NotStarted = r.Planned - r.Completed - r.InfraError - r.Interrupted
+	if m.Identity.Replay.Policy == ReplayOriginalSet {
+		if err := verifyReplayCampaign(dir, st, bad); err != nil {
+			return r, err
+		}
+	}
 	return r, nil
 }
 
@@ -171,6 +179,10 @@ func verifyRecord(dir string, m Manifest, e PlanEntry, scenarioSHA string, rec *
 	}
 	if rec.ResetMs != nil {
 		bad("%s a%d: reset_ms is set but the platform does not measure it", id, a)
+	}
+	if m.Identity.Replay.Policy == ReplayOriginalSet {
+		verifyReplayRecord(dir, rec, bad)
+		return
 	}
 	if rec.Status != StatusCompleted {
 		return
