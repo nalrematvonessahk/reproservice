@@ -23,10 +23,12 @@ function niceStep(raw: number): number {
   return m * p;
 }
 
+// Offsets are whole milliseconds: a sub-millisecond step would round to repeated ticks.
 function ticksBetween(from: number, to: number, step: number): number[] {
-  const out: number[] = [];
-  for (let t = Math.ceil(from / step) * step; t <= to + 1e-9; t += step) out.push(Math.round(t));
-  return out;
+  const s = Math.max(1, step);
+  const out = new Set<number>();
+  for (let t = Math.ceil(from / s) * s; t <= to + 1e-9; t += s) out.add(Math.round(t));
+  return [...out];
 }
 
 export function makeScale(offsets: number[], left = LANE_LEFT, right = LANE_RIGHT): LaneScale {

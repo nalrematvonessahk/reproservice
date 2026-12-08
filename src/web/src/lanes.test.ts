@@ -37,6 +37,13 @@ describe("makeScale", () => {
     expect(t).toEqual([...t].sort((a, b) => a - b));
     expect(t[0]).toBe(0);
   });
+
+  it("never repeats a tick on a run that lasts a few milliseconds", () => {
+    for (const offsets of [[0, 1, 2], [0, 0, 1], [0, 2], [0, 1, 3, 40]]) {
+      const t = makeScale(offsets).ticks;
+      expect(new Set(t).size).toBe(t.length);
+    }
+  });
 });
 
 describe("buildLaneModel", () => {
