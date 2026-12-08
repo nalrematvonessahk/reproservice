@@ -215,8 +215,26 @@ func TestCLI_FR14_ExitCodesAgainstStand(t *testing.T) {
 		expect(t, code, out, stderr, 11, "OTHER_FAILURE")
 	})
 	t.Run("TIMEOUT exits 12", func(t *testing.T) {
-		t.Skip("not reachable on the demo stand: orders bounds each payments call at 3 s with 2 attempts, " +
-			"below the controller's 15 s checkout timeout; exit 12 is covered by src/cli process tests")
+		// DEMO-63: the checkout really exceeds the controller's 15 s deadline (orders'
+		// final write waits on a row lock, see timeout_test.go).
+		lock := armSlowCheckout(t)
+		code, out, stderr := cliRun(t, bin, cliScenario(t, "timeout", timeoutScenario("cli-timeout")))
+		expect(t, code, out, stderr, 12, "TIMEOUT")
+		if out.State != "COMPLETED" || out.Outcome != "TIMEOUT" || out.DeadlineExceeded || out.Cancel != nil {
+			t.Fatalf("got %+v", out)
+		}
+		if lt := lock.finish(t, out.RunID); lt.waiting.IsZero() || lt.gaveUp.IsZero() {
+			t.Fatal("orders' final write was not seen waiting for the lock and being abandoned at the deadline")
+		}
+		if st := testapp(t, "select status from orders where order_id = '"+out.RunID+"'"); st != "pending" {
+			t.Fatalf("orders' final write of the timed-out run landed: status %q", st)
+		}
+		if got := fenceState(t); got != "sealed,"+out.RunID {
+			t.Fatalf("fence after the timed-out run = %s", got)
+		}
+		code, out, stderr = cliRun(t, bin, passPath)
+		expect(t, code, out, stderr, 0, "PASS")
+		onlyOwnRows(t, out.RunID)
 	})
 	t.Run("INAPPLICABLE exits 13", func(t *testing.T) {
 		never := drop("fault-1")

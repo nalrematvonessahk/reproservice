@@ -11,7 +11,7 @@ API и жизненный цикл запусков; владелец Tamerlan.
 - `GET /api/reductions/{id}` — сохранённая запись сокращения (таблица `reductions`; создаётся в `deploy/sql/metadata_schema.sql` и идемпотентно в `store.EnsureSchema` при старте). Неизвестный ID — 404 `REDUCTION_NOT_FOUND`.
 - `POST /api/runs/{id}/cancel`: если run или его сокращение выполняется — `{"status":"cancel_requested"}`; run получает CANCELLED (не PASS), сокращение завершается со `stop_reason` `CANCELLED` и последним подтверждённым набором, родительский run не меняется. Если run уже завершён — 200 `{"status":"not_running","state":...}`, результат не переписывается.
 
-Покрытие: пакетные тесты контроллера (`orchestrator_test.go`, 23 теста, in-memory фейки хранилища/runner/oracle/proxy/SUT) и интеграционные `tests/integration/acceptance_test.go`. TIMEOUT проверен только юнит-тестами, на живом стенде не вызывался (демо-клиент orders обрывает вызов через 3 с → 502 → OTHER_FAILURE).
+Покрытие: пакетные тесты контроллера (`orchestrator_test.go`, 23 теста, in-memory фейки хранилища/runner/oracle/proxy/SUT) и интеграционные `tests/integration/acceptance_test.go`. TIMEOUT проверен только юнит-тестами, на живом стенде не вызывался (демо-клиент orders обрывает вызов через 3 с → 502 → OTHER_FAILURE). *С 8 декабря 2026 (DEMO-63) TIMEOUT вызывается вживую: `tests/integration/timeout_test.go`, подробности — VERIFICATION.md, раздел DEMO-63.*
 
 Не реализовано/не проверено: полный шестисценарный сравнительный эксперимент из tests/EVALUATION.md; одновременно выполняется один запуск (один процесс); колонка `runs.runs_consumed` не используется (бюджет хранится в записи `reductions`).
 

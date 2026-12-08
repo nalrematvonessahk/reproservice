@@ -209,9 +209,13 @@ DEMO-40 section of VERIFICATION.md).
 - `tests/integration/cli_test.go`: live TC-FR14 against the stand.
   - `TestCLI_InfraErrorExitCode` stops the inventory service, so it runs only with
     `REPRO_CLI_DISRUPTIVE=1`.
-  - Exit 12 cannot be produced live on the demo stand. Orders bounds each payments
-    call at 3 s with 2 attempts, which is below the controller's 15 s checkout timeout.
-    It is covered by the fake-controller and process tests only.
+  - Exit 12 is produced live since DEMO-63 (8 December 2026). Proxy faults cannot do it:
+    orders bounds each downstream call at 3 s (payments at most 2 attempts), so the
+    checkout returns long before the controller's 15 s timeout. The subtest therefore
+    holds a row lock on the run's own order row (see `tests/integration/timeout_test.go`).
+    orders' final write waits on that lock until the controller's real deadline
+    expires, and the compiled CLI exits 12. Before DEMO-63, exit 12 was covered only by
+    the fake-controller and process tests.
 
 ## Limits
 
