@@ -15,5 +15,10 @@ tasks=json.loads((root/'planning/backlog.json').read_text());ids={x['local_id'] 
 for t in tasks:
  assert t['owner'] in ['Tamerlan','Aldiyar','Askhat'];assert all(d in ids for d in t['depends_on']);assert t['acceptance']
 with zipfile.ZipFile(root/'presentation/Predefense_1.pptx') as z:assert z.testzip() is None
-assert len((root/'tests/results.csv').read_text().splitlines())==1,'Do not fabricate results'
+# Do not fabricate results: results.csv is either header-only or exactly the projection of the recorded campaign evidence.
+res_lines=(root/'tests/results.csv').read_text().splitlines()
+if len(res_lines)>1:
+ import subprocess,sys
+ assert (root/'tests/experiment/evidence/compare-s1-s6/trials.csv').exists(),'Do not fabricate results: results.csv has rows but there is no campaign evidence'
+ assert subprocess.run([sys.executable,str(root/'scripts/results_from_campaign.py'),'--check']).returncode==0,'Do not fabricate results: results.csv is not the projection of the campaign evidence'
 print(f'OK: required files, {len(refs)} sources, {len(tasks)} tasks, 3 diagram pairs and PPTX container. This script checks preparation files only, not backend/Docker status -- see VERIFICATION.md for that.')

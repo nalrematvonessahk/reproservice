@@ -1,0 +1,2 @@
+planned 180: completed 180, infra_error 0, interrupted 0, not started 0; attempts 180
+integrity OK
