@@ -963,3 +963,17 @@ Product track, task 6, the parts that need no team decision: a one-command start
 2. The release workflow is untested until the first tag; the template's pull path (`--no-build` with published images) is therefore unverified.
 3. `scripts/quickstart.sh` was run on Windows (Git Bash) only.
 4. Licence not chosen; `docs/QUICKSTART.md` says so.
+
+## Update: 9 December 2026 — DEMO-80 (licence and first image release)
+
+Follow-up to the DEMO-80 entry above, at the user's request to decide the remaining items. Licence: MIT (`LICENSE`, PR #38, chosen by Claude on the user's instruction "decide yourself"; the team has not discussed it). First release: tag `v0.1.0` on `e041f7b`.
+
+### What was run
+- Pushing tag `v0.1.0` started workflow `images` run #1 (https://github.com/nalrematvonessahk/reproservice/actions/runs/48312915645) → completed successfully.
+- `docker pull` of `ghcr.io/nalrematvonessahk/reproservice-{controller,proxy,web}:v0.1.0` on this machine with no ghcr.io credentials in the Docker config → all three pulled; the anonymous token endpoint answered 200, so the packages are public.
+- Template path with published images: the booking-filled template from the DEMO-80 entry, `REPRO_IMAGE_PREFIX=ghcr.io/nalrematvonessahk/reproservice REPRO_TAG=v0.1.0`, `docker compose pull controller proxy`, `up -d --no-build` → controller and proxy ran the published images; healthy on 7300; run → `COMPLETED ORIGINAL_FAILURE`; ddmin → `["drop-hold"]`, `minimal`. Removed with `down -v`.
+
+### Limitations
+1. Still open: a person outside the team following `docs/QUICKSTART.md` (the task's acceptance criterion).
+2. The published web image has the API address `http://127.0.0.1:7000` built in; another controller port needs a local build of the UI.
+3. The demo services (orders, payments, inventory, booking, hotel) are not published; `scripts/quickstart.sh` builds them.

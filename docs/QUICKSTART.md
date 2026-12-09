@@ -132,15 +132,25 @@ reset profile that does not exist fails the fence migration with its name.
 
 ## 4. Published images
 
-Images of the core are built by `.github/workflows/images.yml` when a version tag is
-pushed. Once a release exists, skip the build in the template:
+The core images are public on the GitHub Container Registry, built by
+`.github/workflows/images.yml` for every version tag. First release: `v0.1.0`.
+
+| Image | |
+|---|---|
+| `ghcr.io/nalrematvonessahk/reproservice-controller:v0.1.0` | API, run lifecycle, reset, oracle, reducer |
+| `ghcr.io/nalrematvonessahk/reproservice-proxy:v0.1.0` | fault-injecting HTTP proxy |
+| `ghcr.io/nalrematvonessahk/reproservice-web:v0.1.0` | web UI (its API address is fixed at build time to `http://127.0.0.1:7000`) |
+
+With the template you can skip building the core:
 
 ```
-REPRO_IMAGE_PREFIX=ghcr.io/<owner>/reproservice REPRO_TAG=<version> docker compose pull controller proxy
-REPRO_IMAGE_PREFIX=ghcr.io/<owner>/reproservice REPRO_TAG=<version> docker compose up -d --no-build
+export REPRO_IMAGE_PREFIX=ghcr.io/nalrematvonessahk/reproservice REPRO_TAG=v0.1.0
+docker compose pull controller proxy
+docker compose up -d --no-build
 ```
 
-No release has been published yet.
+The template still reads `deploy/sql/metadata_schema.sql` from `REPRO_SOURCE`, so keep a
+checkout of the same version (`git checkout v0.1.0`).
 
 ## 5. Limits
 
