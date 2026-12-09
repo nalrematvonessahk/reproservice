@@ -3,10 +3,16 @@ import { ApiError, cancelRun, createRun, describeError, waitForRun } from "../ap
 import type { ErrorView } from "../api";
 import EnvironmentMismatch from "./EnvironmentMismatch";
 import type { Run, Scenario } from "../types";
-import { MIN_REPEATS_FOR_CONCLUSION, summarizeRepeats } from "../compare";
-import StatusBadge, { badgeForRun, glyphForRun } from "./StatusBadge";
+import { MIN_REPEATS_FOR_CONCLUSION, runKey, summarizeRepeats } from "../compare";
+import { badgeForRun, glyphForRun } from "./StatusBadge";
 import Glyph from "./Glyph";
 import { explainRun } from "../explain";
+import { Trunc } from "./Value";
+
+function tallyClass(r: Run): string {
+  const kind = glyphForRun(r.state, r.outcome);
+  return kind === "breach" ? "f" : kind === "pass" ? "p" : "o";
+}
 
 interface Props {
   scenario: Scenario;
@@ -45,25 +51,31 @@ function Environment({ scenario, versionId }: { scenario: Scenario; versionId: s
   const digests = Object.entries(scenario.environment.image_digests ?? {});
   return (
     <dl className="kv compare-env">
-      <dt>version_id</dt>
+      <dt>Version</dt>
       <dd>
-        <code>{versionId}</code>
+        <Trunc value={versionId} max={28} />
       </dd>
-      <dt>seed</dt>
+      <dt>Seed</dt>
       <dd>
         <code>{scenario.environment.seed_id}</code>
-        {scenario.environment.seed_hash ? ` (hash ${scenario.environment.seed_hash})` : ""}
+        {scenario.environment.seed_hash ? (
+          <span className="block">
+            <Trunc value={scenario.environment.seed_hash} max={24} />
+          </span>
+        ) : null}
       </dd>
-      <dt>image digests</dt>
+      <dt>Images</dt>
       <dd>
         {digests.length === 0 ? (
           <span className="muted">none pinned in this scenario</span>
         ) : (
-          digests.map(([svc, d]) => (
-            <div key={svc}>
-              {svc}: <code>{d}</code>
-            </div>
-          ))
+          <ul className="plain-list digests">
+            {digests.map(([svc, d]) => (
+              <li key={svc}>
+                <span className="svc">{svc}</span> <Trunc value={d} max={24} />
+              </li>
+            ))}
+          </ul>
         )}
       </dd>
     </dl>
@@ -160,96 +172,114 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
   const summary = summarizeRepeats(runs, baselineRun);
   const versionMismatch = runs.some((r) => r.version_id !== baselineRun.version_id);
 
+  const order = ["ORIGINAL_FAILURE", "PASS"];
+  const countKeys = Object.keys(summary.counts).sort((a, b) => {
+    const ia = order.indexOf(a);
+    const ib = order.indexOf(b);
+    return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib) || a.localeCompare(b);
+  });
+  const conclusive = summary.verdict !== "none" && summary.verdict !== "insufficient";
+
   return (
-    <section className="verify" aria-labelledby="verify-h">
-      <div className="pane-title">
+    <section className="verify step-panel" aria-labelledby="verify-h">
+      <div className="section-title">
         <h2 id="verify-h">Verify fix</h2>
       </div>
-      <p className="muted small">
-        Re-runs the same scenario version (same seed and scenario) with a different active intervention set, repeats
-        it, and shows each result next to the original run. This models a fix by removing the fault; it does not
-        test a different build of the service.
+      <p className="lead">
+        Re-runs the same scenario version (same seed and scenario) with a different active fault set, repeats it, and shows
+        each result next to the original run. This models a fix by removing the fault; it does not test a different build
+        of the service.
       </p>
-      <label htmlFor="compare-mode">Candidate intervention set</label>
-      <select
-        id="compare-mode"
-        value={mode}
-        onChange={(e) => setMode(e.target.value as typeof mode)}
-        disabled={running}
-      >
-        <option value="none">None active (&quot;the fault is gone&quot;)</option>
-        {reducedIds && <option value="reduced">Reduced set ({reducedIds.length})</option>}
-        <option value="all">All interventions (same as original)</option>
-      </select>
-      <label htmlFor="compare-repeats">Repetitions</label>
-      <select
-        id="compare-repeats"
-        value={repeats}
-        onChange={(e) => setRepeats(Number(e.target.value))}
-        disabled={running}
-      >
-        {REPEAT_OPTIONS.map((n) => (
-          <option key={n} value={n}>
-            {n}
-            {n < MIN_REPEATS_FOR_CONCLUSION ? " (no conclusion will be drawn)" : ""}
-          </option>
-        ))}
-      </select>
-      <div className="row">
-        <button onClick={handleRun} disabled={running}>
+      <div className="controls">
+        <div>
+          <label htmlFor="compare-mode">Candidate fault set</label>
+          <select id="compare-mode" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)} disabled={running}>
+            <option value="none">None active (&quot;the fault is gone&quot;)</option>
+            {reducedIds && <option value="reduced">Reduced set ({reducedIds.length})</option>}
+            <option value="all">All faults (same as original)</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="compare-repeats">Repetitions</label>
+          <select id="compare-repeats" value={repeats} onChange={(e) => setRepeats(Number(e.target.value))} disabled={running}>
+            {REPEAT_OPTIONS.map((n) => (
+              <option key={n} value={n}>
+                {n}
+                {n < MIN_REPEATS_FOR_CONCLUSION ? " (no conclusion will be drawn)" : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button className="primary" onClick={handleRun} disabled={running}>
           {running ? `Running ${runs.length + 1} of ${repeats}...` : "Run comparison"}
         </button>
-        <button className="secondary" onClick={handleCancel} disabled={!running}>
+        <button className="ghost" onClick={handleCancel} disabled={!running}>
           Cancel comparison
         </button>
       </div>
 
-      {error && error.code === "ENVIRONMENT_MISMATCH" && (
-        <EnvironmentMismatch error={error} onRepin={onRepin} repinBusy={repinBusy} />
-      )}
+      {error && error.code === "ENVIRONMENT_MISMATCH" && <EnvironmentMismatch error={error} onRepin={onRepin} repinBusy={repinBusy} />}
 
       {error && error.code !== "ENVIRONMENT_MISMATCH" && (
         <div className={`banner ${error.code === "STAND_BUSY" ? "banner-warning" : "banner-error"}`} role="alert">
           <strong>{error.code}</strong>
           <p>{error.message}</p>
-          {error.correlation_id && <p className="small muted">correlation_id: {error.correlation_id}</p>}
+          {error.correlation_id && <p className="small">correlation_id: {error.correlation_id}</p>}
         </div>
       )}
 
       <div className="versions">
         <div className="version">
           <h3>Before: original run</h3>
-          <StatusBadge state={baselineRun.state} outcome={baselineRun.outcome} />
-          <p className="small muted">{baselineRun.active_intervention_ids.length} intervention(s) active, 1 run</p>
+          <div className="tally" role="list" aria-label="Result of the original run">
+            <span role="listitem" className={tallyClass(baselineRun)} aria-label={`Original run: ${badgeForRun(baselineRun.state, baselineRun.outcome).text}`}>
+              <Glyph kind={glyphForRun(baselineRun.state, baselineRun.outcome)} />
+            </span>
+          </div>
+          <ul className="plain-list tally-counts">
+            <li>
+              <span className="num">1 of 1</span> <code>{runKey(baselineRun)}</code>
+            </li>
+          </ul>
+          <p className="small muted">{baselineRun.active_intervention_ids.length} fault(s) active</p>
           <Environment scenario={scenario} versionId={baselineRun.version_id} />
         </div>
         <div className="version">
           <h3>After: candidate set</h3>
-          {runs.length === 0 ? (
-            <p className="muted small">{running ? "Waiting for the first result..." : "Not run yet."}</p>
-          ) : (
+          {runs.length === 0 && !running && <p className="hint">Not run yet.</p>}
+          {(runs.length > 0 || running) && (
             <>
               <div className="tally" role="list" aria-label="Result of each repeated run">
                 {runs.map((r, i) => {
                   const badge = badgeForRun(r.state, r.outcome);
-                  const kind = glyphForRun(r.state, r.outcome);
-                  const cls = kind === "breach" ? "f" : kind === "pass" ? "p" : "o";
                   return (
-                    <span key={r.run_id} role="listitem" className={cls} title={`#${i + 1}: ${badge.text}`} aria-label={`Run ${i + 1}: ${badge.text}`}>
-                      <Glyph kind={kind} />
+                    <span key={r.run_id} role="listitem" className={tallyClass(r)} title={`#${i + 1}: ${badge.text}`} aria-label={`Run ${i + 1}: ${badge.text}`}>
+                      <Glyph kind={glyphForRun(r.state, r.outcome)} />
                     </span>
                   );
                 })}
+                {running &&
+                  Array.from({ length: Math.max(0, repeats - runs.length) }, (_, i) => (
+                    <span key={`pending-${i}`} role="listitem" className={`pending${i === 0 ? " current" : ""}`} aria-label={`Run ${runs.length + i + 1}: ${i === 0 ? "running" : "waiting"}`}>
+                      {i === 0 ? <Glyph kind="run" /> : null}
+                    </span>
+                  ))}
               </div>
-              <ul className="plain-list counts">
-                {runs.map((r, i) => (
-                  <li key={r.run_id}>
-                    #{i + 1} <StatusBadge state={r.state} outcome={r.outcome} />
-                  </li>
-                ))}
-              </ul>
-              <p className="small muted">{runs[0].active_intervention_ids.length} intervention(s) active</p>
-              <Environment scenario={scenario} versionId={runs[0].version_id} />
+              {runs.length > 0 && (
+                <ul className="plain-list tally-counts">
+                  {countKeys.map((k) => (
+                    <li key={k}>
+                      <span className="num">{summary.counts[k]} of {summary.total}</span> <code>{k}</code>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {runs.length > 0 && (
+                <p className="small muted">
+                  {runs[0].active_intervention_ids.length} fault(s) active
+                </p>
+              )}
+              {runs.length > 0 && <Environment scenario={scenario} versionId={runs[0].version_id} />}
               {runs.length === 1 && <p className="explain">{explainRun(runs[0].state, runs[0].outcome)}</p>}
             </>
           )}
@@ -263,8 +293,8 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
         </div>
       )}
       {!running && summary.text && (
-        <div className={`banner ${summary.verdict === "no_failure_observed" ? "banner-success" : "banner-neutral"}`}>
-          <strong>Result of the candidate set</strong>
+        <div className={`conclusion${conclusive ? "" : " inconclusive"} c-${summary.verdict}`}>
+          <h3>Result of the candidate set</h3>
           <p>{summary.text}</p>
         </div>
       )}

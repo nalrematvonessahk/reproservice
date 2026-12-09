@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ScenarioPanel from "./components/ScenarioPanel";
 import TopBar from "./components/TopBar";
 import StepStrip from "./components/StepStrip";
@@ -43,7 +43,10 @@ export default function App() {
   const [comparing, setComparing] = useState(false);
   const [repinning, setRepinning] = useState(false);
   const [step, setStep] = useState(0);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // undefined: nothing chosen yet, so the detail pane shows the first fault that fired;
+  // null: the user cleared the selection with Escape.
+  const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const runError = startError ?? pollError;
   // The run the page currently shows; lets a slow reduce response detect that the user
@@ -58,10 +61,25 @@ export default function App() {
   const stepAvailable = [scenario !== null, terminal, run?.state === "COMPLETED", terminal];
   const currentStep = stepAvailable[step] ? step : 0;
   const selectedEvent =
-    events.find((e) => e.event_id === selectedId) ??
-    events.find((e) => e.result === "dropped" && !!e.action_id) ??
-    events.find((e) => !!e.action_id && e.result !== "held") ??
-    null;
+    selectedId === null
+      ? null
+      : events.find((e) => e.event_id === selectedId) ??
+        events.find((e) => e.result === "dropped" && !!e.action_id) ??
+        events.find((e) => !!e.action_id && e.result !== "held") ??
+        null;
+
+  // Escape clears the selected event, unless focus is in a field that uses Escape itself.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      setSelectedId(null);
+      setHoveredId(null);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const acceptedIds = reduceResult && (reduceResult.confirmed ?? true) ? reduceResult.accepted_intervention_ids : null;
   const showDetail = currentStep <= 1;
 
@@ -71,7 +89,7 @@ export default function App() {
     setActiveIds(new Set(sc.interventions.map((iv) => iv.id)));
     setRunId(null);
     setStep(0);
-    setSelectedId(null);
+    setSelectedId(undefined);
     setStartError(null);
     setStartNotice(null);
     setReduceResult(null);
@@ -105,7 +123,7 @@ export default function App() {
   async function handleStart(keyOverride?: string) {
     if (!versionId) return;
     setStep(0);
-    setSelectedId(null);
+    setSelectedId(undefined);
     setStartError(null);
     setStartNotice(null);
     setReduceResult(null);
@@ -193,7 +211,7 @@ export default function App() {
   function handleNewRun() {
     setRunId(null);
     setStep(0);
-    setSelectedId(null);
+    setSelectedId(undefined);
     setStartError(null);
     setStartNotice(null);
     setReduceResult(null);
@@ -203,7 +221,7 @@ export default function App() {
 
   function handleFullReset() {
     setStep(0);
-    setSelectedId(null);
+    setSelectedId(undefined);
     setScenario(null);
     setVersionId(null);
     setActiveIds(new Set());
@@ -229,9 +247,6 @@ export default function App() {
         onNewRun={handleNewRun}
         onRunAgain={handleRunAgain}
       />
-      <aside className="notice" aria-label="Controller address">
-        Controller at <code>{API_BASE}</code>
-      </aside>
 
       {scenario && versionId && <StepStrip step={currentStep} available={stepAvailable} onStep={setStep} />}
 
@@ -256,7 +271,7 @@ export default function App() {
 
             <section className="pane center" aria-label="Workspace">
               {currentStep !== 0 && startError && <RunAlerts notice={null} error={startError} onRepin={handleRepin} repinBusy={repinning} />}
-              <div hidden={currentStep !== 0}>
+              <div hidden={currentStep !== 0} className="step-view">
                 <RunAlerts notice={startNotice} error={runError} onRepin={handleRepin} repinBusy={repinning} />
                 <Headline
                   scenario={scenario}
@@ -266,23 +281,31 @@ export default function App() {
                   locked={standHeld}
                   onRunAgain={handleRunAgain}
                 />
-                <TraceLanes
-                  events={events}
-                  interventions={scenario.interventions}
-                  selectedId={selectedEvent?.event_id ?? null}
-                  onSelect={setSelectedId}
-                  outcome={run?.state === "COMPLETED" ? run.outcome : undefined}
-                  running={runActive}
-                />
-                <EventTimeline
-                  events={events}
-                  scenario={scenario}
-                  selectedId={selectedEvent?.event_id ?? null}
-                  onSelect={setSelectedId}
-                />
+                {!(run?.state === "INFRA_ERROR" && events.length === 0) && (
+                  <>
+                    <TraceLanes
+                      events={events}
+                      interventions={scenario.interventions}
+                      selectedId={selectedEvent?.event_id ?? null}
+                      onSelect={setSelectedId}
+                      hoveredId={hoveredId}
+                      onHover={setHoveredId}
+                      outcome={run?.state === "COMPLETED" ? run.outcome : undefined}
+                      running={runActive}
+                    />
+                    <EventTimeline
+                      events={events}
+                      scenario={scenario}
+                      selectedId={selectedEvent?.event_id ?? null}
+                      onSelect={setSelectedId}
+                      hoveredId={hoveredId}
+                      onHover={setHoveredId}
+                    />
+                  </>
+                )}
               </div>
 
-              <div hidden={currentStep !== 1}>
+              <div hidden={currentStep !== 1} className="step-view">
                 <ReductionPanel
                   run={run}
                   onReduce={handleReduce}
@@ -294,17 +317,22 @@ export default function App() {
                   onRepin={handleRepin}
                   repinBusy={repinning}
                 />
+                {events.length > 0 && (
+                  <h3 className="sub lanes-sub">{acceptedIds ? "Original run, faults the reduction removed are outlined" : "Original run"}</h3>
+                )}
                 <TraceLanes
                   events={events}
                   interventions={scenario.interventions}
                   selectedId={selectedEvent?.event_id ?? null}
                   onSelect={setSelectedId}
+                  hoveredId={hoveredId}
+                  onHover={setHoveredId}
                   acceptedIds={acceptedIds}
                   outcome={run?.state === "COMPLETED" ? run.outcome : undefined}
                 />
               </div>
 
-              <div hidden={currentStep !== 2}>
+              <div hidden={currentStep !== 2} className="step-view">
                 {run && run.state === "COMPLETED" && (
                   <ComparePanel
                     scenario={scenario}
@@ -318,7 +346,7 @@ export default function App() {
                 )}
               </div>
 
-              <div hidden={currentStep !== 3}>
+              <div hidden={currentStep !== 3} className="step-view">
                 {run && isTerminalState(run.state) && (
                   <ExportPanel key={run.run_id} run={run} scenario={scenario} reduction={reduceResult} />
                 )}
@@ -331,7 +359,12 @@ export default function App() {
           </>
         )}
       </main>
-      <footer>SE-2416 diploma project</footer>
+      <footer>
+        <aside className="notice" aria-label="Controller address">
+          Controller <code>{API_BASE}</code>
+        </aside>
+        <span>SE-2416 diploma project</span>
+      </footer>
     </div>
   );
 }

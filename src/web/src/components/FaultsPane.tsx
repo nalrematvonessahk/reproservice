@@ -1,7 +1,9 @@
+import { useEffect, useRef } from "react";
 import type { Run, Scenario } from "../types";
 import { isTerminalState } from "../types";
 import type { ReduceResult } from "../types";
 import { actionLabel } from "../chain";
+import { Trunc } from "./Value";
 
 interface Props {
   scenario: Scenario;
@@ -37,14 +39,33 @@ export default function FaultsPane({
   const proven = reduced?.one_minimal === true && !reduced.unstable;
   const operations = Array.from(new Set(scenario.interventions.map((iv) => iv.selector.logical_operation)));
   const digests = Object.keys(scenario.environment.image_digests ?? {}).length;
+  // On a phone the pane sits above the results: once a run starts, fold it so the
+  // verdict and the lanes come first. It stays open on wider screens.
+  const details = useRef<HTMLDetailsElement>(null);
+  const runId = run?.run_id ?? null;
+  useEffect(() => {
+    if (!runId || !details.current || typeof window.matchMedia !== "function") return;
+    if (window.matchMedia("(max-width: 760px)").matches) details.current.open = false;
+  }, [runId]);
+  // The summary is not a control on wide screens, so the pane must never stay folded there.
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 760px)");
+    const onChange = () => {
+      if (!mq.matches && details.current) details.current.open = true;
+    };
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
+  const count = reduced ? `${keptIds.size} of ${total} ${proven ? "needed" : "kept"}` : `${activeIds.size} of ${total} applied`;
 
   return (
     <section className="pane faults-pane" aria-labelledby="faults-h">
-      <details open>
+      <details open ref={details}>
         <summary>
           <span className="pane-title">
             <h2 id="faults-h">Faults</h2>
-            <span className="count">{reduced ? `${keptIds.size} of ${total} ${proven ? "needed" : "kept"}` : `${activeIds.size} of ${total} applied`}</span>
+            <span className="count">{count}</span>
           </span>
         </summary>
         <div className="faults-body">
@@ -53,7 +74,7 @@ export default function FaultsPane({
               Reduced to <b>{keptIds.size} of {total}</b> faults in {reduced.runs_used} runs
             </p>
           )}
-          <ul className="faults">
+          <ul className={`faults${reduced ? " is-reduced" : ""}`}>
             {scenario.interventions.map((iv) => {
               const state = reduced ? (keptIds.has(iv.id) ? "kept" : "cut") : "";
               return (
@@ -66,15 +87,25 @@ export default function FaultsPane({
                     disabled={isActive || locked}
                   />
                   <label htmlFor={`fault-${iv.id}`}>
-                    <code className="id">{iv.id}</code>
+                    <code className="id" title={iv.id}>
+                      {iv.id}
+                    </code>
                     <span className="act">
                       <span className="mark">{actionLabel(iv)}</span>
                     </span>
                     <span className="sel">
-                      {iv.selector.source} &rarr; {iv.selector.target} &middot; {iv.selector.method} {iv.selector.normalized_path} &middot; attempt {iv.selector.attempt}
+                      <span className="route block">
+                        {iv.selector.source} → {iv.selector.target}
+                      </span>{" "}
+                      <code>
+                        {iv.selector.method} {iv.selector.normalized_path}
+                      </code>
+                      , attempt {iv.selector.attempt}
                     </span>
-                    {iv.depends_on.length > 0 && <span className="sel">depends_on: {iv.depends_on.join(", ")}</span>}
-                    {state === "kept" && <span className="verdict-note">{proven ? "Needed: the failure stopped without it" : "Kept: not shown to be needed"}</span>}
+                    {iv.depends_on.length > 0 && <span className="sel">Waits for {iv.depends_on.join(", ")}</span>}
+                    {state === "kept" && (
+                      <span className="verdict-note">{proven ? "Needed: the failure stopped without it" : "Kept: not shown to be needed"}</span>
+                    )}
                     {state === "cut" && <span className="verdict-note">Not needed: the failure reproduces without it</span>}
                   </label>
                 </li>
@@ -83,9 +114,10 @@ export default function FaultsPane({
           </ul>
 
           <div className="start-block">
-            <button onClick={onStart} disabled={starting || isActive || locked || activeIds.size === 0}>
+            <button className="primary wide" onClick={onStart} disabled={starting || isActive || locked || activeIds.size === 0}>
               {starting ? "Starting..." : "Start run"}
             </button>
+            {activeIds.size === 0 && !isActive && <p className="hint small">Select at least one fault to start a run.</p>}
             <details className="key-details">
               <summary>Idempotency key</summary>
               <input
@@ -94,49 +126,48 @@ export default function FaultsPane({
                 value={idempotencyKey}
                 onChange={(e) => onIdempotencyKeyChange(e.target.value)}
                 disabled={isActive}
+                spellCheck={false}
               />
-              <p className="muted small">
-                Starting again with the same key shows the existing run instead of creating a new one.
-              </p>
+              <p className="hint small">Starting again with the same key shows the existing run instead of creating a new one.</p>
             </details>
           </div>
 
+          <h3 className="sub">Scenario</h3>
           <dl className="facts">
-            <dt>scenario_id</dt>
+            <dt>Id</dt>
             <dd>
-              <code>{scenario.id}</code>
+              <Trunc value={scenario.id} max={26} />
             </dd>
             <dt>Operation</dt>
             <dd>{operations.join(", ") || "none"}</dd>
-            <dt>invariant_id</dt>
+            <dt>Invariant</dt>
             <dd>
-              <code>{scenario.invariant_id}</code>
+              <Trunc value={scenario.invariant_id} max={26} />
             </dd>
-            <dt>budget</dt>
-            <dd>
-              {scenario.budget.runs} runs / {scenario.budget.seconds}s
+            <dt>Budget</dt>
+            <dd className="num">
+              {scenario.budget.runs} runs, {scenario.budget.seconds} s
             </dd>
-            <dt>compose_profile</dt>
+            <dt>Profile</dt>
             <dd>
-              <code>{scenario.environment.compose_profile}</code>
+              <Trunc value={scenario.environment.compose_profile} max={26} />
             </dd>
-            <dt>seed</dt>
+            <dt>Seed</dt>
             <dd>
-              <code>{scenario.environment.seed_id}</code>
+              <Trunc value={scenario.environment.seed_id} max={26} />
               {scenario.environment.seed_hash && (
-                <>
-                  {" "}
-                  <code>{scenario.environment.seed_hash}</code>
-                </>
+                <span className="block">
+                  <Trunc value={scenario.environment.seed_hash} max={20} />
+                </span>
               )}
             </dd>
             {scenario.environment.checkout_timeout_ms !== undefined && (
               <>
-                <dt>checkout timeout</dt>
-                <dd>{scenario.environment.checkout_timeout_ms} ms</dd>
+                <dt>Timeout</dt>
+                <dd className="num">{scenario.environment.checkout_timeout_ms} ms</dd>
               </>
             )}
-            <dt>image digests</dt>
+            <dt>Images</dt>
             <dd>{digests > 0 ? `${digests} pinned` : "none pinned"}</dd>
           </dl>
           <button className="linkish" onClick={onLoadAnother} disabled={locked}>

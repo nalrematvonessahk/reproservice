@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LANE_LEFT, LANE_RIGHT, buildLaneModel, laneOrder, makeScale } from "./lanes";
+import { LANE_LEFT, LANE_RIGHT, buildLaneModel, laneOrder, makeScale, markOrder } from "./lanes";
 import { ev, scenarioFixture } from "./fixtures";
 
 describe("makeScale", () => {
@@ -128,5 +128,61 @@ describe("run-relative time", () => {
     expect(Math.max(...m.ticks.map((t) => t.t))).toBeLessThan(1000);
     expect(m.marks[1].band!.width).toBeGreaterThan(100);
     expect(m.marks[0].aria).toContain(", 0 ms, ");
+  });
+});
+
+describe("exchanges recorded by the proxy", () => {
+  // The proxy writes one response event per exchange, at the moment the request reached it.
+  const proxyEvents = [
+    ev("r1", { status_code: 200, monotonic_offset_ms: 100 }),
+    ev("f1", { phase: "fault", result: "dropped", action_id: "drop-payments-response", parent_event_id: "r1", monotonic_offset_ms: 106 }),
+    ev("r2", { attempt: 2, status_code: 200, monotonic_offset_ms: 110 }),
+  ];
+
+  it("draws a response without its own request event as a request and a response", () => {
+    const m = buildLaneModel(proxyEvents, scenarioFixture.interventions);
+    const r2 = m.marks.find((x) => x.eventId === "r2")!;
+    expect(r2.exchange).toBe(true);
+    expect(r2.returnX).toBeGreaterThan(r2.x);
+  });
+
+  it("does not pair a response that has a request event", () => {
+    const m = buildLaneModel(
+      [ev("q", { phase: "request", monotonic_offset_ms: 1 }), ev("p", { status_code: 200, monotonic_offset_ms: 2 })],
+      []
+    );
+    expect(m.marks.find((x) => x.eventId === "p")!.exchange).toBe(false);
+  });
+
+  it("marks the response a dropped fault swallowed, and only that one", () => {
+    const m = buildLaneModel(proxyEvents, scenarioFixture.interventions);
+    expect(m.marks.find((x) => x.eventId === "r1")!.swallowed).toBe(true);
+    expect(m.marks.find((x) => x.eventId === "r2")!.swallowed).toBe(false);
+  });
+
+  it("orders marks by time for keyboard movement", () => {
+    const m = buildLaneModel([...proxyEvents].reverse(), scenarioFixture.interventions);
+    expect(markOrder(m)).toEqual(["r1", "f1", "r2"]);
+  });
+
+  it("snaps to the pixel grid when drawn at a measured width", () => {
+    const m = buildLaneModel(proxyEvents, scenarioFixture.interventions, { width: 900 });
+    expect(m.width).toBe(900);
+    for (const mk of m.marks) expect(mk.x % 1).toBe(0.5);
+    for (const l of m.lanes) expect(l.y % 1).toBe(0.5);
+  });
+
+  it("moves a fault label to the left when an arrow sits right of the marker", () => {
+    const m = buildLaneModel(
+      [
+        ev("a", { status_code: 200, monotonic_offset_ms: 0 }),
+        ev("f", { phase: "fault", result: "dropped", action_id: "drop-payments-response", parent_event_id: "a", monotonic_offset_ms: 50 }),
+        ev("b", { attempt: 2, status_code: 200, monotonic_offset_ms: 53 }),
+        ev("c", { attempt: 3, status_code: 200, monotonic_offset_ms: 100 }),
+      ],
+      scenarioFixture.interventions,
+      { width: 700 }
+    );
+    expect(m.marks.find((x) => x.eventId === "f")!.labelSide).toBe("left");
   });
 });

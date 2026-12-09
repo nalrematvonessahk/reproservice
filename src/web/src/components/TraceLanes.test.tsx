@@ -26,3 +26,32 @@ describe("<TraceLanes/>", () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("<TraceLanes/> keyboard", () => {
+  it("keeps one mark in the tab order and moves focus with the arrow keys", async () => {
+    render(<TraceLanes events={events} interventions={scenarioFixture.interventions} selectedId={null} onSelect={() => {}} />);
+    const marks = screen.getAllByRole("button");
+    expect(marks.filter((m) => m.getAttribute("tabindex") === "0")).toHaveLength(1);
+    marks[0].focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(marks[1]);
+    await userEvent.keyboard("{End}");
+    expect(document.activeElement).toBe(marks[marks.length - 1]);
+    await userEvent.keyboard("{Home}");
+    expect(document.activeElement).toBe(marks[0]);
+  });
+
+  it("reports hover so the table can highlight the same event", async () => {
+    const onHover = vi.fn();
+    render(<TraceLanes events={events} interventions={scenarioFixture.interventions} selectedId={null} onSelect={() => {}} onHover={onHover} />);
+    await userEvent.hover(screen.getAllByRole("button")[0]);
+    expect(onHover).toHaveBeenCalledWith("e1");
+  });
+
+  it("explains its marks in a legend", () => {
+    render(<TraceLanes events={events} interventions={scenarioFixture.interventions} selectedId={null} onSelect={() => {}} outcome="ORIGINAL_FAILURE" />);
+    const legend = screen.getByRole("list", { name: "Legend" });
+    expect(legend).toHaveTextContent("Injected fault");
+    expect(legend).toHaveTextContent("Invariant violated");
+  });
+});

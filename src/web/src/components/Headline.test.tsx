@@ -14,8 +14,8 @@ describe("<Headline/>", () => {
     setup(run({ outcome: "INAPPLICABLE", stop_reason: "intervention delay-inventory was not applied" }));
     expect(screen.getByRole("heading", { name: "A fault was never applied" })).toBeInTheDocument();
     expect(screen.getByText(/depends on did not execute first/)).toBeInTheDocument();
-    expect(screen.queryByText(/faults applied/)).toBeNull();
-    expect(screen.getByText(/with 2 faults selected/)).toBeInTheDocument();
+    expect(screen.queryByText(/^\d+ applied$/)).toBeNull();
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
   });
 
   it("shows the stop reason of a finished run", () => {

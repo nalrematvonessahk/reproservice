@@ -2,6 +2,7 @@ import type { Run, Scenario } from "../types";
 import { isTerminalState } from "../types";
 import { verdictFor } from "../verdict";
 import Glyph from "./Glyph";
+import { Trunc } from "./Value";
 
 interface Props {
   scenario: Scenario | null;
@@ -14,47 +15,61 @@ interface Props {
   onRunAgain: () => void;
 }
 
+// The brand mark is the product in miniature: three service lanes and one injected fault.
+function Mark() {
+  return (
+    <svg className="brand-mark" width="24" height="20" viewBox="0 0 24 20" aria-hidden="true" focusable="false">
+      <line x1="0" y1="3" x2="24" y2="3" />
+      <line x1="0" y1="10" x2="24" y2="10" />
+      <line x1="0" y1="17" x2="24" y2="17" />
+      <rect x="10" y="0" width="5" height="20" rx="1.5" />
+    </svg>
+  );
+}
+
 export default function TopBar({ scenario, versionId, run, eventCount, locked, onCancel, onNewRun, onRunAgain }: Props) {
   const verdict = scenario ? verdictFor(run, scenario, eventCount) : null;
   const active = run !== null && !isTerminalState(run.state);
   return (
     <header className="top">
       <div className="brand">
-        <svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true" focusable="false">
-          <rect x="9" y="0" width="6" height="18" rx="1" fill="var(--marker)" />
-          <line x1="0" y1="3" x2="22" y2="3" stroke="var(--ink)" strokeWidth="2" />
-          <line x1="0" y1="9" x2="22" y2="9" stroke="var(--ink)" strokeWidth="2" />
-          <line x1="0" y1="15" x2="22" y2="15" stroke="var(--ink)" strokeWidth="2" />
-        </svg>
+        <Mark />
         <h1>ReproService</h1>
       </div>
-      <div className="context">
+      <dl className="context">
         {scenario ? (
           <>
-            <span>
-              <strong>{scenario.id}</strong>
-            </span>
-            <span>
-              invariant <strong>{scenario.invariant_id}</strong>
-            </span>
+            <div>
+              <dt className="visually-hidden">Scenario</dt>
+              <dd className="ctx-scenario">{scenario.id}</dd>
+            </div>
+            <div>
+              <dt>Invariant</dt>
+              <dd>{scenario.invariant_id}</dd>
+            </div>
             {versionId && (
-              <span>
-                version <code>{versionId}</code>
-              </span>
+              <div className="ctx-version">
+                <dt>Version</dt>
+                <dd>
+                  <Trunc value={versionId} max={18} />
+                </dd>
+              </div>
             )}
           </>
         ) : (
-          <span>No scenario loaded</span>
+          <div>
+            <dt className="visually-hidden">Scenario</dt>
+            <dd className="ctx-empty">No scenario loaded</dd>
+          </div>
         )}
-      </div>
-      <div className="spacer" />
-      {verdict && run && (
-        <span className={`verdict-chip v-${verdict.tone}`}>
-          <Glyph kind={verdict.glyph} />
-          {verdict.chip}
-        </span>
-      )}
-      <div className="row">
+      </dl>
+      <div className="top-end">
+        {verdict && run && (
+          <span className={`verdict-chip v-${verdict.tone}`}>
+            <Glyph kind={verdict.glyph} />
+            {verdict.chip}
+          </span>
+        )}
         {active && (
           <button className="ghost" onClick={onCancel}>
             Cancel run

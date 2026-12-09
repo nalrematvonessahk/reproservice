@@ -231,8 +231,8 @@ describe("main workflow", () => {
     const faultRow = Array.from(container.querySelectorAll("button.event-row")).find((r) => r.getAttribute("aria-label")?.includes("fault/dropped")) as HTMLButtonElement;
     await act(async () => { faultRow.click(); });
     expect(text()).toContain("Event detail");
-    expect(text()).toContain("drop_response_after_success");
-    expect(text()).toContain("Parent event");
+    expect(text()).toContain("Drop response after success");
+    expect(text()).toContain("Swallowed");
   });
 
   it("shows an empty timeline when the controller returns events: null", async () => {

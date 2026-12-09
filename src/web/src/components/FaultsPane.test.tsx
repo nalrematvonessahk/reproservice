@@ -42,7 +42,8 @@ describe("<FaultsPane/>", () => {
     expect(screen.getByRole("checkbox", { name: /^drop-payments-response/ })).toBeChecked();
     expect(screen.getByText("Drop response after success")).toHaveClass("mark");
     expect(screen.getByText("Delay 200 ms")).toBeInTheDocument();
-    expect(screen.getByText(/orders → payments · POST \/charge · attempt 1/)).toBeInTheDocument();
+    const li = screen.getByRole("checkbox", { name: /^drop-payments-response/ }).closest("li") as HTMLElement;
+    expect(li).toHaveTextContent("orders → payments POST /charge, attempt 1");
     expect(screen.getByText("2 of 2 applied")).toBeInTheDocument();
   });
 
@@ -132,6 +133,6 @@ describe("<FaultsPane/> after an unfinished reduction", () => {
 
   it("shows what a fault depends on", () => {
     setup();
-    expect(screen.getByText("depends_on: drop-payments-response")).toBeInTheDocument();
+    expect(screen.getByText("Waits for drop-payments-response")).toBeInTheDocument();
   });
 });
