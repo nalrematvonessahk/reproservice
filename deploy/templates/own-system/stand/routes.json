@@ -1,0 +1,5 @@
+{
+  "routes": [
+    { "target": "dependency", "upstream": "http://dependency:8080" }
+  ]
+}

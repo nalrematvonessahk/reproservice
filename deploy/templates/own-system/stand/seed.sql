@@ -1,0 +1,2 @@
+-- TODO: rows every run starts from. Restored before every run; its SHA-256 is pinned
+-- into every imported scenario (FR07). Empty is a valid, deterministic baseline.

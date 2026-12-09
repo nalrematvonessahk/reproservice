@@ -1,0 +1,9 @@
+{
+  "method": "POST",
+  "url": "http://entry:8080/operations",
+  "body": {
+    "operation_id": "{{run_id}}",
+    "logical_operation": "{{logical_operation}}",
+    "run_id": "{{run_id}}"
+  }
+}

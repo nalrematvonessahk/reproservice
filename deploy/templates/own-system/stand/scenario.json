@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "own-lost-response",
+  "environment": {
+    "compose_profile": "own-system",
+    "image_digests": {},
+    "seed_id": "own-seed-001",
+    "seed_hash": "TO_BE_COMPUTED"
+  },
+  "invariant_id": "effect_exactly_once",
+  "budget": { "runs": 100, "seconds": 600 },
+  "interventions": [
+    {
+      "id": "drop-effect-response",
+      "selector": {
+        "logical_operation": "op-001",
+        "source": "entry",
+        "target": "dependency",
+        "method": "POST",
+        "normalized_path": "/effects",
+        "attempt": 1
+      },
+      "action": { "type": "drop_response_after_success" },
+      "depends_on": []
+    }
+  ]
+}

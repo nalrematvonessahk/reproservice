@@ -944,3 +944,22 @@ Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container; first sta
 - `go vet ./...`, `go test -count=1 ./...` → all packages ok.
 - Both stands rebuilt from the rebased branch; booking proxy log `routes=[hotel]`; both controllers healthy.
 - Integration suite from the host with `REPRO_DISRUPTIVE=1` and `REPRO_BOOKING_CONTROLLER_URL`, `TestCLI_*` excluded → 25 PASS, 0 FAIL (2 of them booking); `TestCLI_*` in the Go container → 2 PASS, 1 SKIP (`TestCLI_InfraErrorExitCode`, not enabled).
+
+## Update: 9 December 2026 — DEMO-80 (quickstart, partial)
+
+Product track, task 6, the parts that need no team decision: a one-command start, a 15-minute guide, a template for connecting another Compose system, and a workflow that builds the core images on a version tag. Branch `product-quickstart`, based on `main` at `fb6a250`. Not reviewed by the team yet. **Not done:** the licence is not chosen, no image has been published (the workflow runs only on a `v*` tag or by hand), and no person outside the team has followed the guide, which is the task's acceptance criterion.
+
+**What was added.** `scripts/quickstart.sh` (checks Docker, Compose, curl; builds and starts the demo stand; runs the double-charge scenario and a ddmin reduction; prints the result, UI and stop command; `REPRO_CONTROLLER_PORT` for another port); `docs/QUICKSTART.md`; `deploy/templates/own-system/` (compose file with the core configured by `stand/*` files and TODO placeholders for the user's services; core images named `${REPRO_IMAGE_PREFIX}-controller|proxy:${REPRO_TAG}` so published images can replace the build); `.github/workflows/images.yml` (controller, proxy, web to `ghcr.io/<owner>/reproservice-*`). No Go code changed.
+
+### What was run
+- `docker compose -f deploy/templates/own-system/docker-compose.yml config -q` → valid.
+- `scripts/quickstart.sh` on the running stand → exit 0, `COMPLETED ORIGINAL_FAILURE`, minimal set `["fault-1"]`, `minimal`.
+- Fresh `git clone` of the branch into a scratch directory; `scripts/quickstart.sh` checked out with LF; run with `COMPOSE_PROJECT_NAME=repro-fresh REPRO_CONTROLLER_PORT=7100 REPRO_WEB_PORT=8180` next to the existing stands → exit 0 in 87 s (Docker layer cache warm, so a first install on a clean machine takes longer), `COMPLETED ORIGINAL_FAILURE`, minimal set `["fault-1"]`; UI on 8180 answered 200 and its bundle points at `http://127.0.0.1:7100`. That stand was removed with `down -v`.
+- Template followed as a user would: copied to a scratch directory, the example services replaced by the booking images (`reproservice-booking-booking`, `reproservice-booking-hotel`) with their environment, `stand/*` filled from `deploy/booking/`, route `hotel` → `http://dependency:8080`; `up -d --build` → healthy on `127.0.0.1:7300`, proxy `routes=[hotel]`; scenario imported with `compose_profile` `own-system`; run → `COMPLETED ORIGINAL_FAILURE`; ddmin → `["drop-hold"]`, `minimal`. That stand was removed with `down -v`.
+- `.github/workflows/images.yml` was not run (it would publish images).
+
+### Limitations
+1. The guide was followed by its author, not by an outside user; time to complete for a newcomer is unmeasured.
+2. The release workflow is untested until the first tag; the template's pull path (`--no-build` with published images) is therefore unverified.
+3. `scripts/quickstart.sh` was run on Windows (Git Bash) only.
+4. Licence not chosen; `docs/QUICKSTART.md` says so.
