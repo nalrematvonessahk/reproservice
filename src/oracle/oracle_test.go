@@ -13,10 +13,10 @@ func TestEvaluatePaymentExactlyOnce(t *testing.T) {
 		violated bool
 		kind     schema.ViolationKind
 	}{
-		{0, true, schema.ViolationMissing},
+		{0, true, schema.ViolationOther},
 		{1, false, ""},
-		{2, true, schema.ViolationDuplicate},
-		{3, true, schema.ViolationDuplicate},
+		{2, true, schema.ViolationOriginal},
+		{3, true, schema.ViolationOriginal},
 	}
 	for _, tc := range tests {
 		a := EvaluatePaymentExactlyOnce(tc.count)
@@ -45,7 +45,7 @@ func TestEvaluatePaymentExactlyOnce(t *testing.T) {
 // FR06: an unknown invariant (or a check that cannot run) is an infra problem, never a
 // violation. A nil pool proves the pool is not touched on this path (it would panic).
 func TestCheck_UnknownInvariantIsInfraErrorNotViolation(t *testing.T) {
-	o := New(nil)
+	o := New(nil, nil)
 	a, err := o.Check(context.Background(), "unknown_invariant", "x")
 	if err == nil {
 		t.Fatal("expected a non-nil error for an unknown invariant")

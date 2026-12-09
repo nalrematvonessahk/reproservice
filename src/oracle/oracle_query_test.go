@@ -68,10 +68,10 @@ func TestCheck_PaymentExactlyOnce_VerdictFromQueriedCount(t *testing.T) {
 		kind     schema.ViolationKind
 		actual   string
 	}{
-		{"count 0 is a missing payment", 0, true, schema.ViolationMissing, "0"},
+		{"count 0 is a missing payment", 0, true, schema.ViolationOther, "0"},
 		{"count 1 passes", 1, false, "", "1"},
-		{"count 2 is a duplicate payment", 2, true, schema.ViolationDuplicate, "2"},
-		{"count 5 is a duplicate payment", 5, true, schema.ViolationDuplicate, "5"},
+		{"count 2 is a duplicate payment", 2, true, schema.ViolationOriginal, "2"},
+		{"count 5 is a duplicate payment", 5, true, schema.ViolationOriginal, "5"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -203,7 +203,7 @@ func TestCheck_PaymentExactlyOnce_DatabaseErrorIsInfraErrorNotViolation(t *testi
 			if !errors.Is(err, tc.row.err) {
 				t.Errorf("error %v does not wrap the database error %v", err, tc.row.err)
 			}
-			if !strings.HasPrefix(err.Error(), "oracle: query payments: ") {
+			if !strings.HasPrefix(err.Error(), "oracle: query payment_exactly_once: ") {
 				t.Errorf("error %q lacks the oracle context prefix", err)
 			}
 			want := schema.Assertion{InvariantID: "payment_exactly_once", InfraError: true}

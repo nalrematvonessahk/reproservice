@@ -422,8 +422,8 @@ func TestClassify(t *testing.T) {
 		{"duplicate violation is the original failure", nil, false, dup, both, onceEach, schema.OutcomeOriginalFailure, "expected 1, actual 2"},
 		{"triple payment is still duplicate", nil, false, triple, both, onceEach, schema.OutcomeOriginalFailure, "actual 3"},
 		{"duplicate violation with lost response (checkout error)", boom, false, dup, both, onceEach, schema.OutcomeOriginalFailure, ""},
-		{"missing payment is a different failure", nil, false, missing, both, onceEach, schema.OutcomeOtherFailure, "missing"},
-		{"missing payment with checkout error", boom, false, missing, both, onceEach, schema.OutcomeOtherFailure, "missing"},
+		{"missing payment is a different failure", nil, false, missing, both, onceEach, schema.OutcomeOtherFailure, "below expected"},
+		{"missing payment with checkout error", boom, false, missing, both, onceEach, schema.OutcomeOtherFailure, "below expected"},
 		{"checkout error with exactly one payment", boom, false, ok, both, onceEach, schema.OutcomeOtherFailure, "checkout failed"},
 		{"clean", nil, false, ok, both, onceEach, schema.OutcomePass, ""},
 	}

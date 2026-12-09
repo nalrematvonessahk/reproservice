@@ -1,0 +1,11 @@
+{
+  "invariants": [
+    {
+      "id": "payment_exactly_once",
+      "description": "An order is charged exactly once. Two or more succeeded payments is the double charge the demo reproduces; zero is a different failure.",
+      "query": "SELECT count(*) FROM payments WHERE order_id = $1 AND status = 'succeeded'",
+      "expected": 1,
+      "original_failure": "above"
+    }
+  ]
+}
