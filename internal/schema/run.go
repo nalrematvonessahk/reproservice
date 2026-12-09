@@ -124,17 +124,19 @@ type Assertion struct {
 	Actual      string `json:"actual"`
 	Violated    bool   `json:"violated"`
 	InfraError  bool   `json:"infra_error"`
-	// Kind says HOW the invariant was violated ("duplicate" or "missing"); empty when
-	// not violated. It is not persisted: the orchestrator uses it to tell the original
-	// business failure (a duplicate charge) from an unrelated one (no charge at all).
+	// Kind says HOW the invariant was violated: the way the scenario reproduces
+	// ("original", e.g. a duplicate charge) or some other way ("other", e.g. no charge
+	// at all); empty when not violated. Which direction is original comes from the
+	// invariant's catalog entry. It is not persisted: the orchestrator uses it to tell
+	// the original business failure from an unrelated one.
 	Kind ViolationKind `json:"kind,omitempty"`
 }
 
 type ViolationKind string
 
 const (
-	ViolationDuplicate ViolationKind = "duplicate"
-	ViolationMissing   ViolationKind = "missing"
+	ViolationOriginal ViolationKind = "original"
+	ViolationOther    ViolationKind = "other"
 )
 
 // Run is one execution of a scenario version against the stand.

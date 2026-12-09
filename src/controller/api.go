@@ -16,13 +16,19 @@ import (
 )
 
 type API struct {
-	store *store.Store
-	orch  *Orchestrator
-	stand StandEnvironment
+	store      *store.Store
+	orch       *Orchestrator
+	stand      StandEnvironment
+	invariants invariantCatalog
 }
 
-func NewAPI(st *store.Store, orch *Orchestrator, stand StandEnvironment) *API {
-	return &API{store: st, orch: orch, stand: stand}
+// invariantCatalog is what scenario import needs from the oracle's catalog.
+type invariantCatalog interface {
+	Known(invariantID string) bool
+}
+
+func NewAPI(st *store.Store, orch *Orchestrator, stand StandEnvironment, inv invariantCatalog) *API {
+	return &API{store: st, orch: orch, stand: stand, invariants: inv}
 }
 
 // environmentMatches blocks execution (a run or a reduction's candidate runs) of a
@@ -84,6 +90,12 @@ func (a *API) createScenario(w http.ResponseWriter, r *http.Request) {
 	sc, err := schema.ParseScenario(b)
 	if err != nil {
 		httpx.WriteError(w, 422, "INVALID_SCENARIO", err.Error(), corrID())
+		return
+	}
+	// FR06: a scenario whose invariant this stand cannot check is refused now, not
+	// discovered as INFRA_ERROR after a reset and a run.
+	if !a.invariants.Known(sc.InvariantID) {
+		httpx.WriteError(w, 422, "UNKNOWN_INVARIANT", "invariant_id "+strconv.Quote(sc.InvariantID)+" is not registered in this stand's oracle catalog", corrID())
 		return
 	}
 	// FR07: the stored version records the environment it will be replayed in.

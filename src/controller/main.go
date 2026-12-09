@@ -51,7 +51,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("controller: init runner: %v", err)
 	}
-	or := oracle.New(testAppPool)
+	// The operator's invariant catalog (ORACLE_CATALOG); unset means the demo catalog.
+	// An invalid catalog stops the controller: checks it cannot trust are worse than none.
+	catalog, err := oracle.LoadCatalog(os.Getenv("ORACLE_CATALOG"))
+	if err != nil {
+		log.Fatalf("controller: %v", err)
+	}
+	or := oracle.New(testAppPool, catalog)
 	st := store.New(metaPool)
 	if err := ensureSchemaWithRetry(ctx, st); err != nil {
 		log.Fatalf("controller: ensure metadata schema: %v", err)
@@ -87,7 +93,7 @@ func main() {
 	if len(stand.ImageDigests) == 0 {
 		log.Printf("controller: image digests unknown: started without STAND_IMAGE_DIGESTS; FR07 digest check disabled")
 	}
-	api := NewAPI(st, orch, stand)
+	api := NewAPI(st, orch, stand, catalog)
 
 	mux := http.NewServeMux()
 	mux.Handle("/", api.Routes())

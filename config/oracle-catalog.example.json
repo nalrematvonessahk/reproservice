@@ -1,0 +1,19 @@
+{
+  "invariants": [
+    {
+      "id": "payment_exactly_once",
+      "description": "An order is charged exactly once. Two or more succeeded payments is the double charge; zero is a different failure.",
+      "query": "SELECT count(*) FROM payments WHERE order_id = $1 AND status = 'succeeded'",
+      "expected": 1,
+      "original_failure": "above"
+    },
+    {
+      "id": "reservation_once",
+      "description": "An order reserves stock exactly once.",
+      "query": "SELECT count(*) FROM inventory_reservations WHERE order_id = $1",
+      "expected": 1,
+      "original_failure": "above",
+      "timeout_ms": 2000
+    }
+  ]
+}

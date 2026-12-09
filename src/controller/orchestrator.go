@@ -7,6 +7,7 @@ import (
 	"log"
 	"net"
 	"sort"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -383,7 +384,7 @@ func (o *Orchestrator) executeOnce(ctx context.Context, runID string, sc *schema
 //  2. INAPPLICABLE     -- an activated intervention matched zero or several events, so
 //     the scenario did not execute as defined (FR03).
 //  3. ORIGINAL_FAILURE -- the oracle verified the business invariant was violated the
-//     original way (duplicate charge).
+//     original way (its catalog direction, e.g. a duplicate charge).
 //  4. OTHER_FAILURE    -- the operation failed, or the invariant was violated some other
 //     way (e.g. no charge at all); not the bug being reproduced.
 //  5. PASS             -- operation succeeded and the invariant holds.
@@ -405,11 +406,11 @@ func classify(checkoutErr error, timedOut bool, a schema.Assertion, activeIDs []
 			return schema.OutcomeInapplicable, fmt.Sprintf("intervention %s was not applied: its predecessor (depends_on) did not execute first", id)
 		}
 	}
-	if a.Violated && a.Kind != schema.ViolationMissing {
+	if a.Violated && a.Kind != schema.ViolationOther {
 		return schema.OutcomeOriginalFailure, fmt.Sprintf("%s violated: expected %s, actual %s", a.InvariantID, a.Expected, a.Actual)
 	}
 	if a.Violated {
-		return schema.OutcomeOtherFailure, fmt.Sprintf("%s violated differently from the original failure (%s): expected %s, actual %s", a.InvariantID, a.Kind, a.Expected, a.Actual)
+		return schema.OutcomeOtherFailure, fmt.Sprintf("%s violated differently from the original failure (%s): expected %s, actual %s", a.InvariantID, deviation(a), a.Expected, a.Actual)
 	}
 	if checkoutErr != nil {
 		// The checkout call itself failed for a reason unrelated to the invariant under
@@ -417,6 +418,21 @@ func classify(checkoutErr error, timedOut bool, a schema.Assertion, activeIDs []
 		return schema.OutcomeOtherFailure, "checkout failed: " + checkoutErr.Error()
 	}
 	return schema.OutcomePass, ""
+}
+
+// deviation names which side of the expected value the actual one landed on, for the
+// run detail. Values that are not integers (none today) are described neutrally.
+func deviation(a schema.Assertion) string {
+	exp, err1 := strconv.Atoi(a.Expected)
+	act, err2 := strconv.Atoi(a.Actual)
+	switch {
+	case err1 != nil || err2 != nil:
+		return "unexpected value"
+	case act < exp:
+		return "below expected"
+	default:
+		return "above expected"
+	}
 }
 
 // runCheckout runs the scenario's business operation under checkoutTimeout. timedOut
