@@ -1,0 +1,17 @@
+{
+  "mode": "official",
+  "campaign": "compare-s1-s6",
+  "base_url": "http://127.0.0.1:7000",
+  "scenarios": [
+    "tests/experiment/scenarios/s1-lost-payment-response.json",
+    "tests/experiment/scenarios/s2-repeated-reservation-after-timeout.json",
+    "tests/experiment/scenarios/s3-inventory-error-after-payment.json",
+    "tests/experiment/scenarios/s4-delay-longer-than-retry-timeout.json",
+    "tests/experiment/scenarios/s5-two-independent-failures.json",
+    "tests/experiment/scenarios/s6-dependent-chain-of-three.json"
+  ],
+  "algorithms": ["ddmin", "dependency_aware", "sequential"],
+  "trials": 10,
+  "replay": { "policy": "per_accepted_set", "count": 10 },
+  "parent_not_reproduced": "record_only"
+}

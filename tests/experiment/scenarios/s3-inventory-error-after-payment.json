@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "s3-inventory-error-after-payment",
+  "kind": "evaluation",
+  "environment": {
+    "compose_profile": "orders-demo",
+    "image_digests": {},
+    "seed_id": "seed-001",
+    "seed_hash": "9298b7a32810489c93eacc86a2d57edfd7893d529cd6b115f579e0df88756ac9",
+    "checkout_timeout_ms": 15000
+  },
+  "invariant_id": "paid_order_is_reserved",
+  "budget": {
+    "runs": 100,
+    "seconds": 600
+  },
+  "interventions": [
+    {
+      "id": "s3-reserve-error-first-attempt",
+      "selector": {
+        "logical_operation": "checkout-001",
+        "source": "orders",
+        "target": "inventory",
+        "method": "POST",
+        "normalized_path": "/reserve",
+        "attempt": 1
+      },
+      "action": {
+        "type": "http_error",
+        "status_code": 503
+      },
+      "depends_on": []
+    },
+    {
+      "id": "s3-reserve-error-retry",
+      "selector": {
+        "logical_operation": "checkout-001",
+        "source": "orders",
+        "target": "inventory",
+        "method": "POST",
+        "normalized_path": "/reserve",
+        "attempt": 2
+      },
+      "action": {
+        "type": "http_error",
+        "status_code": 503
+      },
+      "depends_on": []
+    },
+    {
+      "id": "s3-slow-charge",
+      "selector": {
+        "logical_operation": "checkout-001",
+        "source": "orders",
+        "target": "payments",
+        "method": "POST",
+        "normalized_path": "/charge",
+        "attempt": 1
+      },
+      "action": {
+        "type": "delay",
+        "delay_ms": 20
+      },
+      "depends_on": []
+    }
+  ]
+}

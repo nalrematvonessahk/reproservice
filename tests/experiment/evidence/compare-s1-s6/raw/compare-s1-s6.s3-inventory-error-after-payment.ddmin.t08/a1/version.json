@@ -1,0 +1,1 @@
+{"environment":{"compose_profile":"orders-demo","image_digests":{},"seed_id":"seed-001","seed_hash":"9298b7a32810489c93eacc86a2d57edfd7893d529cd6b115f579e0df88756ac9","checkout_timeout_ms":15000},"scenario_id":"s3-inventory-error-after-payment","schema_version":1,"version_id":"ver-1796799400669693753-964"}

@@ -57,10 +57,16 @@ func TestParseCatalog_AcceptsTrailingSemicolonAndRepeatedKey(t *testing.T) {
 	}
 }
 
-func TestDefaultCatalog_HasOnlyTheDemoInvariant(t *testing.T) {
+func TestDefaultCatalog_HasExactlyTheDemoInvariants(t *testing.T) {
 	c := DefaultCatalog()
-	if !c.Known("payment_exactly_once") || len(c.byID) != 1 {
-		t.Fatalf("default catalog = %v", c.byID)
+	want := []string{"order_effects_exactly_once", "paid_order_is_reserved", "payment_exactly_once", "reservation_exactly_once"}
+	if len(c.byID) != len(want) {
+		t.Fatalf("default catalog = %v, want %v", c.byID, want)
+	}
+	for _, id := range want {
+		if !c.Known(id) {
+			t.Errorf("default catalog lacks %s", id)
+		}
 	}
 }
 

@@ -6,6 +6,27 @@
       "query": "SELECT count(*) FROM payments WHERE order_id = $1 AND status = 'succeeded'",
       "expected": 1,
       "original_failure": "above"
+    },
+    {
+      "id": "reservation_exactly_once",
+      "description": "An order reserves stock exactly once. Two or more reservations is a repeated reservation (evaluation scenario S2); zero is a different failure.",
+      "query": "SELECT count(*) FROM inventory_reservations WHERE order_id = $1",
+      "expected": 1,
+      "original_failure": "above"
+    },
+    {
+      "id": "paid_order_is_reserved",
+      "description": "An order that was paid is not left in inventory_failed. A paid order whose reservation failed is the original failure (evaluation scenarios S3, S6).",
+      "query": "SELECT count(*) FROM orders o WHERE o.order_id = $1 AND o.status = 'inventory_failed' AND EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.order_id AND p.status = 'succeeded')",
+      "expected": 0,
+      "original_failure": "above"
+    },
+    {
+      "id": "order_effects_exactly_once",
+      "description": "Neither the charge nor the reservation of an order is repeated: the sum of the extra payments and the extra reservations is zero. Either repeat alone violates it (evaluation scenario S5, two independent failures).",
+      "query": "SELECT GREATEST((SELECT count(*) FROM payments WHERE order_id = $1 AND status = 'succeeded') - 1, 0) + GREATEST((SELECT count(*) FROM inventory_reservations WHERE order_id = $1) - 1, 0)",
+      "expected": 0,
+      "original_failure": "above"
     }
   ]
 }

@@ -780,3 +780,32 @@ Product track, task 1: the oracle no longer hardcodes its only invariant. Branch
 3. The catalog file is trusted operator configuration; `READ ONLY` prevents writes but not an expensive query, which is bounded only by the timeout.
 
 **Separate defect found.** `.gitattributes` has no `eol=lf` rule for `*.sql`, so on Windows `seed.sql` is checked out with CRLF and its hash does not match scenarios pinned on macOS/Linux (`TestOfficialS1Scenario`; FR07 would also refuse those scenarios on a Windows-built stand). Not fixed here.
+
+## Update: 9 December 2026 -- DEMO-50, official comparison campaign (S1-S6, 3 algorithms x 10 trials)
+
+Branch `demo-50-scenarios`, based on `main` at `162776f`. This is the first run of the comparison experiment of `tests/EVALUATION.md`; the harness is Aldiyar's (PR #9). Evidence: `tests/experiment/evidence/compare-s1-s6/` (README, `trials.jsonl`, `trials.csv`, raw files, `verify.txt`, `console.txt`).
+
+**What was added.**
+- `orders` retries a reservation once on a transport failure or a 5xx answer, like the charge call; scenarios S2, S3 and S5 need it. `inventory` is unchanged and not idempotent.
+- Three demo invariants in the default oracle catalog (`reservation_exactly_once`, `paid_order_is_reserved`, `order_effects_exactly_once`); no oracle code changed.
+- Scenarios S2-S6 in `tests/experiment/scenarios/` (S1 is the NFR03 scenario, unchanged), `scenarios_eval_test.go` pins their shape.
+- `.gitattributes`: `*.sql text eol=lf`. On a Windows checkout `seed.sql` had CRLF, so its hash did not match the pinned one (`TestOfficialS1Scenario` failed on clean `main`, and official campaigns were refused). Fixed; the seed hash is now `9298b7a3...` on this host.
+- `scripts/results_from_campaign.py` writes `tests/results.csv` as a projection of the evidence; `scripts/validate_package.py` now accepts a non-empty `results.csv` only if it equals that projection (checked: a file with one row removed is rejected).
+
+**Offline.** `go vet`, gofmt (CR-stripped) and `go test ./...` -- clean (Go 1.25 in Docker). The tests that need `REPRO_TEST_PG_DSN` were not run in this step.
+
+**Live, before the campaign.** Each of S1-S6 on the stand: full set -> ORIGINAL_FAILURE; ddmin and dependency_aware reduce to the designed sets (S2 -> 1, S3 -> 2, S5 -> 1 of two, S6 -> 3), confirmed. Pilot `pilot-s1-s6` (18 trials, 1 per scenario and algorithm): 18/18 completed, integrity OK.
+
+**Campaign `compare-s1-s6` (official mode, commit `1284efd`, clean tree, image provenance match).** 180 planned, 180 completed, 0 INFRA_ERROR, 0 INTERRUPTED; every trial `stop_reason = minimal`, confirmed; every accepted set 10/10 replays ORIGINAL_FAILURE. `verify`: integrity OK. The session was interrupted once after trial 19 by an untracked file in the repository root that the team did not create (`.claude.zip`); no trial was repeated, the file was excluded locally and the same config was resumed.
+
+**Findings (preliminary: six scenarios, at most four interventions each).**
+- All 10 trials of a (scenario, algorithm) cell are identical: the stand is deterministic, so there is no run-to-run variability to summarise.
+- ddmin and dependency_aware used the same number of runs and reached the same sets on all six scenarios: no effect of the implemented ordering.
+- sequential used more runs than ddmin on S2, S3, S4, S5 (14/12/14/19 vs 13/10/13/13), the same on S1, and fewer on S6 (5 vs 6). The minimum is not unique: on S5 sequential ended on the other of the two independent failures.
+
+**Not verified / limits.**
+1. The ADR-005 observed-link ordering is not implemented: `dependency_aware` orders by the explicit `depends_on` only (`src/reducer/order.go`). This campaign therefore does not test the ADR-005 hypothesis; H1 was not reformulated.
+2. No fixed ("corrected") version per scenario was prepared, so no BUG/FIX comparison on S2-S6.
+3. One host (Windows 11, Docker Desktop), one campaign. The harness captures no host snapshot on Windows, so background processes were not recorded.
+4. The open protocol choices were fixed for this campaign without team review: three algorithms (180 trials), `per_accepted_set` replay with 10 replays, `parent_not_reproduced: record_only`, and the `results.csv` column mapping (all listed in the evidence README).
+5. S2 and S4 reductions take about 43 s each because of the injected 3.5 s delay; these times are not a performance benchmark.
