@@ -847,3 +847,36 @@ Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container, disposabl
 - `go vet ./...`, `go test -count=1 ./...` with `REPRO_TEST_PG_DSN` → all packages ok; `src/runner` 0 SKIP.
 - Whole stand rebuilt (`up -d --build`, DEMO-50's `orders` retry included) → healthy.
 - Full integration suite as a Windows test binary from `tests/integration` with `REPRO_DISRUPTIVE=1` → 23 PASS, 2 FAIL, 1 SKIP. The two failures, `TestCLI_BuildProducesRunnableBinary` and `TestCLI_FR14_ExitCodesAgainstStand`, are `exec: "go": executable file not found` (the host has no Go); both PASS in the Go container on `reproservice_repro-edge`. `TestCLI_InfraErrorExitCode` was not enabled. `TestIsolation_TestNetworkHasNoExternalRoute` and `TestFR06_LiveTimeout` ran and PASS, so limitation 4 above applies to `TestCLI_InfraErrorExitCode` only.
+
+## Update: 9 December 2026 — DEMO-77 (controller: FR03, FR06)
+
+Product track, task 3: the run's business operation is no longer the hardcoded demo checkout. Branch `product-configurable-workload`, based on `main` at `1ec84c4`; all checks ran on the uncommitted working tree of that branch (`1ec84c4-dirty`). Not reviewed by the team yet.
+
+**What changed.** `src/controller/sutclient.go` is replaced by `workload.go`: a workload profile (`WORKLOAD_PROFILE`, JSON; unset = the demo checkout on `ORDERS_URL`) describes the one HTTP request a run sends, with `{{run_id}}` and `{{logical_operation}}` placeholders. The orchestrator passes the run id as the correlation key (it already used the run id as the order id). The demo request, the services, schemas, seed, scenarios, oracle, proxy and runner did not change. Details: `src/controller/README.md`.
+
+### Environment
+Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container, Compose stand on `127.0.0.1:7000`.
+
+### What was run
+- gofmt (CR-stripped) on `src/controller/*.go`, `go vet ./...` → clean.
+- `go test -count=1 ./src/controller/... ./internal/...` → ok (new `workload_test.go`: 6 tests, 10 rejection subtests).
+- Whole stand rebuilt (`up -d --build`) → healthy.
+- Integration suite as a Windows test binary from `tests/integration` with `REPRO_DISRUPTIVE=1`, `TestCLI_*` excluded → 23 PASS, 0 FAIL; `TestCLI_*` in the Go container on `reproservice_repro-edge` → 2 PASS, 1 SKIP (`TestCLI_InfraErrorExitCode`, disruptive, not enabled).
+
+### Live check: a second workload profile
+Controller restarted with a compose override (not committed) mounting a profile that differs from the demo one: header `X-Workload: live-b-{{run_id}}`, `amount_cents` 500, `sku` `sku-live-2`. Scenario `config/scenario.example.json` imported as `workload-b-live`.
+
+| Case | Expected | Observed |
+|---|---|---|
+| Controller reads `WORKLOAD_PROFILE` | starts healthy with the file | healthy; `WORKLOAD_PROFILE=/workload/workload-b.json` |
+| Run with the lost payment response | `COMPLETED ORIGINAL_FAILURE` | `COMPLETED ORIGINAL_FAILURE` (run `run-1796818274279747992-1`) |
+| Rows written by the run | values from the profile, not the demo | 2 payments `amount_cents` 500, `succeeded`; 1 reservation `sku-live-2` |
+
+The controller was then restarted with the default configuration (`WORKLOAD_PROFILE` empty).
+
+### Limitations
+1. The second profile still drives the demo `orders` service; a different system under test needs DEMO-78 (proxy routes) and DEMO-79 (second demo SUT).
+2. One request per run, judged only by its status; no multi-step workloads.
+3. The profile is not part of the pinned FR07 environment.
+4. The `X-Workload` header was sent but not observed on the server side in the live check; header templating is covered by `TestWorkload_SecondProfile`.
+5. `python scripts/validate_package.py` fails with `Invalid YAML deploy/compose.local-port.yml: could not determine a constructor for the tag '!override'`, identically on clean `main` (`1ec84c4`); `deploy/` is not changed here. Pre-existing, not fixed in this task.

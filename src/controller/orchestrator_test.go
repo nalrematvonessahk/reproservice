@@ -303,7 +303,7 @@ func (w *world) Deactivate(runID string) (ProxyFinish, error) {
 
 // ---- sutAPI ----
 
-func (w *world) Checkout(ctx context.Context, _, _, runID string) (*CheckoutResult, error) {
+func (w *world) Execute(ctx context.Context, runID, _ string) error {
 	w.mu.Lock()
 	w.checkoutCalls++
 	w.note("checkout")
@@ -312,10 +312,10 @@ func (w *world) Checkout(ctx context.Context, _, _, runID string) (*CheckoutResu
 	w.mu.Unlock()
 	if fn != nil {
 		if err := fn(ctx, runID, act); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return &CheckoutResult{OrderID: runID}, nil
+	return nil
 }
 
 // ---- invariantChecker ----
