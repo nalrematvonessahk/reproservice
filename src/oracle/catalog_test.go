@@ -140,3 +140,17 @@ func TestCheck_OperatorCatalogQueryRunsWithKeyAsBindParameter(t *testing.T) {
 		t.Fatal("invariant outside the loaded catalog was checked")
 	}
 }
+
+// The shipped example must stay a valid catalog and keep the demo invariant identical
+// to the default one, so switching to it changes nothing for the demo scenarios.
+func TestExampleCatalogFile_ParsesAndMatchesDefaultDemoInvariant(t *testing.T) {
+	c, err := LoadCatalog(filepath.Join("..", "..", "config", "oracle-catalog.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := c.Lookup("payment_exactly_once")
+	want, _ := DefaultCatalog().Lookup("payment_exactly_once")
+	if !ok || got.Query != want.Query || got.Expected != want.Expected || got.OriginalFailure != want.OriginalFailure {
+		t.Fatalf("example payment_exactly_once = %+v, default %+v", got, want)
+	}
+}

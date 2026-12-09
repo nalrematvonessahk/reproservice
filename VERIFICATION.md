@@ -756,3 +756,27 @@ TIMEOUT впервые получен на живом стенде, на обы�
 - `-dry-run` официального конфига — exit 0.
 
 **Evidence:** `tests/experiment/evidence/nfr03-s1/` (30 записей, журналы, manifest, summary, verify).
+
+## Update: 9 December 2026 -- operator invariant catalog for the oracle (FR06, ADR-004)
+
+Product track, task 1: the oracle no longer hardcodes its only invariant. Branch `product-configurable-oracle`, based on `main` at `7340057`; the stand was rebuilt from the branch head `5a0e876` plus the documentation changes of this entry (no Go changes after the rebuild).
+
+**What changed.** Invariants come from a catalog file the stand operator owns (`ORACLE_CATALOG`), read once at controller start; unset means the shipped default with `payment_exactly_once` only. Scenarios and the API still name only an invariant ID (ADR-004). Each check runs in a `READ ONLY` transaction under a timeout (default 5 s). Scenario import refuses an unregistered invariant with `422 UNKNOWN_INVARIANT`. The internal violation kinds `duplicate`/`missing` became `original`/`other`, set by the catalog entry's `original_failure` direction; the run detail now says `below expected` / `above expected` instead of naming the kind. Details: `src/oracle/README.md`.
+
+**Offline (Go 1.25 in Docker, Windows host).**
+- `go vet ./...`, `go vet -tags=integration ./tests/integration/`, gofmt (CR-stripped) -- clean.
+- `go test ./...` -- all packages PASS except `tests/experiment` `TestOfficialS1Scenario`, which fails identically on clean `main` (`7340057`): on a Windows checkout `deploy/sql/seed.sql` has CRLF endings, so its hash differs from the pinned LF hash. Not caused by this change; recorded as a separate defect below.
+- New tests: `src/oracle/catalog_test.go` (validation, default/file loading, direction, query path with an operator catalog, shipped example), `src/controller/invariant_import_test.go`.
+- `src/oracle/readonly_db_test.go` and the runner fence DB tests ran against a disposable `postgres:16-alpine` (`REPRO_TEST_PG_DSN` set) -- PASS, not skipped: a data-modifying CTE in a catalog query fails and the row survives.
+
+**Live, Docker Compose stand, 9 December 2026.**
+- Integration: `TestOracle_ClassifiesOutcomes` (4 subtests), `TestReduction_AllAlgorithms_ConfirmedBudgetedRepeatable` (2 scenarios x 3 algorithms), `TestZeroActiveInterventions_RunsCleanBaseline` -- PASS. The rest of the integration suite was not run for this change.
+- `POST /api/scenarios` with `invariant_id: stock_not_negative` on the default catalog -> `422 UNKNOWN_INVARIANT`.
+- Controller restarted with a compose override mounting an operator catalog (not committed; same entries as `config/oracle-catalog.example.json` plus a writing check): `payment_exactly_once` with the fault -> `COMPLETED ORIGINAL_FAILURE`; `reservation_once` with and without the fault -> `PASS` (the lost payment response does not duplicate the reservation); `sneaky_delete` (a `DELETE ... RETURNING` CTE) -> `INFRA_ERROR`, controller log `cannot execute SELECT in a read-only transaction (SQLSTATE 25006)`, both payment rows of that run still present. The stand was then restarted with the default configuration.
+
+**Limits.**
+1. The correlation key passed as `$1` is still the order ID of the hardcoded demo workload; workload, reset tables and proxy routes are not configurable yet (product tasks 2-4).
+2. Only integer counts are compared; HTTP API checks are not supported.
+3. The catalog file is trusted operator configuration; `READ ONLY` prevents writes but not an expensive query, which is bounded only by the timeout.
+
+**Separate defect found.** `.gitattributes` has no `eol=lf` rule for `*.sql`, so on Windows `seed.sql` is checked out with CRLF and its hash does not match scenarios pinned on macOS/Linux (`TestOfficialS1Scenario`; FR07 would also refuse those scenarios on a Windows-built stand). Not fixed here.
