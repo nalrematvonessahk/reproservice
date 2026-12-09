@@ -1,0 +1,11 @@
+{
+  "method": "POST",
+  "url": "http://orders:8081/checkout",
+  "body": {
+    "order_id": "{{run_id}}",
+    "logical_operation": "{{logical_operation}}",
+    "run_id": "{{run_id}}",
+    "amount_cents": 1999,
+    "sku": "sku-demo-1"
+  }
+}

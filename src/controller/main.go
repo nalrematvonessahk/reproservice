@@ -89,7 +89,13 @@ func main() {
 		log.Printf("controller: marked %d unfinished runs INFRA_ERROR and %d reductions INTERRUPTED after restart", nRuns, nReds)
 	}
 	px := NewProxyClient(envDefault("PROXY_ADMIN_URL", "http://localhost:9000"))
-	sut := NewSUTClient(envDefault("ORDERS_URL", "http://localhost:8081"))
+	// The run's business operation (WORKLOAD_PROFILE); unset means the demo checkout on
+	// ORDERS_URL. An invalid profile stops the controller.
+	workload, err := LoadWorkload(os.Getenv("WORKLOAD_PROFILE"), DefaultWorkload(envDefault("ORDERS_URL", "http://localhost:8081")))
+	if err != nil {
+		log.Fatalf("controller: %v", err)
+	}
+	sut := NewWorkloadClient(workload)
 
 	orch := NewOrchestrator(st, rn, or, px, sut)
 	stand, err := standFromEnv(rn.SeedHash(), os.Getenv)

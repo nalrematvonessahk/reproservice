@@ -20,7 +20,7 @@ import (
 
 // The orchestrator depends on these narrow interfaces so the lifecycle, classification
 // and reduction logic can be unit-tested without Docker. The concrete store, runner,
-// oracle, ProxyClient and SUTClient satisfy them.
+// oracle, ProxyClient and WorkloadClient satisfy them.
 type runStore interface {
 	CreateRun(ctx context.Context, run *schema.Run) (bool, error)
 	UpdateState(ctx context.Context, runID string, to schema.RunState) error
@@ -55,14 +55,14 @@ type proxyAPI interface {
 }
 
 type sutAPI interface {
-	Checkout(ctx context.Context, orderID, logicalOperation, runID string) (*CheckoutResult, error)
+	Execute(ctx context.Context, runID, logicalOperation string) error
 }
 
 var (
 	_ resetter         = (*runner.Runner)(nil)
 	_ invariantChecker = (*oracle.Oracle)(nil)
 	_ proxyAPI         = (*ProxyClient)(nil)
-	_ sutAPI           = (*SUTClient)(nil)
+	_ sutAPI           = (*WorkloadClient)(nil)
 )
 
 // defaultCheckoutTimeout bounds one execution of the scenario's business operation;
@@ -71,7 +71,7 @@ const defaultCheckoutTimeout = 15 * time.Second
 
 // Orchestrator drives the run state machine described in docs/07-architecture.md,
 // composing the runner (reset/health), proxy (fault injection scoping), the demo SUT
-// (via SUTClient) and the oracle (invariant check). Only one run may occupy the stand
+// (via WorkloadClient) and the oracle (invariant check). Only one run may occupy the stand
 // at a time -- NFR: a concurrent run against a busy stand gets 409.
 type Orchestrator struct {
 	store  runStore
@@ -338,8 +338,9 @@ func (o *Orchestrator) executeOnce(ctx context.Context, runID string, sc *schema
 		return "", "", fmt.Errorf("-> RUNNING: %w", err)
 	}
 
-	orderID := runID // one order per run keeps the oracle query unambiguous
-	timedOut, checkoutErr := o.runCheckout(ctx, orderID, logicalOperationOf(sc), runID)
+	// The run id is the correlation key: the workload writes it into the rows of this
+	// run, the fence admits it and the oracle queries by it.
+	timedOut, checkoutErr := o.runCheckout(ctx, runID, logicalOperationOf(sc))
 	if err := ctx.Err(); err != nil {
 		return "", "", err // cancelled while the scenario was running (the deferred abort ends it)
 	}
@@ -362,7 +363,7 @@ func (o *Orchestrator) executeOnce(ctx context.Context, runID string, sc *schema
 		return "", "", fmt.Errorf("-> ASSERTING: %w", err)
 	}
 
-	assertion, err := o.oracle.Check(ctx, sc.InvariantID, orderID)
+	assertion, err := o.oracle.Check(ctx, sc.InvariantID, runID)
 	if err != nil {
 		return "", "", fmt.Errorf("oracle check: %w", err)
 	}
@@ -438,10 +439,10 @@ func deviation(a schema.Assertion) string {
 // runCheckout runs the scenario's business operation under checkoutTimeout. timedOut
 // is true only when the timeout (not a parent cancellation) ended the call. The
 // request context is cancelled on return so no request outlives the run.
-func (o *Orchestrator) runCheckout(ctx context.Context, orderID, logicalOperation, runID string) (timedOut bool, err error) {
+func (o *Orchestrator) runCheckout(ctx context.Context, runID, logicalOperation string) (timedOut bool, err error) {
 	cctx, cancel := context.WithTimeout(ctx, o.checkoutTimeout)
 	defer cancel()
-	_, err = o.sut.Checkout(cctx, orderID, logicalOperation, runID)
+	err = o.sut.Execute(cctx, runID, logicalOperation)
 	if err == nil {
 		return false, nil
 	}
