@@ -38,3 +38,16 @@ Reset и oracle; владелец Aldiyar.
 - **Ограничения.** Ограда опознаёт выполнение по `order_id`; seed со строками, которые запуски должны менять (общий склад), потребовал бы другой привязки — поставляемый seed пуст. Все сервисы подключаются той же ролью-суперпользователем, что и контроллер, и могут отключить триггер (`session_replication_role = replica`; так делает живой тест FR02 для намеренного вмешательства): ограда защищает от запоздавших записей собственных сервисов платформы, а не от враждебного клиента.
 
 Контракт: docs/07-architecture.md. Приёмка: docs/06-requirements.md. UX-прототип находится отдельно в prototype/.
+
+Update 9 December 2026 (DEMO-76, FR02: configurable stand reset; results: VERIFICATION.md):
+
+- **Reset profile (`profile.go`).** The tables the platform owns are no longer hardcoded. A profile lists them, each with the column that holds the row's execution id:
+
+  ```json
+  { "tables": [ { "name": "orders", "run_column": "order_id" }, ... ] }
+  ```
+
+  The controller reads it once at start from `RESET_PROFILE` (a path inside the controller container); unset means the embedded demo profile `profile.default.json` (`orders`, `payments`, `inventory_reservations`, all keyed by `order_id`). An unreadable or invalid profile stops the controller. Validation: at least one table; names and columns match `^[a-z_][a-z0-9_]{0,62}$` (unqualified, resolved through the search path); no duplicates; `repro_*` is reserved; unknown fields are rejected. Only identifiers come from the profile; the seed stays a separate file with a pinned hash (FR07).
+- **What follows from the profile.** `Reset` truncates exactly the profile's tables (one `TRUNCATE`), applies the seed, and the post-reset check counts the same tables. `EnsureFence` puts one trigger named `repro_fence` on each of them with the run column as its argument; the trigger function reads that column through `to_jsonb`, so one function serves tables of any shape. Each migration first drops every trigger that calls `repro_fence_check` (including the per-table names used before profiles, and tables that left the profile) and recreates the profile's triggers in the same transaction. A profile table that does not exist fails the migration with its name.
+- **Tests.** `profile_test.go` (no database): default profile, rejected documents, loading. `profile_db_test.go` (needs `REPRO_TEST_PG_DSN`): a second profile (`tickets`, `comments` keyed by `run_ref`, plus an unowned `audit` table) goes through reset, admitted write, stale-run rejection, seal and a second reset, and the unowned table is neither fenced nor truncated; a volume fenced under the demo profile with the old trigger names migrates to the second profile with no stale trigger left; a missing table fails the migration.
+- **Limits.** End to end, the stand still runs only the demo system: the workload (`POST /checkout`, DEMO-77) and the proxy routes (DEMO-78) are not configurable yet, so a second profile is verified at the runner/PostgreSQL level only. The profile is not part of the pinned environment (FR07): changing it does not change the seed hash.

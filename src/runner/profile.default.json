@@ -1,0 +1,7 @@
+{
+  "tables": [
+    { "name": "orders", "run_column": "order_id" },
+    { "name": "payments", "run_column": "order_id" },
+    { "name": "inventory_reservations", "run_column": "order_id" }
+  ]
+}

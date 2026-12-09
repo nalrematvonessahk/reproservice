@@ -47,7 +47,13 @@ func main() {
 		"http://localhost:8081/healthz,http://localhost:8082/healthz,http://localhost:8083/healthz,http://localhost:9000/healthz"))
 	seedPath := envDefault("SEED_SQL_PATH", "deploy/sql/seed.sql")
 
-	rn, err := runner.New(testAppPool, seedPath, healthURLs)
+	// The tables the platform owns (RESET_PROFILE); unset means the demo profile. Like the
+	// catalog, an invalid profile stops the controller.
+	profile, err := runner.LoadProfile(os.Getenv("RESET_PROFILE"))
+	if err != nil {
+		log.Fatalf("controller: %v", err)
+	}
+	rn, err := runner.New(testAppPool, seedPath, healthURLs, runner.WithProfile(profile))
 	if err != nil {
 		log.Fatalf("controller: init runner: %v", err)
 	}

@@ -68,7 +68,7 @@ func fenceDB(t *testing.T, withFence bool) *pgxpool.Pool {
 		t.Fatalf("apply testapp schema: %v", err)
 	}
 	if withFence {
-		if err := EnsureFence(ctx, pool); err != nil {
+		if err := EnsureFence(ctx, pool, DefaultProfile()); err != nil {
 			t.Fatalf("EnsureFence: %v", err)
 		}
 	}
@@ -153,14 +153,14 @@ func TestFenceDB_ExistingVolumeMigrationKeepsDataAndIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
-		if err := EnsureFence(ctx, pool); err != nil {
+		if err := EnsureFence(ctx, pool, DefaultProfile()); err != nil {
 			t.Fatalf("EnsureFence #%d: %v", i+1, err)
 		}
 	}
 	if got := scalar(t, pool, `SELECT (SELECT count(*) FROM orders)||','||(SELECT count(*) FROM inventory_reservations)`); got != "1,1" {
 		t.Fatalf("migration changed existing data: %s", got)
 	}
-	if got := scalar(t, pool, `SELECT count(*)::text FROM pg_trigger WHERE tgname LIKE 'repro_fence_%' AND NOT tgisinternal`); got != "3" {
+	if got := scalar(t, pool, `SELECT count(*)::text FROM pg_trigger WHERE tgfoid = 'repro_fence_check'::regproc AND NOT tgisinternal`); got != "3" {
 		t.Fatalf("fence triggers = %s, want 3 (orders, payments, inventory_reservations)", got)
 	}
 	if got := scalar(t, pool, `SELECT state||','||generation||','||coalesce(run_id,'-') FROM repro_fence`); got != "sealed,0,-" {
@@ -506,14 +506,14 @@ func TestFenceDB_MigrationBoundedByLockTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	if err := EnsureFence(ctx, pool); err == nil || !strings.Contains(err.Error(), "lock timeout") {
+	if err := EnsureFence(ctx, pool, DefaultProfile()); err == nil || !strings.Contains(err.Error(), "lock timeout") {
 		t.Fatalf("migration behind a held lock: %v, want lock timeout", err)
 	}
 	if d := time.Since(start); d > 8*time.Second {
 		t.Fatalf("migration took %v", d)
 	}
 	tx.Rollback(ctx)
-	if err := EnsureFence(ctx, pool); err != nil {
+	if err := EnsureFence(ctx, pool, DefaultProfile()); err != nil {
 		t.Fatalf("migration after the lock was released: %v", err)
 	}
 }

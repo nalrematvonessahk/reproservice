@@ -15,10 +15,11 @@ import (
 //   - repro_fence is a single row: the admitted run_id, a generation counter and a
 //     state ('open' | 'sealed'; 'resetting' exists only inside the reset transaction,
 //     which sets it back to 'open' before it commits).
-//   - A BEFORE INSERT/UPDATE/DELETE row trigger on every owned table locks that row
-//     FOR SHARE and rejects the write unless the fence is open and the row belongs to
-//     the admitted run (order_id = run_id; the controller uses the run id as the order
-//     id, so a row's order_id IS the execution that wrote it). The reset transaction's
+//   - A BEFORE INSERT/UPDATE/DELETE row trigger on every owned table (the reset
+//     profile's tables, see profile.go) locks that row FOR SHARE and rejects the write
+//     unless the fence is open and the row belongs to the admitted run (the table's
+//     run column = run_id; the controller uses the run id as the correlation key, so
+//     a row's run column IS the execution that wrote it). The reset transaction's
 //     own seed rows are admitted while the fence is 'resetting' and owned by that
 //     transaction's xid.
 //   - Reset (TRUNCATE + seed + admission of the next run) is one transaction, so a
@@ -59,9 +60,13 @@ const FenceSQLState = "RF001"
 // INFRA_ERROR well inside the 15 s checkout window of the next run.
 const fenceLockTimeout = "5s"
 
-// fenceDDL is idempotent: it is applied at every controller start, so an existing
-// test-app volume (whose init scripts never re-run) gets the fence without losing data.
-// Nothing is dropped except the trigger definitions it recreates.
+// fenceDDL is the part of the fence that does not depend on the profile. It is
+// idempotent: it is applied at every controller start, so an existing test-app volume
+// (whose init scripts never re-run) gets the fence without losing data.
+//
+// The trigger function is generic: the column that holds a row's execution id is its
+// trigger argument (profile Table.RunColumn), read through to_jsonb so one function
+// serves tables of any shape.
 var fenceDDL = []string{
 	// Serialise concurrent migrations (CREATE OR REPLACE FUNCTION is not concurrency-safe).
 	`SELECT pg_advisory_xact_lock(7401740174)`,
@@ -82,11 +87,15 @@ var fenceDDL = []string{
 	DECLARE
 		f repro_fence%ROWTYPE;
 		row_order TEXT;
+		old_order TEXT;
 	BEGIN
 		IF TG_OP = 'DELETE' THEN
-			row_order := OLD.order_id;
+			row_order := to_jsonb(OLD) ->> TG_ARGV[0];
 		ELSE
-			row_order := NEW.order_id;
+			row_order := to_jsonb(NEW) ->> TG_ARGV[0];
+		END IF;
+		IF TG_OP = 'UPDATE' THEN
+			old_order := to_jsonb(OLD) ->> TG_ARGV[0];
 		END IF;
 
 		SELECT * INTO f FROM repro_fence WHERE id = 1 FOR SHARE;
@@ -98,7 +107,7 @@ var fenceDDL = []string{
 			END IF;
 			IF f.state = 'open' AND row_order = f.run_id THEN
 				-- An UPDATE must not move a row out of (or into) the admitted run either.
-				IF TG_OP = 'UPDATE' AND OLD.order_id IS DISTINCT FROM f.run_id THEN
+				IF TG_OP = 'UPDATE' AND old_order IS DISTINCT FROM f.run_id THEN
 					NULL; -- fall through to the rejection below
 				ELSIF TG_OP = 'DELETE' THEN
 					RETURN OLD;
@@ -111,17 +120,36 @@ var fenceDDL = []string{
 		PERFORM nextval('repro_fence_rejections');
 		RAISE EXCEPTION USING
 			ERRCODE = 'RF001',
-			MESSAGE = format('run fence: %s on %s for order %s rejected (fence state %s, admitted run %s, generation %s)',
+			MESSAGE = format('run fence: %s on %s for run key %s rejected (fence state %s, admitted run %s, generation %s)',
 				TG_OP, TG_TABLE_NAME, coalesce(row_order, '<null>'),
 				coalesce(f.state, '<missing>'), coalesce(f.run_id, '<none>'), coalesce(f.generation::text, '-'));
 	END
 	$fn$`,
-	`CREATE OR REPLACE TRIGGER repro_fence_orders BEFORE INSERT OR UPDATE OR DELETE ON orders
-		FOR EACH ROW EXECUTE FUNCTION repro_fence_check()`,
-	`CREATE OR REPLACE TRIGGER repro_fence_payments BEFORE INSERT OR UPDATE OR DELETE ON payments
-		FOR EACH ROW EXECUTE FUNCTION repro_fence_check()`,
-	`CREATE OR REPLACE TRIGGER repro_fence_inventory_reservations BEFORE INSERT OR UPDATE OR DELETE ON inventory_reservations
-		FOR EACH ROW EXECUTE FUNCTION repro_fence_check()`,
+	// The fence triggers are generated from the profile, so drop every one the platform
+	// installed earlier (including the per-table names used before profiles existed and
+	// those of tables that left the profile); the profile's are recreated right after,
+	// in the same transaction.
+	`DO $do$
+	DECLARE t record;
+	BEGIN
+		FOR t IN
+			SELECT g.tgname, n.nspname, c.relname
+			FROM pg_trigger g
+			JOIN pg_class c ON c.oid = g.tgrelid
+			JOIN pg_namespace n ON n.oid = c.relnamespace
+			WHERE g.tgfoid = 'repro_fence_check'::regproc AND NOT g.tgisinternal
+		LOOP
+			EXECUTE format('DROP TRIGGER %I ON %I.%I', t.tgname, t.nspname, t.relname);
+		END LOOP;
+	END
+	$do$`,
+}
+
+// fenceTriggerSQL is the trigger that puts one owned table under the fence. Names are
+// validated identifiers (Profile); the run column is a literal argument.
+func fenceTriggerSQL(t Table) string {
+	return `CREATE TRIGGER repro_fence BEFORE INSERT OR UPDATE OR DELETE ON ` + t.quoted() +
+		` FOR EACH ROW EXECUTE FUNCTION repro_fence_check('` + t.RunColumn + `')`
 }
 
 // fenceExecer is the subset of pgxpool.Pool the fence needs; tests substitute a pool
@@ -130,10 +158,10 @@ type fenceExecer interface {
 	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
-// EnsureFence installs (or refreshes) the fence on the test-app database. Safe to run
+// EnsureFence installs (or refreshes) the fence on the test-app database for the profile's tables. Safe to run
 // on every start and on volumes created before DEMO-74: it creates what is missing,
 // replaces the trigger function and triggers, and never touches table data.
-func EnsureFence(ctx context.Context, db fenceExecer) error {
+func EnsureFence(ctx context.Context, db fenceExecer, p Profile) error {
 	tx, err := db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("runner: begin fence migration: %w", err)
@@ -144,7 +172,11 @@ func EnsureFence(ctx context.Context, db fenceExecer) error {
 	if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '`+fenceLockTimeout+`'`); err != nil {
 		return fmt.Errorf("runner: fence migration: %w", err)
 	}
-	for _, stmt := range fenceDDL {
+	stmts := append([]string(nil), fenceDDL...)
+	for _, t := range p.Tables {
+		stmts = append(stmts, fenceTriggerSQL(t))
+	}
+	for _, stmt := range stmts {
 		if _, err := tx.Exec(ctx, stmt); err != nil {
 			return fmt.Errorf("runner: fence migration: %w", err)
 		}

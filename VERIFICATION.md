@@ -809,3 +809,41 @@ Branch `demo-50-scenarios`, based on `main` at `162776f`. This is the first run 
 3. One host (Windows 11, Docker Desktop), one campaign. The harness captures no host snapshot on Windows, so background processes were not recorded.
 4. The open protocol choices were fixed for this campaign without team review: three algorithms (180 trials), `per_accepted_set` replay with 10 replays, `parent_not_reproduced: record_only`, and the `results.csv` column mapping (all listed in the evidence README).
 5. S2 and S4 reductions take about 43 s each because of the injected 3.5 s delay; these times are not a performance benchmark.
+
+## Update: 9 December 2026 — DEMO-76 (runner: FR02, FR09)
+
+Product track, task 2: the stand reset and the run fence no longer hardcode the demo tables. Branch `product-configurable-reset`, first based on `main` at `162776f` (checks below ran on that tree, `162776f-dirty`), then rebased onto `main` at `6390c85` (DEMO-50 merged); the re-run after the rebase is listed at the end of this entry. Not reviewed by the team yet.
+
+**What changed.** A reset profile (`RESET_PROFILE`, JSON; unset = the embedded demo profile with `orders`, `payments`, `inventory_reservations` keyed by `order_id`) lists the owned tables and each table's run column. `Reset` truncates, re-seeds and counts exactly these tables; the fence triggers are generated from the same list, with the run column as a trigger argument of one generic function. The migration replaces earlier fence triggers, including the pre-profile names. The fence rejection message says "run key" instead of "order". Schemas, seed (`9298b7a3...`), scenarios, oracle, proxy and the workload did not change. Details: `src/runner/README.md`.
+
+### Environment
+Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container, disposable `postgres:16-alpine` for DB tests, Compose stand on `127.0.0.1:7000`.
+
+### What was run
+- gofmt (CR-stripped) on `src/runner/*.go`, `src/controller/main.go` → clean; `go vet ./...` → clean.
+- `go test -count=1 ./...` with `REPRO_TEST_PG_DSN` set → all 10 packages ok.
+- `go test -race ./src/runner/` → ok; `go test -v ./src/runner/` → 0 SKIP (all fence and profile DB tests ran).
+- `docker compose -f deploy/docker-compose.yml up -d --build controller` on the existing volume → controller healthy; `pg_trigger` on the test-app DB shows exactly `orders`, `payments`, `inventory_reservations` with trigger `repro_fence` and argument `order_id` (the old `repro_fence_<table>` triggers were replaced).
+- Integration suite in the Go container (`--network reproservice_repro-edge`) → 14 PASS, 0 FAIL, 12 SKIP (those need the Docker CLI, POSIX, or are disruptive).
+- The skipped FR02/FR09 tests, as a Windows test binary from `tests/integration` with `REPRO_DISRUPTIVE=1`: `TestReset_ClearsPreviousRunState`, `TestReduction_PersistsCandidateAcceptanceInPostgres` and all 7 `TestLifecycle_*` (including the controller restart mid-run) → 9 PASS, 0 FAIL.
+
+### Second profile (TC-FR02, runner level)
+| Case | Expected | Observed |
+|---|---|---|
+| Reset under the `tickets`/`comments` profile (run column `run_ref`) with a one-row seed | tables truncated, seed row restored, run admitted | PASS |
+| Write of the admitted run / of another run | accepted / `RF001` naming the table | PASS |
+| Write to the unowned `audit` table | accepted, survives the next reset | PASS |
+| Write of the run after `Seal` | `RF001` | PASS |
+| Migration from the demo profile with old trigger names | only `comments`, `tickets` fenced; `orders` writable | PASS |
+| Profile naming a missing table | migration fails, error names the table | PASS |
+
+### Limitations
+1. The second profile was verified against PostgreSQL through the runner API only, not end to end on the stand: the workload and the proxy routes are still the demo ones (DEMO-77, DEMO-78).
+2. The fence still identifies a run by one text-compatible column equal to the run id; a seed with rows that runs modify would need another binding (unchanged from DEMO-74).
+3. The profile is not part of the pinned environment (FR07).
+4. `TestCLI_InfraErrorExitCode`, `TestIsolation_TestNetworkHasNoExternalRoute` and `TestFR06_LiveTimeout` were not run for this change.
+
+**Re-run after the rebase onto `6390c85` (same day).**
+- `go vet ./...`, `go test -count=1 ./...` with `REPRO_TEST_PG_DSN` → all packages ok; `src/runner` 0 SKIP.
+- Whole stand rebuilt (`up -d --build`, DEMO-50's `orders` retry included) → healthy.
+- Full integration suite as a Windows test binary from `tests/integration` with `REPRO_DISRUPTIVE=1` → 23 PASS, 2 FAIL, 1 SKIP. The two failures, `TestCLI_BuildProducesRunnableBinary` and `TestCLI_FR14_ExitCodesAgainstStand`, are `exec: "go": executable file not found` (the host has no Go); both PASS in the Go container on `reproservice_repro-edge`. `TestCLI_InfraErrorExitCode` was not enabled. `TestIsolation_TestNetworkHasNoExternalRoute` and `TestFR06_LiveTimeout` ran and PASS, so limitation 4 above applies to `TestCLI_InfraErrorExitCode` only.
