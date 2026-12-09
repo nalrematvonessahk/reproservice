@@ -880,3 +880,31 @@ The controller was then restarted with the default configuration (`WORKLOAD_PROF
 3. The profile is not part of the pinned FR07 environment.
 4. The `X-Workload` header was sent but not observed on the server side in the live check; header templating is covered by `TestWorkload_SecondProfile`.
 5. `python scripts/validate_package.py` fails with `Invalid YAML deploy/compose.local-port.yml: could not determine a constructor for the tag '!override'`, identically on clean `main` (`1ec84c4`); `deploy/` is not changed here. Pre-existing, not fixed in this task.
+
+## Update: 9 December 2026 — DEMO-78 (proxy: FR04, FR05)
+
+Product track, task 4: the proxy no longer falls back to the demo services. Branch `product-configurable-routes`, based on `main` at `41e2d3f`; all checks ran on the uncommitted working tree of that branch (`41e2d3f-dirty`). Not reviewed by the team yet.
+
+**What changed.** Routes come from `ROUTES_FILE` (JSON route profile, new) or `ROUTES` (the existing compact form); exactly one must be set, and the built-in `payments`/`inventory` default is removed. Both forms are validated strictly. A pre-existing defect was found and fixed: an upstream base path was doubled on the plain forwarding path. `deploy/docker-compose.yml`, the services, controller, runner, oracle and scenarios did not change. Details: `src/proxy/README.md`.
+
+### Environment
+Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container, Compose stand on `127.0.0.1:7000`.
+
+### What was run
+- gofmt (CR-stripped) on `src/proxy/*.go`, `go vet ./...` → clean; `go test -count=1 ./...` → all packages ok; `go test -race ./src/proxy/` → ok.
+- `TestProxy_SecondRouteProfile` failed before the forwarding fix (`upstream saw /api/v2/api/v2/comment,/api/v2/open`) and passes after it.
+- Whole stand rebuilt with the unchanged compose file → proxy log `routes=[inventory payments]`; integration suite from the host with `REPRO_DISRUPTIVE=1`, `TestCLI_*` excluded → 23 PASS, 0 FAIL; `TestCLI_*` in the Go container → 2 PASS, 1 SKIP (`TestCLI_InfraErrorExitCode`, disruptive, not enabled).
+
+### Live check: route profile file
+| Case | Expected | Observed |
+|---|---|---|
+| Proxy with `ROUTES` empty and `ROUTES_FILE` = `config/routes.example.json` (compose override, not committed) | starts with the file's routes | `routes=[inventory payments]` |
+| `TestOracle_ClassifiesOutcomes`, `TestReduction_AllAlgorithms_ConfirmedBudgetedRepeatable`, `TestDoublePaymentScenario_ReproducesAndReduces`, `TestMultiFaultScenario_ReducerDropsDecoy` on that proxy | PASS | 4 PASS |
+| Proxy with neither `ROUTES` nor `ROUTES_FILE` | exits, names the missing configuration | `Exited (1)`, log `no routes configured: set ROUTES_FILE (JSON route profile) or ROUTES (target=url,...)` |
+
+The proxy was then restarted with the default compose configuration and the controller restarted; the stand is healthy.
+
+### Limitations
+1. The live check used the demo routes from a file; a different system under test behind the proxy is DEMO-79.
+2. Routes are not part of the pinned FR07 environment.
+3. The controller's `HEALTH_URLS` default still lists the demo services when the variable is unset (the compose file sets it); not changed here.

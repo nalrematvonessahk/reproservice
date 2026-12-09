@@ -4,7 +4,7 @@
 // this ordering is what makes "lose a successful response" (FR05) possible.
 //
 // Routing convention: a request path /{target}/{rest...} is forwarded to the
-// upstream base URL registered for {target} (see -routes flag / ROUTES env var).
+// upstream base URL registered for {target} (ROUTES_FILE or ROUTES, see routes.go).
 // The caller must set X-Logical-Operation, X-Source and X-Attempt headers; these,
 // plus the path and method, form the Selector key used to match active interventions
 // (ADR-002). X-Run-Id scopes matching to the currently active run; traffic for any
@@ -762,21 +762,12 @@ func (s *server) forward(w http.ResponseWriter, r *http.Request, upstream *url.U
 		httpx.WriteError(rw, 502, "UPSTREAM_UNAVAILABLE", err.Error(), "")
 		rec.status = 502
 	}
-	r.URL.Path = singleJoiningSlash(upstream.Path, rest)
+	// The reverse proxy's director joins upstream.Path in front of this path itself;
+	// joining it here as well doubled an upstream base path (DEMO-78).
+	r.URL.Path = rest
+	r.URL.RawPath = ""
 	rp.ServeHTTP(rec, r)
 	return rec.status, cutOff
-}
-
-func singleJoiningSlash(a, b string) string {
-	aslash := strings.HasSuffix(a, "/")
-	bslash := strings.HasPrefix(b, "/")
-	switch {
-	case aslash && bslash:
-		return a + b[1:]
-	case !aslash && !bslash:
-		return a + "/" + b
-	}
-	return a + b
 }
 
 type statusRecorder struct {
@@ -868,8 +859,9 @@ func (s *server) handleAdminAbortActive(w http.ResponseWriter, r *http.Request) 
 }
 
 func main() {
-	routesEnv := envDefault("ROUTES", "payments=http://localhost:8082,inventory=http://localhost:8083")
-	routes, err := parseRoutes(routesEnv)
+	// DEMO-78: the services this proxy stands in front of come from the stand's
+	// configuration (ROUTES_FILE or ROUTES); there is no demo default.
+	routes, err := loadRoutes(os.Getenv)
 	if err != nil {
 		log.Fatalf("proxy: %v", err)
 	}
@@ -913,34 +905,6 @@ func main() {
 		ReadTimeout:       30 * time.Second,
 	}
 	log.Fatal(srv.ListenAndServe())
-}
-
-func parseRoutes(spec string) (map[string]*url.URL, error) {
-	out := map[string]*url.URL{}
-	for _, pair := range strings.Split(spec, ",") {
-		pair = strings.TrimSpace(pair)
-		if pair == "" {
-			continue
-		}
-		kv := strings.SplitN(pair, "=", 2)
-		if len(kv) != 2 {
-			return nil, fmt.Errorf("invalid route entry %q", pair)
-		}
-		u, err := url.Parse(kv[1])
-		if err != nil {
-			return nil, fmt.Errorf("invalid route url %q: %w", kv[1], err)
-		}
-		out[kv[0]] = u
-	}
-	return out, nil
-}
-
-func routesKeys(m map[string]*url.URL) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	return keys
 }
 
 func envDefault(key, def string) string {
