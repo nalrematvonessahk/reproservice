@@ -146,4 +146,4 @@ No release has been published yet.
 
 - HTTP/JSON between services; one request starts a run; the invariant is a SQL count.
 - One run at a time per stand. Not for production traffic.
-- Licence: not chosen yet.
+- Licence: MIT (`LICENSE`).
