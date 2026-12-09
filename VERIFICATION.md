@@ -908,3 +908,39 @@ The proxy was then restarted with the default compose configuration and the cont
 1. The live check used the demo routes from a file; a different system under test behind the proxy is DEMO-79.
 2. Routes are not part of the pinned FR07 environment.
 3. The controller's `HEALTH_URLS` default still lists the demo services when the variable is unset (the compose file sets it); not changed here.
+
+## Update: 9 December 2026 — DEMO-79 (second demo system under test)
+
+Product track, task 5: a second, small system under test in the booking domain runs on the same core, configured only through its stand profile. Branch `product-second-sut`, first based on `main` at `41e2d3f` (checks below ran on that tree, `41e2d3f-dirty`), then rebased onto `main` at `49694f7` (DEMO-78 merged); the re-run after the rebase is at the end of this entry. Not reviewed by the team yet.
+
+**What was added.** Services `src/services/booking` (entry, retries a call once) and `src/services/hotel` (holds are not deduplicated); `deploy/booking/` (schema, empty seed, reset profile, workload, invariant catalog, README); `deploy/docker-compose.booking.yml` (separate project `reproservice-booking`, internal network, controller on `127.0.0.1:7200`); scenario `config/booking/double-hold.json`; `tests/integration/booking_test.go` (runs only with `REPRO_BOOKING_CONTROLLER_URL`). No Go code of the core (controller, proxy, runner, oracle, reducer) and nothing of the first stand changed.
+
+### Environment
+Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container; first stand on `127.0.0.1:7000`, booking stand on `127.0.0.1:7200`, both running at the same time.
+
+### What was run
+- gofmt (CR-stripped) on the new Go files, `go vet ./...`, `go vet -tags=integration ./tests/integration/` → clean; `go test -count=1 ./...` → all packages ok.
+- `docker compose -f deploy/docker-compose.booking.yml config -q` → valid; `up -d --build` → all 6 services running, controller healthy; proxy log `routes=[hotel]`; controller started with the booking seed hash `d5182eac...`.
+- Booking stand: `pg_trigger` shows the run fence on `bookings` and `room_holds` with argument `booking_id`; network `reproservice-booking_booking-net` has `internal=true`; the only published port is `127.0.0.1:7200`.
+- Integration suite from the host with `REPRO_DISRUPTIVE=1` and `REPRO_BOOKING_CONTROLLER_URL=http://127.0.0.1:7200`, `TestCLI_*` excluded → 25 PASS, 0 FAIL (23 on the rebuilt first stand, 2 booking tests); `TestCLI_*` in the Go container → 2 PASS, 1 SKIP (`TestCLI_InfraErrorExitCode`, disruptive, not enabled).
+
+### Live check (booking stand)
+| Case | Expected | Observed |
+|---|---|---|
+| Import `config/booking/double-hold.json` | environment pinned to `booking-demo` and the booking seed hash | PASS (`TestBooking_StandProfileIsPinned`) |
+| Scenario naming `payment_exactly_once` | `422`, not registered on this stand | 422 |
+| Run with no interventions | PASS | PASS |
+| Run with the quote delay only | PASS | PASS |
+| Run with both interventions | `COMPLETED ORIGINAL_FAILURE` | `COMPLETED ORIGINAL_FAILURE` |
+| Reduction with `ddmin`, `dependency_aware`, `sequential` | `[drop-hold]`, `minimal` | `[drop-hold]`, `minimal` for all three |
+| Separate run with `drop-hold` only, rows of that run | 1 booking, 2 holds | booking `confirmed`, 2 holds on room `101` `held` |
+
+### Limitations
+1. Each check ran once; this is a functional check, not an experiment. The DEMO-50 harness does not target the booking stand yet.
+2. No web UI on the booking stand.
+3. `scripts/stand-up.sh` (FR07 image digests) covers only the first stand; the booking stand was started with a plain `up`, so digests were not compared.
+
+**Re-run after the rebase onto `49694f7` (same day).** DEMO-78 removed the proxy's demo default; the booking stand sets `ROUTES` itself.
+- `go vet ./...`, `go test -count=1 ./...` → all packages ok.
+- Both stands rebuilt from the rebased branch; booking proxy log `routes=[hotel]`; both controllers healthy.
+- Integration suite from the host with `REPRO_DISRUPTIVE=1` and `REPRO_BOOKING_CONTROLLER_URL`, `TestCLI_*` excluded → 25 PASS, 0 FAIL (2 of them booking); `TestCLI_*` in the Go container → 2 PASS, 1 SKIP (`TestCLI_InfraErrorExitCode`, not enabled).

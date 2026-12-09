@@ -1,0 +1,2 @@
+-- Seed of the booking stand (DEMO-79). Intentionally empty: every run starts with no
+-- bookings and no holds; the rooms reference data comes from schema.sql.

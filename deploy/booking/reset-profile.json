@@ -1,0 +1,6 @@
+{
+  "tables": [
+    { "name": "bookings", "run_column": "booking_id" },
+    { "name": "room_holds", "run_column": "booking_id" }
+  ]
+}
