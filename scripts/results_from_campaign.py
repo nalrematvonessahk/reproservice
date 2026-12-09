@@ -26,13 +26,22 @@ SOURCE = {"scenario": "scenario_id", "algorithm": "algorithm", "trial": "trial_i
           "stop_reason": "stop_reason"}
 
 
-def render():
+def render(evidence=EVIDENCE):
     lines = [",".join(HEADER)]
-    for row in csv.DictReader(EVIDENCE.open(encoding="utf-8", newline="")):
-        if row["status"] != "COMPLETED":
-            continue
-        lines.append(",".join(row[SOURCE[c]] for c in HEADER))
+    with pathlib.Path(evidence).open(encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            if row["status"] != "COMPLETED":
+                continue
+            lines.append(",".join(row[SOURCE[c]] for c in HEADER))
     return "\n".join(lines) + "\n"
+
+
+def is_projection(root=ROOT):
+    """True if <root>/tests/results.csv equals the projection of the campaign evidence under <root>."""
+    root = pathlib.Path(root)
+    want = render(root / EVIDENCE.relative_to(ROOT))
+    have = (root / TARGET.relative_to(ROOT)).read_text(encoding="utf-8").replace("\r\n", "\n")
+    return have == want
 
 
 def main():
@@ -41,8 +50,7 @@ def main():
     args = ap.parse_args()
     want = render()
     if args.check:
-        have = TARGET.read_text(encoding="utf-8").replace("\r\n", "\n")
-        if have != want:
+        if not is_projection():
             sys.exit("tests/results.csv is not the projection of the campaign evidence")
         return
     TARGET.write_text(want, encoding="utf-8", newline="\n")
