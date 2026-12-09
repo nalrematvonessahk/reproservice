@@ -1,0 +1,6 @@
+{
+  "routes": [
+    { "target": "payments", "upstream": "http://payments:8082" },
+    { "target": "inventory", "upstream": "http://inventory:8083" }
+  ]
+}
