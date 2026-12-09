@@ -7,12 +7,21 @@
 <p>Руководитель: Arailym Orazova, Senior-Lecturer.</p>
 <h2>Начать здесь</h2>
 <p>Откройте <strong>START_HERE.html</strong>: материалы доступны без установки. Интерактивный макет: <strong>prototype/index.html</strong>. Презентация: <strong>presentation/Predefense_1.pptx</strong>.</p>
-<p>Подготовлено 14 октября 2026 к контрольной дате 24 октября 2026. Это пакет проектирования и подготовки, не готовая платформа. Интервью, отзыв руководителя, реальные эксперименты и индивидуальная история Git не выдуманы и пока не представлены.</p>
+<p>Пакет подготовлен 14 октября 2026 к контрольной дате 24 октября 2026 (разделы документов и отчёты ниже — снимок на эту дату); этот входной файл обновлён 9 декабря 2026 и отражает текущее состояние репозитория. Платформа реализована и проверена на живом стенде, два эксперимента записаны (см. «Текущее состояние»). Интервью, отзыв руководителя и научное рецензирование результатов не выдуманы и пока не представлены.</p>
 <h2>Что обновлено после проверки источников</h2>
 <p>Проверены ключевые разделы полных текстов Reynard, Filibuster и DEMi. Уточнены ограничения и эксперимент; добавлена проверка темы по 291 записи в списке преподавателей. Подробности: docs/14-source-audit.md, docs/15-reducer-decision.md, docs/16-topic-check.md и tests/POST_COMMIT_EXPERIMENT.md.</p>
+<h2>Текущее состояние (9 декабря 2026)</h2>
+<p><strong>Реализовано и проверено.</strong> Backend (controller, proxy, runner, oracle, reducer, демо-сервисы orders/payments/inventory), CLI <code>reprocli</code> и web UI реализованы и проверены на стенде Docker Compose; unit-, интеграционные и live-проверки, их ограничения и найденные дефекты — в <a href="VERIFICATION.md">VERIFICATION.md</a>, обзор — в <a href="README.md">README.md</a>. Это проверка реализации автором кода: код ещё не рецензирован остальными участниками и руководителем.</p>
+<p><strong>Записанные эксперименты.</strong></p>
+<ul>
+<li>NFR03, воспроизводимость сценария S1: 30 из 30 повторов дали ORIGINAL_FAILURE (100%, Wilson 95% 0,886–1,000), порог ≥27 из 30 выполнен, ошибок инфраструктуры 0. Результат относится только к S1 и проверенному стенду. Evidence: <a href="tests/experiment/evidence/nfr03-s1/README.md">tests/experiment/evidence/nfr03-s1/</a>.</li>
+<li>DEMO-50, сравнительная кампания <code>compare-s1-s6</code>: 6 сценариев × 3 алгоритма (ddmin, dependency_aware, sequential) × 10 повторов = 180 trials, 180 завершены, ошибок инфраструктуры 0. Evidence: <a href="tests/experiment/evidence/compare-s1-s6/README.md">tests/experiment/evidence/compare-s1-s6/</a>; таблица <a href="tests/results.csv">tests/results.csv</a> — проекция этого evidence.</li>
+</ul>
+<p><strong>Что показали данные кампании (предварительно).</strong> ddmin и dependency_aware сделали одинаковое число запусков и пришли к одинаковым наборам во всех шести сценариях: преимущества по H1 не наблюдается, при этом заявленный механизм (порядок по наблюдавшимся связям, ADR-005) не реализован и не проверялся. Доля воспроизведения 180/180 у всех алгоритмов, что согласуется с H2, но формального статистического подтверждения нет. Шесть сценариев, один стенд, один запуск кампании.</p>
+<p><strong>Ожидает решения команды и научной проверки.</strong> Рецензирование кода и результатов, пересмотр формулировки H1, выбор параметров кампании (три алгоритма, 10 replay на набор), версии «после исправления» для сценариев S2–S6, обновление отчётов (чек-лист: <a href="docs/REPORT_REFRESH.md">docs/REPORT_REFRESH.md</a>).</p>
 <h2>Краткое описание для репозитория</h2>
 <p>Проблема: частичный сбой HTTP-взаимодействия может оставить выполненную операцию без доставленного ответа, а повтор запроса — нарушить бизнес-инвариант. Пользователи: backend- и QA-инженеры. Ожидаемый результат: локальная платформа сохранения, повторения и сокращения поддерживаемых сценариев с экспортом доказательств. Scope: изолированный HTTP/JSON-стенд; без production, Kubernetes и полного детерминизма ОС.</p>
-<p>Выбранные технологии: Go для proxy/controller, React + TypeScript для UI, PostgreSQL для метаданных и отдельной тестовой БД, Docker Compose для стенда. Реализация пока не выполнена. Обоснование альтернатив: docs/05-technology-comparison.md.</p>
+<p>Выбранные технологии: Go для proxy/controller, React + TypeScript для UI, PostgreSQL для метаданных и отдельной тестовой БД, Docker Compose для стенда. Обоснование альтернатив: docs/05-technology-comparison.md. Текущее состояние реализации — в разделе «Текущее состояние» ниже.</p>
 <h2>Навигация</h2>
 <ul>
 <li><a href="docs/01-proposal.md">01-proposal.md</a></li>
@@ -34,11 +43,11 @@
 YouTrack URL: <strong>ожидает создания и подключения</strong>.
 Supervisor feedback: <strong>ожидается</strong>.</p>
 <h2>Проверка комплекта</h2>
-<p>Python 3: <code>python scripts/validate_package.py</code>. Это проверяет структуру и формат файлов, а не работу будущей платформы. Макет можно открыть напрямую; локальный HTTP-сервер не обязателен. Источники — docs/references.json и docs/12-references.md.</p>
+<p>Python 3: <code>python scripts/validate_package.py</code>. Это проверяет структуру и формат файлов пакета, JSON/YAML/CSV, наличие evidence обоих экспериментов и согласованность tests/results.csv с кампанией, а не работу платформы и не целостность evidence (её проверяет <code>go run ./tests/experiment verify -dir &lt;evidence&gt;</code>). Тесты валидатора: <code>python3 scripts/test_validate_package.py</code>. Макет можно открыть напрямую; локальный HTTP-сервер не обязателен. Источники — docs/references.json и docs/12-references.md.</p>
 <h2>Единый отчёт к первой предзащите</h2>
-<p><a href="docs/ReproService_Report.docx">Word</a> · <a href="docs/ReproService_Report.pdf">PDF</a>. 34 страницы, подготовлено 14 октября 2026. Внешние подтверждения остаются открытыми; см. разделы 2, 11 и 12 отчёта.</p>
+<p><em>Исторический снимок на 24 октября 2026: описывает протокол и план, не текущую реализацию и не результаты экспериментов.</em> <a href="docs/ReproService_Report.docx">Word</a> · <a href="docs/ReproService_Report.pdf">PDF</a>. 34 страницы, подготовлено 14 октября 2026. Внешние подтверждения остаются открытыми; см. разделы 2, 11 и 12 отчёта.</p>
 <h2>English report</h2>
-<p><a href="docs/ReproService_Report_EN.docx">Word</a> · <a href="docs/ReproService_Report_EN.pdf">PDF</a>. English report with translated diagrams, 26 pages. Use this version for English-language review. The other preparation files remain in their original language.</p>
+<p><a href="docs/ReproService_Report_EN.docx">Word</a> · <a href="docs/ReproService_Report_EN.pdf">PDF</a>. Historical snapshot (24 October 2026), not the current implementation status. English report with translated diagrams, 26 pages. Use this version for English-language review. The other preparation files remain in their original language.</p>
 </article><article id="s1"><a class="source" href="docs/01-proposal.md">Исходник Markdown ↗</a><h1>Предложение дипломного проекта</h1>
 <p><strong>RU:</strong> Разработка платформы воспроизводимого тестирования микросервисов с управлением взаимодействиями и сокращением сценариев сбоя.</p>
 <p><strong>EN:</strong> Development of a Reproducible Testing Platform for Microservices with Interaction Management and Failure Scenario Reduction.</p>
