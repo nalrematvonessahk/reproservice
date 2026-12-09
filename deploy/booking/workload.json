@@ -1,0 +1,10 @@
+{
+  "method": "POST",
+  "url": "http://booking:8091/book",
+  "body": {
+    "booking_id": "{{run_id}}",
+    "logical_operation": "{{logical_operation}}",
+    "run_id": "{{run_id}}",
+    "room": "101"
+  }
+}

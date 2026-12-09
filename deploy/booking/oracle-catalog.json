@@ -1,0 +1,18 @@
+{
+  "invariants": [
+    {
+      "id": "hold_exactly_once",
+      "description": "A booking holds its room exactly once. Two or more holds is the double hold the booking demo reproduces; zero is a different failure.",
+      "query": "SELECT count(*) FROM room_holds WHERE booking_id = $1 AND status = 'held'",
+      "expected": 1,
+      "original_failure": "above"
+    },
+    {
+      "id": "confirmed_booking_is_held",
+      "description": "A confirmed booking has at least one hold on its room.",
+      "query": "SELECT count(*) FROM bookings b WHERE b.booking_id = $1 AND b.status = 'confirmed' AND NOT EXISTS (SELECT 1 FROM room_holds h WHERE h.booking_id = b.booking_id)",
+      "expected": 0,
+      "original_failure": "above"
+    }
+  ]
+}

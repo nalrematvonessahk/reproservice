@@ -1,0 +1,134 @@
+# Second demo stand (DEMO-79): a small booking system in front of the same ReproService
+# core. Nothing in the core is specific to it; the controller and the proxy are the
+# images of the first demo, configured only through the stand profile below:
+#   reset profile  deploy/booking/reset-profile.json  (owned tables, run column)
+#   seed           deploy/booking/seed.sql
+#   workload       deploy/booking/workload.json       (the run's request)
+#   invariants     deploy/booking/oracle-catalog.json
+#   proxy routes   ROUTES (hotel)
+#
+#   docker compose -f deploy/docker-compose.booking.yml up -d --build
+#
+# It is a separate Compose project with its own networks and databases, so it can run
+# next to the first demo stand. NFR01 as there: only the controller is published, on
+# 127.0.0.1, by default on port 7200 (REPRO_BOOKING_PORT).
+name: reproservice-booking
+
+networks:
+  booking-net:
+    driver: bridge
+    internal: true # NFR01: no route out of the test network
+  booking-edge:
+    driver: bridge
+
+services:
+  postgres-meta:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: reproservice_meta
+      POSTGRES_USER: reproservice
+      POSTGRES_PASSWORD: reproservice
+    volumes:
+      - ./sql/metadata_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks: [booking-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reproservice -d reproservice_meta"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  postgres-testapp:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: booking
+      POSTGRES_USER: reproservice
+      POSTGRES_PASSWORD: reproservice
+    volumes:
+      - ./booking/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks: [booking-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reproservice -d booking"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  hotel:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.go-service
+      args:
+        SERVICE_PATH: src/services/hotel
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
+    environment:
+      TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/booking?sslmode=disable
+      LISTEN_ADDR: ":8092"
+    depends_on:
+      postgres-testapp:
+        condition: service_healthy
+    networks: [booking-net]
+
+  booking:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.go-service
+      args:
+        SERVICE_PATH: src/services/booking
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
+    environment:
+      TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/booking?sslmode=disable
+      HOTEL_QUOTE_URL: "http://proxy:9000/hotel/quote"
+      HOTEL_HOLD_URL: "http://proxy:9000/hotel/hold"
+      LISTEN_ADDR: ":8091"
+    depends_on:
+      postgres-testapp:
+        condition: service_healthy
+    networks: [booking-net]
+
+  proxy:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.go-service
+      args:
+        SERVICE_PATH: src/proxy
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
+    environment:
+      ROUTES: "hotel=http://hotel:8092"
+      CONTROLLER_INTERNAL_URL: "http://controller:7000"
+      LISTEN_ADDR: ":9000"
+    depends_on: [hotel]
+    networks: [booking-net]
+
+  controller:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.go-service
+      args:
+        SERVICE_PATH: src/controller
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
+    environment:
+      METADATA_DATABASE_URL: postgres://reproservice:reproservice@postgres-meta:5432/reproservice_meta?sslmode=disable
+      TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/booking?sslmode=disable
+      HEALTH_URLS: "http://booking:8091/healthz,http://hotel:8092/healthz,http://proxy:9000/healthz"
+      SEED_SQL_PATH: "/stand/seed.sql"
+      RESET_PROFILE: "/stand/reset-profile.json"
+      WORKLOAD_PROFILE: "/stand/workload.json"
+      ORACLE_CATALOG: "/stand/oracle-catalog.json"
+      PROXY_ADMIN_URL: "http://proxy:9000"
+      LISTEN_ADDR: ":7000"
+      STAND_PROFILE: "booking-demo"
+      STAND_IMAGE_DIGESTS: ${STAND_IMAGE_DIGESTS:-}
+    volumes:
+      - ./booking/seed.sql:/stand/seed.sql:ro
+      - ./booking/reset-profile.json:/stand/reset-profile.json:ro
+      - ./booking/workload.json:/stand/workload.json:ro
+      - ./booking/oracle-catalog.json:/stand/oracle-catalog.json:ro
+    depends_on:
+      postgres-meta:
+        condition: service_healthy
+      proxy:
+        condition: service_started
+      booking:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${REPRO_BOOKING_PORT:-7200}:7000" # NFR01: localhost only
+    networks: [booking-net, booking-edge]

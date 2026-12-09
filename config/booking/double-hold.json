@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "booking-double-hold",
+  "environment": {
+    "compose_profile": "booking-demo",
+    "image_digests": {},
+    "seed_id": "booking-seed-001",
+    "seed_hash": "TO_BE_COMPUTED"
+  },
+  "invariant_id": "hold_exactly_once",
+  "budget": {
+    "runs": 100,
+    "seconds": 600
+  },
+  "interventions": [
+    {
+      "id": "drop-hold",
+      "selector": {
+        "logical_operation": "book-001",
+        "source": "booking",
+        "target": "hotel",
+        "method": "POST",
+        "normalized_path": "/hold",
+        "attempt": 1
+      },
+      "action": { "type": "drop_response_after_success" },
+      "depends_on": []
+    },
+    {
+      "id": "delay-quote-decoy",
+      "selector": {
+        "logical_operation": "book-001",
+        "source": "booking",
+        "target": "hotel",
+        "method": "POST",
+        "normalized_path": "/quote",
+        "attempt": 1
+      },
+      "action": { "type": "delay", "delay_ms": 50 },
+      "depends_on": []
+    }
+  ]
+}
