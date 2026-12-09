@@ -977,3 +977,28 @@ Follow-up to the DEMO-80 entry above, at the user's request to decide the remain
 1. Still open: a person outside the team following `docs/QUICKSTART.md` (the task's acceptance criterion).
 2. The published web image has the API address `http://127.0.0.1:7000` built in; another controller port needs a local build of the UI.
 3. The demo services (orders, payments, inventory, booking, hotel) are not published; `scripts/quickstart.sh` builds them.
+
+## Update: 9 December 2026 — web UI redesign, second pass (branch `ui-redesign`)
+
+Rework of the web UI in `src/web` to the brief in `src/web/DESIGN.md` (section "As built" records what changed). `api.ts`, `types.ts` and `exportDoc.ts` are unchanged. Code at `82c3949` plus the docs commit on the same branch.
+
+### What was run
+- `cd src/web && npm test` → 22 files passed, 1 skipped; 200 tests passed, 4 skipped. Includes `a11y.test.tsx` (axe) and `styles.test.ts` (text contrast ≥4.5:1 in both themes, focus ring, reduced motion, 44px touch targets). New tests: lane keyboard movement, shared hover, legend, exchange drawing, pixel snapping, fault label side, `middle()`.
+- `npm run typecheck` → no errors. `npm run build` → built in 1.31 s (JS 220 kB, 68.9 kB gzip).
+- Tests deliberately updated for changed copy: `Headline.test` ("2 selected"), `FaultsPane.test` (route and "Waits for …" text), `App.flow.test` (fault label "Drop response after success", "Swallowed"). No test was deleted.
+- Live check in Chrome against the running Docker stand (controller on 127.0.0.1:7000), UI served by the Vite dev server, not the `web` container (not rebuilt):
+  - `multi-fault-demo` → `ORIGINAL_FAILURE`, 4 events; ddmin → "Reduced to 1 of 2 faults", 9 of 100 runs, `minimal`.
+  - Verify with no faults active, 3 repetitions → PASS 3/3 with the "evidence for these runs only" wording; with the reduced set → ORIGINAL_FAILURE 3/3.
+  - Export: Download JSON, Copy JSON shows "Copied".
+  - Running state: a local scenario with a 4000 ms delay showed the dotted "now" line, "Running, 3 events so far" and Cancel run.
+  - Infra error: `docker compose -f deploy/docker-compose.yml stop payments`, start a run → "The stand did not start, so nothing was tested" with the runner's health-check cause; payments started again afterwards.
+  - Keyboard: Tab to a lane mark, ArrowRight, Enter selects the next event, focus ring visible; Escape clears the selection.
+  - No horizontal page overflow at 390 px (`scrollWidth` 375 = viewport without scrollbar) or 1180 px; at 1180 px the detail pane sits under the centre.
+  - Console after a fresh load and a full run: no errors (only Vite and React DevTools info messages).
+- Screenshots in `docs/screenshots/ui-redesign/`: 1440 light (run, reduced, export, empty, keyboard focus), 1440 dark (run, running, verify, validation error, infra error), 1180 light (run), 390 light (run, verify, infra error), 390 dark (empty, lanes scrolled, reduced, export).
+
+### Limitations
+1. Not every state was captured in both themes at both widths: missing are e.g. 1440 dark reduced/export/empty, 1440 light verify/infra, 390 running, 390 keyboard focus. Theme switching in the capture harness rewrote the `prefers-color-scheme` media query, not the OS setting.
+2. The `web` container on :8080 was not rebuilt; the screens were checked on the dev server.
+3. No real phone or screen reader was used; 390 px is a resized iframe in desktop Chrome.
+4. The correlation id is not shown for failed runs because the run API does not return one.

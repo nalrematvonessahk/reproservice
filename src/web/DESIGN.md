@@ -1,6 +1,6 @@
 # ReproService web UI: design
 
-Status: **implemented** (DEMO-68). The running app in `src/` follows this file; checked with screenshots at 1440 and 390 px in light and dark. Checked on 8 December 2026 against the live Docker stand in headless Edge at 1440 and 390 px, light and dark: empty, original failure, reduced, verify, export (infra error at 390 px light only), keyboard focus, no horizontal overflow, no console errors (DEMO-70). The running state was not captured because a demo run finishes in under a second. Not checked on real phones.
+Status: **implemented, second pass** (branch `ui-redesign`, 9 December 2026). The first pass (DEMO-68, checked 8 December under DEMO-70) was reworked: full-bleed shell, rebuilt trace lanes, new detail pane, reduce, verify, export and infra screens. "As built" below records where the build goes beyond or departs from the sections above. Checked on 9 December 2026 in Chrome against the live Docker stand (Vite dev server, live controller) at 1440, 1180 and 390 px, including the running state; screenshots are in `docs/screenshots/ui-redesign/`. Not every state was captured in both themes at both widths (list in `VERIFICATION.md`). Not checked on real phones.
 
 Visual reference: [`prototype/redesign.html`](../../prototype/redesign.html) — open it in a browser. It is a clickable mockup on sample data from `src/examples/multi-fault-demo.json`. Steps ①–④ and the state switcher under it show every screen. When this document and the mockup disagree, this document wins.
 
@@ -137,3 +137,28 @@ The text label is always present next to the glyph.
   - Component tests that match old class names or headings ("3. Event timeline") get updated to the new structure.
   - `a11y.test.tsx` must stay green.
 - **Done means:** `npm test` and `npm run build` pass in `src/web`. Then run the app against the stand, take screenshots at 1440 and 390, in light and dark, for empty, running, original failure with an event selected, reduced, verify, and infra error, and fix what doesn't match this document before calling it done.
+
+## As built (second pass, 9 December 2026)
+
+**Shell.**
+- Full-bleed: no framed page card. Sticky 56px top bar, 48px step rail, side panes on `--paper`, centre on `--surface` with 24/32 padding.
+- The controller address moved from a notice bar into the footer (`aside` "Controller address").
+- Extra tokens, all derived from the table above: `--btn-bg`, `--btn-fg`, `--btn-bg-hover`, `--lane`, `--r-mark`, `--r-input`, `--r-btn`, `--ease`, `--t-quick`, `--t-step`, `--top-h`.
+
+**Trace lanes.**
+- The proxy records only `response` and `fault` events, and a response's offset is when the request reached the proxy. A response with no matching request event is therefore drawn as an exchange: a solid request arrow plus a dashed response arrow 6px later.
+- A delay is a marker band from the request time to time + delay; the delayed exchange sits at the band's end.
+- Drawn 1:1 at the measured container width (ResizeObserver), snapped to the pixel grid; minimum width 640, below that the lanes scroll in their own container.
+- Lane names are pinned in an overlay so they stay visible while the lanes scroll horizontally on narrow screens.
+- A fault label flips to the left of its marker when an arrow sits on its right.
+- A legend lists only the mark kinds present in the run.
+- Keyboard: one mark in the tab order (roving tabindex); arrows, Home and End move between marks in time order; Enter or Space selects. Escape clears the selection anywhere except inside form fields. After Escape nothing is auto-selected again until a new run.
+- Hover is shared between lanes and table (both highlight the same event).
+
+**Detail pane.** Event fields, the fault that acted (marker label + id), the swallowed response as a link to that event, the full selector in mono, event id with Copy, local time with the ISO value in the tooltip. The cause chain is built only from events that exist and says so when it stops before an outcome.
+
+**Shared pieces.** `Trunc` shortens long ids in the middle (`text.ts` `middle()`), keeps the full value in the tooltip and on focus. `CopyButton` shows "Copied" or "Copy failed" for 2 s, announced through a live region, without changing width.
+
+**Faults pane.** On a ≤760px viewport it collapses after a run starts so the verdict is visible first, and reopens when the viewport grows past 760px.
+
+**Infra error.** Shows error code `INFRA_ERROR`, the reported cause (`stop_reason`), the run id, and a correlation id line that says runs do not carry one (API errors do). Lanes and table are hidden when the failed run has no events.
