@@ -25,34 +25,43 @@ type Runner struct {
 	seedHash   string
 	healthURLs []string
 	httpClient *http.Client
+	profile    Profile
 }
 
-func New(pool *pgxpool.Pool, seedSQLPath string, healthURLs []string) (*Runner, error) {
+// Option customises a Runner.
+type Option func(*Runner)
+
+// WithProfile sets the tables the runner owns; the default is DefaultProfile().
+func WithProfile(p Profile) Option { return func(r *Runner) { r.profile = p } }
+
+func New(pool *pgxpool.Pool, seedSQLPath string, healthURLs []string, opts ...Option) (*Runner, error) {
 	b, err := os.ReadFile(seedSQLPath)
 	if err != nil {
 		return nil, fmt.Errorf("runner: read seed file: %w", err)
 	}
 	sum := sha256.Sum256(b)
-	return &Runner{
+	r := &Runner{
 		pool:       pool,
 		seedPath:   seedSQLPath,
 		seedSQL:    string(b),
 		seedHash:   hex.EncodeToString(sum[:]),
 		healthURLs: healthURLs,
 		httpClient: &http.Client{Timeout: 3 * time.Second},
-	}, nil
+		profile:    DefaultProfile(),
+	}
+	for _, o := range opts {
+		o(r)
+	}
+	return r, nil
 }
 
 // SeedHash is compared against the scenario's recorded Environment.SeedHash per
 // ADR-002: a replay against a mismatched seed must block, not silently proceed.
 func (r *Runner) SeedHash() string { return r.seedHash }
 
-// ownedTables are the only tables Reset touches and verifies.
-var ownedTables = []string{"orders", "payments", "inventory_reservations"}
-
 // Reset restores the test-app tables to the seed state and admits runID as the only
 // execution allowed to write to them (the run fence, see fence.go). Only the tables
-// this platform owns are touched -- no other containers or volumes. Truncation, seed
+// the profile lists are touched -- no other containers or volumes. Truncation, seed
 // and admission are one transaction: a write of an earlier execution either committed
 // before the truncation (and is removed by it) or meets a fence that no longer admits
 // its run and is rejected. Any error (changed seed file, SQL failure, lock timeout,
@@ -86,7 +95,7 @@ func (r *Runner) Reset(ctx context.Context, runID string) error {
 	}
 	// Lock order (fence.go): the tables first -- TRUNCATE waits for every in-flight
 	// write, each of which holds its table's lock until it ends -- then the fence row.
-	if _, err := tx.Exec(ctx, `TRUNCATE orders, payments, inventory_reservations`); err != nil {
+	if _, err := tx.Exec(ctx, r.profile.truncateSQL()); err != nil {
 		return fmt.Errorf("runner: truncate: %w", err)
 	}
 	tag, err := tx.Exec(ctx, `UPDATE repro_fence SET state = 'resetting', run_id = NULL,
@@ -102,7 +111,7 @@ func (r *Runner) Reset(ctx context.Context, runID string) error {
 			return fmt.Errorf("runner: apply seed: %w", err)
 		}
 	}
-	want, err := countTables(ctx, tx)
+	want, err := countTables(ctx, tx, r.profile)
 	if err != nil {
 		return fmt.Errorf("runner: count seeded rows: %w", err)
 	}
@@ -116,13 +125,13 @@ func (r *Runner) Reset(ctx context.Context, runID string) error {
 
 	// Post-commit verification: the committed state must still be exactly the seeded
 	// state. With the fence only runID may write now, and it has not started yet.
-	got, err := countTables(ctx, r.pool)
+	got, err := countTables(ctx, r.pool, r.profile)
 	if err != nil {
 		return fmt.Errorf("runner: verify reset: %w", err)
 	}
-	for _, t := range ownedTables {
-		if got[t] != want[t] {
-			return fmt.Errorf("runner: reset verification failed: table %s has %d rows, seed state has %d", t, got[t], want[t])
+	for _, t := range r.profile.Tables {
+		if got[t.Name] != want[t.Name] {
+			return fmt.Errorf("runner: reset verification failed: table %s has %d rows, seed state has %d", t.Name, got[t.Name], want[t.Name])
 		}
 	}
 	return r.verifyHealth(ctx)
@@ -143,20 +152,20 @@ func (r *Runner) Seal(ctx context.Context, runID string) error {
 func (r *Runner) SealAll(ctx context.Context) error { return sealFence(ctx, r.pool, "") }
 
 // EnsureFence installs the run fence on the runner's database (see fence.go).
-func (r *Runner) EnsureFence(ctx context.Context) error { return EnsureFence(ctx, r.pool) }
+func (r *Runner) EnsureFence(ctx context.Context) error { return EnsureFence(ctx, r.pool, r.profile) }
 
 type queryer interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-func countTables(ctx context.Context, q queryer) (map[string]int, error) {
-	out := make(map[string]int, len(ownedTables))
-	for _, t := range ownedTables {
+func countTables(ctx context.Context, q queryer, p Profile) (map[string]int, error) {
+	out := make(map[string]int, len(p.Tables))
+	for _, t := range p.Tables {
 		var n int
-		if err := q.QueryRow(ctx, "SELECT count(*) FROM "+t).Scan(&n); err != nil { // t is from the fixed list above
+		if err := q.QueryRow(ctx, "SELECT count(*) FROM "+t.quoted()).Scan(&n); err != nil { // t is a validated identifier
 			return nil, err
 		}
-		out[t] = n
+		out[t.Name] = n
 	}
 	return out, nil
 }
