@@ -1,0 +1,6 @@
+{
+  "tables": [
+    { "name": "operations", "run_column": "operation_id" },
+    { "name": "side_effects", "run_column": "operation_id" }
+  ]
+}

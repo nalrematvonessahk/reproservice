@@ -1,0 +1,11 @@
+{
+  "invariants": [
+    {
+      "id": "effect_exactly_once",
+      "description": "TODO: one operation produces exactly one side effect. Two or more is the failure to reproduce.",
+      "query": "SELECT count(*) FROM side_effects WHERE operation_id = $1",
+      "expected": 1,
+      "original_failure": "above"
+    }
+  ]
+}

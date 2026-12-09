@@ -1,0 +1,129 @@
+# Template: put ReproService in front of your own Docker Compose system (DEMO-80).
+# Guide: docs/QUICKSTART.md, "Connect your own system". Worked example of a filled-in
+# template: deploy/docker-compose.booking.yml.
+#
+# Copy this directory, then replace every TODO. The ReproService part (postgres-meta,
+# proxy, controller) needs no code changes; it is configured by the files in stand/
+# and by the environment below.
+#
+#   docker compose -f docker-compose.yml up -d --build
+#
+# REPRO_SOURCE is the path of a ReproService checkout, relative to this file (the
+# default works while the template stays in deploy/templates/own-system/). With
+# published images set REPRO_IMAGE_PREFIX/REPRO_TAG and use `up --no-build`.
+name: ${REPRO_PROJECT:-reproservice-own}
+
+networks:
+  repro-net:
+    driver: bridge
+    internal: true # NFR01: the system under test has no route out
+  repro-edge:
+    driver: bridge
+
+services:
+  # ---------------------------------------------------------------- your system --
+  # TODO: your services and their database. Requirements (docs/QUICKSTART.md):
+  #  1. every call between your services that you want to fault goes through the
+  #     proxy: http://proxy:9000/<target>/<path>, with the headers X-Logical-Operation,
+  #     X-Source, X-Run-Id and X-Attempt;
+  #  2. the entry service writes the run id it receives into every row it creates
+  #     (the run column of stand/reset-profile.json);
+  #  3. each service answers GET /healthz with 200.
+  app-db:
+    image: postgres:16-alpine # TODO: your test database
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    volumes:
+      - ./stand/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks: [repro-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  entry:
+    image: ${APP_ENTRY_IMAGE:-TODO-your-entry-service-image}
+    environment:
+      DATABASE_URL: postgres://app:app@app-db:5432/app?sslmode=disable
+      DEPENDENCY_URL: "http://proxy:9000/dependency" # through the proxy, not direct
+    depends_on:
+      app-db:
+        condition: service_healthy
+    networks: [repro-net]
+
+  dependency:
+    image: ${APP_DEPENDENCY_IMAGE:-TODO-your-dependency-service-image}
+    environment:
+      DATABASE_URL: postgres://app:app@app-db:5432/app?sslmode=disable
+    depends_on:
+      app-db:
+        condition: service_healthy
+    networks: [repro-net]
+
+  # -------------------------------------------------------------- ReproService --
+  postgres-meta:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: reproservice_meta
+      POSTGRES_USER: reproservice
+      POSTGRES_PASSWORD: reproservice
+    volumes:
+      - ${REPRO_SOURCE:-../../..}/deploy/sql/metadata_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks: [repro-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reproservice -d reproservice_meta"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  proxy:
+    image: ${REPRO_IMAGE_PREFIX:-reproservice}-proxy:${REPRO_TAG:-local}
+    build:
+      context: ${REPRO_SOURCE:-../../..}
+      dockerfile: deploy/Dockerfile.go-service
+      args:
+        SERVICE_PATH: src/proxy
+    environment:
+      ROUTES_FILE: /stand/routes.json
+      CONTROLLER_INTERNAL_URL: "http://controller:7000"
+      LISTEN_ADDR: ":9000"
+    volumes:
+      - ./stand/routes.json:/stand/routes.json:ro
+    networks: [repro-net]
+
+  controller:
+    image: ${REPRO_IMAGE_PREFIX:-reproservice}-controller:${REPRO_TAG:-local}
+    build:
+      context: ${REPRO_SOURCE:-../../..}
+      dockerfile: deploy/Dockerfile.go-service
+      args:
+        SERVICE_PATH: src/controller
+    environment:
+      METADATA_DATABASE_URL: postgres://reproservice:reproservice@postgres-meta:5432/reproservice_meta?sslmode=disable
+      TESTAPP_DATABASE_URL: postgres://app:app@app-db:5432/app?sslmode=disable # TODO: your test database
+      HEALTH_URLS: "http://entry:8080/healthz,http://dependency:8080/healthz,http://proxy:9000/healthz" # TODO
+      SEED_SQL_PATH: /stand/seed.sql
+      RESET_PROFILE: /stand/reset-profile.json
+      WORKLOAD_PROFILE: /stand/workload.json
+      ORACLE_CATALOG: /stand/oracle-catalog.json
+      PROXY_ADMIN_URL: "http://proxy:9000"
+      LISTEN_ADDR: ":7000"
+      STAND_PROFILE: ${REPRO_STAND_PROFILE:-own-system} # names this stand in pinned scenarios (FR07)
+    volumes:
+      - ./stand/seed.sql:/stand/seed.sql:ro
+      - ./stand/reset-profile.json:/stand/reset-profile.json:ro
+      - ./stand/workload.json:/stand/workload.json:ro
+      - ./stand/oracle-catalog.json:/stand/oracle-catalog.json:ro
+    depends_on:
+      postgres-meta:
+        condition: service_healthy
+      app-db:
+        condition: service_healthy
+      proxy:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${REPRO_CONTROLLER_PORT:-7300}:7000" # NFR01: localhost only
+    networks: [repro-net, repro-edge]
