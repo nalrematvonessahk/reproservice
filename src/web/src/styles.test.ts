@@ -14,10 +14,9 @@ function tokens(block: string): Record<string, string> {
   return out;
 }
 
-const lightBlock = css.match(/:root\s*\{([^}]*)\}/)?.[1] ?? "";
-const darkBlock = css.match(/@media \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{([^}]*)\}/)?.[1] ?? "";
-const light = tokens(lightBlock);
-const dark = { ...light, ...tokens(darkBlock) };
+// One dark theme (DESIGN.md): every token is defined once in the :root block.
+const tokenBlock = css.match(/:root\s*\{([^}]*)\}/)?.[1] ?? "";
+const t = tokens(tokenBlock);
 
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5]
@@ -68,50 +67,47 @@ describe("styles.css keyboard accessibility", () => {
 });
 
 describe("design tokens", () => {
-  const required = ["ink", "ink-2", "ink-3", "paper", "surface", "rule", "rule-2", "marker", "on-marker", "breach", "breach-soft", "pass", "pass-soft", "other", "focus"];
+  const required = [
+    "bg", "panel", "panel-2", "panel-3", "line", "line-2", "fg", "fg-2", "fg-3", "on-light",
+    "fault", "fault-soft", "breach", "breach-soft", "pass", "pass-soft", "other", "other-soft",
+    "info", "info-soft", "slot-empty", "neutral-line", "focus",
+  ];
 
-  it("defines every token in the light set and again in the dark set", () => {
-    for (const name of required) {
-      expect(light[name], `light --${name}`).toBeDefined();
-      expect(tokens(darkBlock)[name], `dark --${name}`).toBeDefined();
+  it("defines every token in the :root block", () => {
+    for (const name of required) expect(t[name], `--${name}`).toBeDefined();
+  });
+
+  it("does not use raw colour literals outside the token block", () => {
+    const rest = css.replace(tokenBlock, "");
+    expect(rest.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
+  });
+
+  it("keeps body and secondary text at 4.5:1 or more on the page and on panels", () => {
+    for (const fg of ["fg", "fg-2", "fg-3"]) {
+      for (const bg of ["bg", "panel", "panel-2"]) {
+        expect(ratio(t[fg], t[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    for (const fg of ["fg", "fg-2"]) expect(ratio(t[fg], t["panel-3"]), `${fg} on panel-3`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps verdict and fault colours readable as text on panels and on their soft fills", () => {
+    for (const c of ["breach", "pass", "other", "fault", "info"]) {
+      expect(ratio(t[c], t.panel), `${c} on panel`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(t[c], t[`${c}-soft`]), `${c} on ${c}-soft`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(t.fg, t[`${c}-soft`]), `fg on ${c}-soft`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it("does not use raw colour literals outside the token blocks", () => {
-    const rest = css.replace(lightBlock, "").replace(darkBlock, "");
-    expect(rest.match(/#[0-9a-fA-F]{3,6}\b/g) ?? []).toEqual([]);
+  it("keeps text on the primary button at 4.5:1 or more", () => {
+    expect(ratio(t["on-light"], t.fg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  for (const [name, set] of [["light", light], ["dark", dark]] as const) {
-    describe(`${name} theme contrast`, () => {
-      it("keeps body and secondary text at 4.5:1 or more on the page and on the workspace", () => {
-        for (const fg of ["ink", "ink-2", "ink-3"]) {
-          for (const bg of ["paper", "surface"]) {
-            expect(ratio(set[fg], set[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
-          }
-        }
-      });
+  it("keeps the focus ring at 3:1 or more against the page and panels", () => {
+    for (const bg of ["bg", "panel", "panel-2"]) expect(ratio(t.focus, t[bg]), `focus on ${bg}`).toBeGreaterThanOrEqual(3);
+  });
 
-      it("keeps verdict colours readable as text on the workspace and on their soft backgrounds", () => {
-        for (const fg of ["breach", "pass", "other"]) {
-          for (const bg of ["surface", "paper"]) {
-            expect(ratio(set[fg], set[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
-          }
-        }
-        expect(ratio(set["breach"], set["breach-soft"])).toBeGreaterThanOrEqual(4.5);
-        expect(ratio(set["pass"], set["pass-soft"])).toBeGreaterThanOrEqual(4.5);
-        expect(ratio(set["ink"], set["breach-soft"])).toBeGreaterThanOrEqual(4.5);
-        expect(ratio(set["ink"], set["pass-soft"])).toBeGreaterThanOrEqual(4.5);
-      });
-
-      it("keeps text on the fault marker at 4.5:1 or more", () => {
-        expect(ratio(set["on-marker"], set["marker"])).toBeGreaterThanOrEqual(4.5);
-      });
-
-      it("keeps the focus ring and the marker at 3:1 or more against the workspace", () => {
-        expect(ratio(set["focus"], set["surface"])).toBeGreaterThanOrEqual(3);
-        expect(ratio(set["marker"], set["surface"])).toBeGreaterThanOrEqual(1.5);
-      });
-    });
-  }
+  it("never draws an empty indicator dark on dark: slot outlines reach 3:1", () => {
+    for (const bg of ["bg", "panel", "panel-2"]) expect(ratio(t["slot-empty"], t[bg]), `slot-empty on ${bg}`).toBeGreaterThanOrEqual(3);
+  });
 });

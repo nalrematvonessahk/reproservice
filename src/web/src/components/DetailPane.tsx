@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
 import type { Run, RunEvent, Scenario } from "../types";
 import { buildCauseChain } from "../chain";
 import { runStart } from "../lanes";
@@ -9,9 +10,28 @@ interface Props {
   scenario: Scenario;
   run: Run | null;
   onSelect: (eventId: string) => void;
+  // At 760 px and below the pane is a bottom sheet that opens when the user picks an event.
+  sheetOpen?: boolean;
+  onCloseSheet?: () => void;
 }
 
-export default function DetailPane({ event, events, scenario, run, onSelect }: Props) {
+const MOBILE = "(max-width: 760px)";
+
+export default function DetailPane({ event, events, scenario, run, onSelect, sheetOpen = false, onCloseSheet }: Props) {
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!sheetOpen || !window.matchMedia?.(MOBILE).matches) return;
+    const opener = document.activeElement as HTMLElement | null;
+    closeBtn.current?.focus();
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onCloseSheet?.();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      opener?.focus?.();
+    };
+  }, [sheetOpen, onCloseSheet]);
   const [showJson, setShowJson] = useState(false);
   const intervention = event?.action_id ? scenario.interventions.find((iv) => iv.id === event.action_id) ?? null : null;
   const parent = event?.parent_event_id ? events.find((e) => e.event_id === event.parent_event_id) ?? null : null;
@@ -21,9 +41,15 @@ export default function DetailPane({ event, events, scenario, run, onSelect }: P
   );
 
   return (
-    <aside className="pane detail" aria-label="Event detail">
+    <aside className={sheetOpen ? "pane detail sheet-open" : "pane detail"} aria-label="Event detail">
+      <span className="sheet-grab" aria-hidden="true" />
       <div className="pane-title">
         <h2>Event detail</h2>
+        {onCloseSheet && (
+          <button ref={closeBtn} className="icon-button sheet-close" aria-label="Close event detail" onClick={onCloseSheet}>
+            <X size={16} aria-hidden />
+          </button>
+        )}
       </div>
       {!event && <p className="hint">Select an event on the lanes or in the table to see its route, the fault that acted on it and what followed.</p>}
       {event && (

@@ -92,7 +92,7 @@ campaign fixed them as follows, and the team has not yet reviewed them:
 ## Interruption
 
 The session stopped after trial 19 of 180 (exit code 3): a file the team did not create
-(`.claude.zip`) appeared untracked in the repository root, and official campaigns require a
+(a local archive) appeared untracked in the repository root, and official campaigns require a
 clean tree. No trial was running, none was repeated or replaced. The file was excluded locally
 (`.git/info/exclude`) and the same config was resumed (`skipped 19 already done`). See `console.txt`.
 

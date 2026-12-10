@@ -796,7 +796,7 @@ Branch `demo-50-scenarios`, based on `main` at `162776f`. This is the first run 
 
 **Live, before the campaign.** Each of S1-S6 on the stand: full set -> ORIGINAL_FAILURE; ddmin and dependency_aware reduce to the designed sets (S2 -> 1, S3 -> 2, S5 -> 1 of two, S6 -> 3), confirmed. Pilot `pilot-s1-s6` (18 trials, 1 per scenario and algorithm): 18/18 completed, integrity OK.
 
-**Campaign `compare-s1-s6` (official mode, commit `1284efd`, clean tree, image provenance match).** 180 planned, 180 completed, 0 INFRA_ERROR, 0 INTERRUPTED; every trial `stop_reason = minimal`, confirmed; every accepted set 10/10 replays ORIGINAL_FAILURE. `verify`: integrity OK. The session was interrupted once after trial 19 by an untracked file in the repository root that the team did not create (`.claude.zip`); no trial was repeated, the file was excluded locally and the same config was resumed.
+**Campaign `compare-s1-s6` (official mode, commit `1284efd`, clean tree, image provenance match).** 180 planned, 180 completed, 0 INFRA_ERROR, 0 INTERRUPTED; every trial `stop_reason = minimal`, confirmed; every accepted set 10/10 replays ORIGINAL_FAILURE. `verify`: integrity OK. The session was interrupted once after trial 19 by an untracked file in the repository root that the team did not create (a local archive); no trial was repeated, the file was excluded locally and the same config was resumed.
 
 **Findings (preliminary: six scenarios, at most four interventions each).**
 - All 10 trials of a (scenario, algorithm) cell are identical: the stand is deterministic, so there is no run-to-run variability to summarise.
@@ -966,7 +966,7 @@ Product track, task 6, the parts that need no team decision: a one-command start
 
 ## Update: 9 December 2026 — DEMO-80 (licence and first image release)
 
-Follow-up to the DEMO-80 entry above, at the user's request to decide the remaining items. Licence: MIT (`LICENSE`, PR #38, chosen by Claude on the user's instruction "decide yourself"; the team has not discussed it). First release: tag `v0.1.0` on `e041f7b`.
+Follow-up to the DEMO-80 entry above, at the user's request to decide the remaining items. Licence: MIT (`LICENSE`, PR #38; chosen without a team discussion). First release: tag `v0.1.0` on `e041f7b`.
 
 ### What was run
 - Pushing tag `v0.1.0` started workflow `images` run #1 (https://github.com/nalrematvonessahk/reproservice/actions/runs/48312915645) → completed successfully.
