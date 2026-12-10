@@ -1031,6 +1031,6 @@ Follow-up to the entry above. It closes four gaps that entry left open. It also 
   - Removed with `down -v`.
 
 ### Limitations
-1. CLI exit code 130 (interrupt) is not verified on Windows. It needs a POSIX host or the Linux CI job.
+1. CLI exit code 130 (interrupt) is not verified on Windows. It needs a POSIX host. `ci.yml` does not run the integration suite.
 2. The GitHub Actions workflows `ci.yml` and `images.yml` have still not run.
 3. The quickstart time was measured with a warm Docker cache, as in the DEMO-80 entry.
