@@ -1,0 +1,411 @@
+openapi: 3.1.0
+info:
+  title: ReproService controller API
+  version: 1.0.0
+  summary: Public REST API of the controller, used by the web UI, reprocli and CI.
+  description: |
+    Source of truth for the public REST contract (docs/17-architecture-v2.md, ADR-007).
+    The API listens on 127.0.0.1 only (NFR01). Every body carries schema_version 1
+    where it says so. Errors use the ErrorBody envelope with a stable `code`.
+    `internal/controller/openapi_test.go` checks that this file and the controller's
+    route table list exactly the same operations.
+  license:
+    name: MIT
+    identifier: MIT
+# No authentication: the API is reachable from the engineer's own machine only (NFR01).
+security: []
+servers:
+  - url: http://127.0.0.1:7000
+tags:
+  - name: scenarios
+    description: Scenario import and versioning.
+  - name: runs
+    description: Run lifecycle, journal and export.
+  - name: reductions
+    description: Fault-set reduction.
+paths:
+  /api/scenarios:
+    post:
+      tags: [scenarios]
+      operationId: createScenario
+      summary: Validate a scenario and store it as a new immutable version (FR01, FR06, FR07).
+      parameters:
+        - name: repin
+          in: query
+          description: Pin a scenario recorded in another environment to this stand as a new version.
+          schema: { type: boolean }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Scenario' }
+      responses:
+        '200':
+          description: Stored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScenarioVersion' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/EnvironmentMismatch' }
+        '422':
+          description: INVALID_SCENARIO or UNKNOWN_INVARIANT.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/runs:
+    post:
+      tags: [runs]
+      operationId: createRun
+      summary: Start a run of a scenario version; idempotent by idempotency_key (FR02).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateRunRequest' }
+      responses:
+        '200':
+          description: A run with this idempotency key already exists; it is returned unchanged.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '202':
+          description: Accepted; poll GET /api/runs/{id}.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [run_id]
+                properties:
+                  run_id: { type: string }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: STAND_BUSY (another run occupies the stand) or ENVIRONMENT_MISMATCH.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/ErrorBody'
+                  - $ref: '#/components/schemas/EnvironmentMismatchBody'
+        '422': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/runs/{id}:
+    get:
+      tags: [runs]
+      operationId: getRun
+      summary: Current state and outcome of a run.
+      parameters: [{ $ref: '#/components/parameters/RunID' }]
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/runs/{id}/events:
+    get:
+      tags: [runs]
+      operationId: listEvents
+      summary: The run's journal, oldest first, at most 500 per page.
+      parameters:
+        - $ref: '#/components/parameters/RunID'
+        - name: cursor
+          in: query
+          description: The cursor of the previous page (milliseconds since the epoch).
+          schema: { type: string }
+      responses:
+        '200':
+          description: One page of events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events, cursor]
+                properties:
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/Event' }
+                  cursor:
+                    type: string
+                    description: Pass to the next call; empty when the page is empty.
+        '500': { $ref: '#/components/responses/Error' }
+  /api/runs/{id}/cancel:
+    post:
+      tags: [runs]
+      operationId: cancelRun
+      summary: Cancel a running run or the reduction in flight (FR09).
+      parameters: [{ $ref: '#/components/parameters/RunID' }]
+      responses:
+        '200':
+          description: cancel_requested, or not_running with the unchanged state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [cancel_requested, not_running] }
+                  state: { $ref: '#/components/schemas/RunState' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/runs/{id}/reduce:
+    post:
+      tags: [reductions]
+      operationId: reduceRun
+      summary: Reduce the run's intervention set to a confirmed smaller one (FR08, NFR06). Blocks until done.
+      parameters: [{ $ref: '#/components/parameters/RunID' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                algorithm: { $ref: '#/components/schemas/ReduceAlgorithm' }
+      responses:
+        '200':
+          description: The reduction record.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reduction' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/reductions/{id}:
+    get:
+      tags: [reductions]
+      operationId: getReduction
+      summary: A stored reduction record.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The stored reduction.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reduction' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/runs/{id}/export:
+    get:
+      tags: [runs]
+      operationId: exportRun
+      summary: The run and its full journal (FR12). Events carry no headers or bodies (NFR02).
+      parameters: [{ $ref: '#/components/parameters/RunID' }]
+      responses:
+        '200':
+          description: Export document.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schema_version, run, events]
+                properties:
+                  schema_version: { type: integer, const: 1 }
+                  run: { $ref: '#/components/schemas/Run' }
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/Event' }
+        '404': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+components:
+  parameters:
+    RunID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    Error:
+      description: Error envelope.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+    EnvironmentMismatch:
+      description: ENVIRONMENT_MISMATCH (FR07).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvironmentMismatchBody' }
+  schemas:
+    ErrorBody:
+      type: object
+      required: [code, message, correlation_id]
+      properties:
+        code: { type: string, description: 'Stable machine-readable reason, e.g. STAND_BUSY.' }
+        message: { type: string }
+        field: { type: string }
+        correlation_id: { type: string }
+    EnvMismatch:
+      type: object
+      required: [field, pinned, actual]
+      properties:
+        field: { type: string }
+        pinned: { type: string }
+        actual: { type: string }
+    EnvironmentMismatchBody:
+      type: object
+      required: [code, message, correlation_id, mismatches]
+      properties:
+        code: { type: string, const: ENVIRONMENT_MISMATCH }
+        message: { type: string }
+        correlation_id: { type: string }
+        mismatches:
+          type: array
+          items: { $ref: '#/components/schemas/EnvMismatch' }
+    Selector:
+      type: object
+      required: [logical_operation, source, target, method, normalized_path, attempt]
+      properties:
+        logical_operation: { type: string }
+        source: { type: string }
+        target: { type: string }
+        method: { type: string }
+        normalized_path: { type: string }
+        attempt: { type: integer, minimum: 1 }
+    ActionType:
+      type: string
+      enum: [delay, http_error, drop_response_after_success]
+    Action:
+      type: object
+      required: [type]
+      properties:
+        type: { $ref: '#/components/schemas/ActionType' }
+        delay_ms: { type: integer, minimum: 1 }
+        status_code: { type: integer, minimum: 400, maximum: 599 }
+    Intervention:
+      type: object
+      required: [id, selector, action, depends_on]
+      properties:
+        id: { type: string }
+        selector: { $ref: '#/components/schemas/Selector' }
+        action: { $ref: '#/components/schemas/Action' }
+        depends_on:
+          type: array
+          items: { type: string }
+    Environment:
+      type: object
+      required: [compose_profile, seed_id]
+      properties:
+        compose_profile: { type: string }
+        image_digests:
+          type: object
+          additionalProperties: { type: string }
+        seed_id: { type: string }
+        seed_hash: { type: string }
+        checkout_timeout_ms: { type: integer }
+    Budget:
+      type: object
+      required: [runs, seconds]
+      properties:
+        runs: { type: integer, minimum: 1 }
+        seconds: { type: integer, minimum: 1 }
+    Scenario:
+      type: object
+      required: [schema_version, id, environment, invariant_id, budget, interventions]
+      properties:
+        schema_version: { type: integer, const: 1 }
+        id: { type: string }
+        kind: { type: string }
+        environment: { $ref: '#/components/schemas/Environment' }
+        invariant_id: { type: string }
+        budget: { $ref: '#/components/schemas/Budget' }
+        interventions:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/Intervention' }
+    ScenarioVersion:
+      type: object
+      required: [schema_version, version_id, scenario_id, environment]
+      properties:
+        schema_version: { type: integer, const: 1 }
+        version_id: { type: string }
+        scenario_id: { type: string }
+        environment: { $ref: '#/components/schemas/Environment' }
+    CreateRunRequest:
+      type: object
+      required: [version_id, idempotency_key]
+      properties:
+        version_id: { type: string }
+        idempotency_key: { type: string }
+        active_intervention_ids:
+          description: Omitted = every intervention of the version; [] = none (FR11 baseline).
+          type: array
+          items: { type: string }
+    RunState:
+      type: string
+      enum: [VALIDATING, RESETTING, READY, RUNNING, ASSERTING, COMPLETED, CANCELLED, INFRA_ERROR]
+    Outcome:
+      type: string
+      enum: [PASS, ORIGINAL_FAILURE, OTHER_FAILURE, TIMEOUT, INAPPLICABLE]
+    Run:
+      type: object
+      required: [run_id, scenario_id, version_id, idempotency_key, state, active_intervention_ids, created_at, updated_at]
+      properties:
+        run_id: { type: string }
+        scenario_id: { type: string }
+        version_id: { type: string }
+        idempotency_key: { type: string }
+        state: { $ref: '#/components/schemas/RunState' }
+        outcome:
+          description: Present only once state is COMPLETED.
+          $ref: '#/components/schemas/Outcome'
+        stop_reason: { type: string }
+        active_intervention_ids:
+          type: array
+          items: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    EventPhase:
+      type: string
+      enum: [request, response, fault]
+    EventResult:
+      type: string
+      enum: [forwarded, faulted, dropped, held]
+    Event:
+      type: object
+      required: [event_id, run_id, logical_operation, source, target, method, normalized_path, attempt, monotonic_offset_ms, phase, result, created_at]
+      properties:
+        event_id: { type: string }
+        run_id: { type: string }
+        logical_operation: { type: string }
+        source: { type: string }
+        target: { type: string }
+        method: { type: string }
+        normalized_path: { type: string }
+        attempt: { type: integer }
+        parent_event_id: { type: string }
+        monotonic_offset_ms: { type: integer, format: int64 }
+        action_id: { type: string }
+        phase: { $ref: '#/components/schemas/EventPhase' }
+        result: { $ref: '#/components/schemas/EventResult' }
+        status_code: { type: integer }
+        created_at: { type: string, format: date-time }
+    ReduceAlgorithm:
+      type: string
+      enum: [ddmin, sequential, dependency_aware]
+    Reduction:
+      type: object
+      required: [reduction_id, run_id, algorithm, state, accepted_intervention_ids, confirmed, one_minimal, unstable,
+                 runs_used, max_runs, max_seconds, confirmation_runs, cache_hits, skipped_invalid, stop_reason, duration_ms]
+      properties:
+        reduction_id: { type: string }
+        run_id: { type: string }
+        algorithm: { $ref: '#/components/schemas/ReduceAlgorithm' }
+        state: { type: string, enum: [RUNNING, COMPLETED, INTERRUPTED] }
+        accepted_intervention_ids:
+          type: array
+          items: { type: string }
+        confirmed: { type: boolean }
+        one_minimal: { type: boolean }
+        unstable: { type: boolean }
+        runs_used: { type: integer }
+        max_runs: { type: integer }
+        max_seconds: { type: integer }
+        confirmation_runs: { type: integer }
+        cache_hits: { type: integer }
+        skipped_invalid: { type: integer }
+        stop_reason: { type: string }
+        error: { type: string }
+        duration_ms: { type: integer, format: int64 }
