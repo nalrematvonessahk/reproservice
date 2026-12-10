@@ -1008,3 +1008,29 @@ Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container, Node 22.2
 2. The CLI integration tests used a `reprocli` binary cross-compiled in the container (Go is not on the host). The `go build` path in `TestCLI_BuildProducesRunnableBinary` was exercised only through `REPRO_CLI_BINARY`.
 3. The controller and proxy still deploy together on one stand. ADR-006 explains why runs are not split into more services. This is a design choice, not a verified scalability property.
 4. gRPC fault injection into the system under test (approach C in `docs/17`) is not part of this change.
+
+## Update: 10 December 2026 — architecture v2, follow-up checks
+
+Follow-up to the entry above. It closes four gaps that entry left open. It also corrects one count in it.
+
+**Correction.** The entry above says the integration suite had "0 SKIP". That count was for top-level tests only. One subtest is skipped on every run on Windows: `TestCLI_FR14_ExitCodesAgainstStand/interrupt_exits_130_and_cancels_the_run`, because it "needs POSIX signals". So CLI exit code 130 (interrupt) was not checked on this machine.
+
+### What was run
+- Both stands were rebuilt with `up -d --build` from the committed tree at `d9ae2f9` (`git status` clean). The test binaries were cross-compiled again from the same tree. The full integration suite with `REPRO_CLI_BINARY`, `REPRO_BOOKING_CONTROLLER_URL`, `REPRO_DISRUPTIVE=1` and `REPRO_CLI_DISRUPTIVE=1` → 30 top-level PASS, 0 FAIL, 0 SKIP. Subtests: 23 PASS, 1 SKIP (the POSIX-signal subtest above).
+- Fresh `git clone` of `arch-contracts` (`d9ae2f9`) into a scratch directory, then `scripts/quickstart.sh` with `COMPOSE_PROJECT_NAME=repro-fresh REPRO_CONTROLLER_PORT=7100 REPRO_WEB_PORT=8180` → exit 0 in 28 s (Docker layer cache warm), `COMPLETED ORIGINAL_FAILURE`, minimal set `["fault-1"]`, `minimal`. The UI bundle on 8180 points at `http://127.0.0.1:7100`.
+- Web UI on that stand, in Chrome:
+  - Overview shows "Controller reachable".
+  - Loading the `double-payment-demo` example and starting a run shows "Original failure reproduced" ("payment_exactly_once violated: expected 1, actual 2"). There are 4 events in the table, and the dropped `fault-1` event links to its parent response event. These events reach the controller through the new gRPC ingest.
+  - Reduce with ddmin → 1 of 1 faults kept, 5 of 100 runs, confirmed, `stop_reason: minimal`.
+  - The stand was removed with `down -v`.
+- `deploy/templates/own-system`:
+  - `docker compose config -q` on the template as committed → valid.
+  - The template was copied to a scratch directory. `entry`/`dependency` were replaced by the booking images (`reproservice-booking-booking`, `reproservice-booking-hotel`) on port 8080. `stand/*` was filled from `deploy/booking/` (the workload URL was changed to `http://entry:8080/book`), with route `hotel` → `http://dependency:8080`. `REPRO_SOURCE` pointed at this checkout.
+  - `up -d --build` → `/healthz` 200 on `127.0.0.1:7300`. The proxy log shows `routes=["hotel"]` and `events_addr=controller:7001`.
+  - `config/booking/double-hold.json` was imported with `compose_profile` `own-system`, then run → `COMPLETED`, outcome `ORIGINAL_FAILURE`. ddmin → `["drop-hold"]`, confirmed, `one_minimal`, 9 runs, `stop_reason` `minimal`.
+  - Removed with `down -v`.
+
+### Limitations
+1. CLI exit code 130 (interrupt) is not verified on Windows. It needs a POSIX host or the Linux CI job.
+2. The GitHub Actions workflows `ci.yml` and `images.yml` have still not run.
+3. The quickstart time was measured with a warm Docker cache, as in the DEMO-80 entry.
