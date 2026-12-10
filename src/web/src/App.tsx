@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FileCode, Upload } from "lucide-react";
 import ScenarioPanel from "./components/ScenarioPanel";
 import TopBar from "./components/TopBar";
 import StepStrip from "./components/StepStrip";
@@ -11,7 +12,17 @@ import EventTimeline from "./components/EventTimeline";
 import ReductionPanel from "./components/ReductionPanel";
 import ComparePanel from "./components/ComparePanel";
 import ExportPanel from "./components/ExportPanel";
-import { API_BASE, cancelRun, createRun, createScenario, describeError, isExistingRun, reduceRun } from "./api";
+import { OfflineBanner, PageBar, Sidebar, TabBar } from "./components/Shell";
+import { EmptyState } from "./components/Bits";
+import Overview from "./pages/Overview";
+import Scenarios from "./pages/Scenarios";
+import Runs from "./pages/Runs";
+import { PATHS, useRoute } from "./router";
+import { recordRun, useHistory } from "./history";
+import type { HistoryEntry } from "./history";
+import { useControllerHealth } from "./health";
+import { runDurationSeconds } from "./verdict";
+import { cancelRun, createRun, createScenario, describeError, isExistingRun, reduceRun } from "./api";
 import type { ErrorView } from "./api";
 import { useEventPolling, useRunPolling } from "./hooks";
 import { normalizeScenario } from "./scenario";
@@ -44,6 +55,10 @@ export default function App() {
   const [repinning, setRepinning] = useState(false);
   const [step, setStep] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [route, navigate] = useRoute();
+  const { health, retry } = useControllerHealth();
+  const history = useHistory();
+  const [pendingExample, setPendingExample] = useState<string | undefined>(undefined);
 
   const runError = startError ?? pollError;
   // The run the page currently shows; lets a slow reduce response detect that the user
@@ -65,6 +80,26 @@ export default function App() {
   const acceptedIds = reduceResult && (reduceResult.confirmed ?? true) ? reduceResult.accepted_intervention_ids : null;
   const showDetail = currentStep <= 1;
 
+  useEffect(() => {
+    if (!run) return;
+    const seconds = runDurationSeconds(run);
+    recordRun({
+      run_id: run.run_id,
+      state: run.state,
+      outcome: run.outcome,
+      ...(isTerminalState(run.state) && seconds !== null ? { duration_ms: seconds * 1000 } : {}),
+    });
+  }, [run]);
+
+  useEffect(() => {
+    if (!runId || !reduceResult) return;
+    recordRun({
+      run_id: runId,
+      reduction_runs: reduceResult.runs_used,
+      ...((reduceResult.confirmed ?? true) ? { kept_ids: reduceResult.accepted_intervention_ids } : {}),
+    });
+  }, [runId, reduceResult]);
+
   function handleScenarioLoaded(sc: Scenario, vid: string) {
     setScenario(sc);
     setVersionId(vid);
@@ -76,6 +111,7 @@ export default function App() {
     setStartNotice(null);
     setReduceResult(null);
     setReduceError(null);
+    navigate(PATHS.workbench);
   }
 
   async function handleRepin() {
@@ -133,6 +169,17 @@ export default function App() {
         );
       }
       setRunId(res.run_id);
+      recordRun({
+        run_id: res.run_id,
+        version_id: versionId,
+        scenario_id: scenario!.id,
+        invariant_id: scenario!.invariant_id,
+        state: isExistingRun(res) ? res.state : "VALIDATING",
+        ...(isExistingRun(res) ? { outcome: res.outcome, active_ids: res.active_intervention_ids } : { active_ids: requested }),
+        started_at: isExistingRun(res) ? res.created_at : new Date().toISOString(),
+        faults_total: scenario!.interventions.length,
+        scenario: scenario!,
+      });
     } catch (e) {
       setStartError(describeError(e));
     } finally {
@@ -213,33 +260,115 @@ export default function App() {
     setReduceResult(null);
     setReduceError(null);
     setIdempotencyKey(newIdempotencyKey());
+    navigate(PATHS.load);
   }
+
+  // Reopens a run from the local history: the run and its events are fetched again from the
+  // controller by the polling hooks; only the scenario and version come from the record.
+  function openRun(e: HistoryEntry) {
+    if (standHeld) return;
+    setScenario(e.scenario);
+    setVersionId(e.version_id);
+    setActiveIds(new Set(e.active_ids));
+    setRunId(e.run_id);
+    setStep(0);
+    setSelectedId(null);
+    setStartError(null);
+    setStartNotice(null);
+    setReduceResult(null);
+    setReduceError(null);
+    setIdempotencyKey(newIdempotencyKey());
+    navigate(PATHS.workbench);
+  }
+
+  function openScenario(e: HistoryEntry) {
+    if (standHeld) return;
+    handleScenarioLoaded(e.scenario, e.version_id);
+    setIdempotencyKey(newIdempotencyKey());
+  }
+
+  const goLoad = useCallback(
+    (exampleKey?: string) => {
+      setPendingExample(exampleKey);
+      navigate(PATHS.load);
+    },
+    [navigate]
+  );
 
   const activeCount = run ? run.active_intervention_ids.length : activeIds.size;
 
+  const workbench = route === "workbench" && scenario && versionId;
+  const crumbs: Record<string, string[]> = {
+    overview: ["Overview"],
+    scenarios: ["Scenarios"],
+    load: ["Scenarios", "Load a scenario"],
+    runs: ["Runs"],
+    workbench: ["Run"],
+    "not-found": ["Not found"],
+  };
+
   return (
-    <div className="shell">
-      <TopBar
-        scenario={scenario}
-        versionId={versionId}
-        run={run}
-        eventCount={events.length}
-        locked={standHeld}
-        onCancel={handleCancel}
-        onNewRun={handleNewRun}
-        onRunAgain={handleRunAgain}
-      />
-      <aside className="notice" aria-label="Controller address">
-        Controller at <code>{API_BASE}</code>
-      </aside>
+    <div className="app">
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      <Sidebar route={route} health={health} scenarioId={scenario?.id ?? null} running={runActive} />
+      <div className="main-col">
+        {workbench ? (
+          <TopBar
+            scenario={scenario}
+            versionId={versionId}
+            run={run}
+            eventCount={events.length}
+            locked={standHeld}
+            onCancel={handleCancel}
+            onNewRun={handleNewRun}
+            onRunAgain={handleRunAgain}
+          />
+        ) : (
+          <PageBar crumbs={crumbs[route]} sub={route === "load" || route === "workbench" ? (scenario ? `current: ${scenario.id}` : "No scenario loaded") : undefined} />
+        )}
+        {health === "down" && <OfflineBanner onRetry={retry} />}
 
-      {scenario && versionId && <StepStrip step={currentStep} available={stepAvailable} onStep={setStep} />}
+        {workbench && <StepStrip step={currentStep} available={stepAvailable} onStep={setStep} />}
 
-      <main className={`ws${showDetail && scenario ? "" : " no-detail"}${scenario ? "" : " loader-ws"}`}>
-        {!scenario && <ScenarioPanel onLoaded={handleScenarioLoaded} disabled={standHeld} />}
+        <main id="main" tabIndex={-1} className={workbench ? `ws${showDetail ? "" : " no-detail"}` : "content"}>
+          {route === "overview" && <Overview history={history} health={health} onOpenRun={openRun} onLoad={goLoad} onAllRuns={() => navigate(PATHS.runs)} />}
+          {route === "scenarios" && <Scenarios history={history} onLoad={goLoad} onOpenScenario={openScenario} />}
+          {route === "runs" && <Runs history={history} onOpenRun={openRun} onLoad={() => goLoad()} />}
+          {route === "load" && <ScenarioPanel key={pendingExample ?? "default"} initialKey={pendingExample} onLoaded={handleScenarioLoaded} disabled={standHeld} />}
+          {route === "workbench" && !workbench && (
+            <div className="page">
+              <EmptyState
+                icon={<FileCode size={18} />}
+                title="No scenario loaded"
+                action={
+                  <button onClick={() => goLoad()}>
+                    <Upload size={14} aria-hidden />
+                    Load a scenario
+                  </button>
+                }
+              >
+                Load a scenario to choose faults and start a run, or open a run from the Runs page.
+              </EmptyState>
+            </div>
+          )}
+          {route === "not-found" && (
+            <div className="page">
+              <EmptyState
+                icon={<FileCode size={18} />}
+                title="This page does not exist"
+                action={
+                  <button onClick={() => navigate(PATHS.overview)}>Go to overview</button>
+                }
+              >
+                The address may be mistyped, or the page belongs to a later version.
+              </EmptyState>
+            </div>
+          )}
 
-        {scenario && versionId && (
-          <>
+          {workbench && (
+            <>
             <FaultsPane
               scenario={scenario}
               activeIds={activeIds}
@@ -329,9 +458,11 @@ export default function App() {
               <DetailPane event={selectedEvent} events={events} scenario={scenario} run={run} onSelect={setSelectedId} />
             )}
           </>
-        )}
-      </main>
-      <footer>SE-2416 diploma project</footer>
+          )}
+        </main>
+        <footer className="foot">SE-2416 diploma project · Astana IT University</footer>
+      </div>
+      <TabBar route={route} running={runActive} />
     </div>
   );
 }

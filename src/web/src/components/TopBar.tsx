@@ -1,7 +1,9 @@
+import { RotateCcw, Plus, Square } from "lucide-react";
 import type { Run, Scenario } from "../types";
 import { isTerminalState } from "../types";
 import { verdictFor } from "../verdict";
 import Glyph from "./Glyph";
+import { LogoMark } from "./Shell";
 
 interface Props {
   scenario: Scenario | null;
@@ -19,32 +21,29 @@ export default function TopBar({ scenario, versionId, run, eventCount, locked, o
   const active = run !== null && !isTerminalState(run.state);
   return (
     <header className="top">
-      <div className="brand">
-        <svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true" focusable="false">
-          <rect x="9" y="0" width="6" height="18" rx="1" fill="var(--marker)" />
-          <line x1="0" y1="3" x2="22" y2="3" stroke="var(--ink)" strokeWidth="2" />
-          <line x1="0" y1="9" x2="22" y2="9" stroke="var(--ink)" strokeWidth="2" />
-          <line x1="0" y1="15" x2="22" y2="15" stroke="var(--ink)" strokeWidth="2" />
-        </svg>
-        <h1>ReproService</h1>
-      </div>
-      <div className="context">
+      <h1 className="top-brand">
+        <LogoMark size={20} />
+        <span className="sr-only">ReproService</span>
+      </h1>
+      <div className="crumbs context">
+        <span className="crumb">Run</span>
         {scenario ? (
           <>
-            <span>
-              <strong>{scenario.id}</strong>
+            <span className="crumb current">
+              <code>{scenario.id}</code>
             </span>
-            <span>
-              invariant <strong>{scenario.invariant_id}</strong>
+            <span className="top-sub">
+              invariant <code>{scenario.invariant_id}</code>
+              {versionId && (
+                <>
+                  {" "}
+                  · version <code>{versionId}</code>
+                </>
+              )}
             </span>
-            {versionId && (
-              <span>
-                version <code>{versionId}</code>
-              </span>
-            )}
           </>
         ) : (
-          <span>No scenario loaded</span>
+          <span className="crumb current">No scenario loaded</span>
         )}
       </div>
       <div className="spacer" />
@@ -54,19 +53,22 @@ export default function TopBar({ scenario, versionId, run, eventCount, locked, o
           {verdict.chip}
         </span>
       )}
-      <div className="row">
+      <div className="row top-actions">
         {active && (
-          <button className="ghost" onClick={onCancel}>
+          <button className="danger" onClick={onCancel}>
+            <Square size={14} aria-hidden />
             Cancel run
           </button>
         )}
         {run && run.state === "INFRA_ERROR" && (
           <button onClick={onRunAgain} disabled={locked}>
+            <RotateCcw size={14} aria-hidden />
             Run again
           </button>
         )}
         {run && isTerminalState(run.state) && run.state !== "INFRA_ERROR" && (
-          <button className="ghost" onClick={onNewRun} disabled={locked}>
+          <button className="secondary" onClick={onNewRun} disabled={locked}>
+            <Plus size={14} aria-hidden />
             Start a different run
           </button>
         )}

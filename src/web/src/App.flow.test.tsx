@@ -103,6 +103,9 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  // The workflow starts on the "Load a scenario" page; Overview is the default route.
+  window.location.hash = "#/scenarios/new";
+  window.localStorage.clear();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -194,7 +197,8 @@ describe("main workflow", () => {
       await click(/Validate & load scenario/);
       expect(container.querySelector('[role="alert"]')?.textContent).toMatch(msg);
     }
-    expect(calls).toEqual([]);
+    // only the background reachability check, never a scenario or run call
+    expect(calls.filter((c) => !c.endsWith("/healthz"))).toEqual([]);
   });
 
   it("does not crash on a scenario that omits depends_on", async () => {

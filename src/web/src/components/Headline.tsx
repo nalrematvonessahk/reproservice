@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Run, Scenario } from "../types";
 import { runDurationSeconds, verdictFor } from "../verdict";
+import { Copy, RotateCcw } from "lucide-react";
 import Glyph from "./Glyph";
 
 interface Props {
@@ -33,10 +34,10 @@ export default function Headline({ scenario, run, eventCount, activeCount, locke
   if (run && run.state === "INFRA_ERROR") {
     return (
       <div className="infra" role="alert">
-        <h2>
-          <Glyph kind="infra" />
-          {verdict.title}
-        </h2>
+        <span className="icon-box" aria-hidden="true">
+          <Glyph kind="infra" size={20} />
+        </span>
+        <h2>{verdict.title}</h2>
         <p>{verdict.detail}</p>
         <dl className="facts plain">
           <dt>state</dt>
@@ -58,9 +59,11 @@ export default function Headline({ scenario, run, eventCount, activeCount, locke
         </dl>
         <div className="row">
           <button onClick={onRunAgain} disabled={locked}>
+            <RotateCcw size={14} aria-hidden />
             Run again
           </button>
-          <button className="ghost" onClick={copyDetails}>
+          <button className="secondary" onClick={copyDetails}>
+            <Copy size={14} aria-hidden />
             {copied ? "Copied" : "Copy error details"}
           </button>
         </div>
@@ -69,11 +72,12 @@ export default function Headline({ scenario, run, eventCount, activeCount, locke
   }
 
   return (
-    <div className="headline">
-      <div className={`state v-${verdict.tone}`}>
-        <Glyph kind={verdict.glyph} />
-        {run ? verdict.chip : "Ready"}
-      </div>
+    <div className={`headline v-${verdict.tone}`}>
+      <span className="icon-box" aria-hidden="true">
+        <Glyph kind={verdict.glyph} size={20} />
+      </span>
+      <div className="headline-body">
+      <div className={`state v-${verdict.tone}`}>{run ? verdict.chip : "Ready"}</div>
       <h2>{verdict.title}</h2>
       <p>{verdict.detail}</p>
       {run && (
@@ -88,6 +92,7 @@ export default function Headline({ scenario, run, eventCount, activeCount, locke
           <code>{run.stop_reason}</code>
         </p>
       )}
+      </div>
     </div>
   );
 }

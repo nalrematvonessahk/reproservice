@@ -1,6 +1,6 @@
 # ReproService web UI: design
 
-Status: **approved on 10 December 2026, implementation in progress.** This replaces the light Barlow design of DEMO-68 (2 December 2026). Parts of the app that already follow this file are listed under "Implementation status" at the end.
+Status: **approved on 10 December 2026, mostly implemented (see the end of this file).** This replaces the light Barlow design of DEMO-68 (2 December 2026). Parts of the app that already follow this file are listed under "Implementation status" at the end.
 
 Source of truth for visuals: [`design/reproservice.pen`](../../design/reproservice.pen), opened in pen.dev. When this file and the canvas disagree, this file wins; fix the canvas in the same change. The older mockups (`prototype/redesign.html`, `prototype/index.html`, the `Archive · v1` pages in the .pen file) are superseded and kept only for history.
 
@@ -35,12 +35,12 @@ One dark theme. Define them as CSS custom properties on `:root`; components use 
 | `--fg-2` | `#A4ADBA` | secondary text |
 | `--fg-3` | `#7E8896` | labels, timestamps; ≥4.5:1 on `--panel-3` |
 | `--on-light` | `#0A0C0F` | text on `--fg` (primary button) |
-| `--fault` (+`-soft` `#F5B83D1F`) | `#F5B83D` | **an injected fault**, and the brand mark. Nothing else. |
+| `--fault` (+`-soft` `#F5B83D1F`) | `#F5B83D` | **an injected fault**; also the brand mark and the active nav icon. Nothing else. |
 | `--breach` (+`-soft` `#FF6B5E1F`) | `#FF6B5E` | ORIGINAL_FAILURE, invariant violated, dropped, destructive actions |
 | `--pass` (+`-soft` `#3FD68F1A`) | `#3FD68F` | PASS, valid, confirmed, redaction done |
 | `--other` (+`-soft` `#C792FF1F`) | `#C792FF` | OTHER_FAILURE; second series in charts |
 | `--info` (+`-soft` `#6EA8FE1F`) | `#6EA8FE` | running, progress, focus ring, first series in charts |
-| `--slot-empty` | `#3A4250` | outline of empty or inactive slots |
+| `--slot-empty` | `#5E6879` | outline of empty or inactive slots; ≥3:1 on `--panel` and `--panel-2` |
 | `--neutral-line` | `#4A5363` | border of neutral badges and the infra block |
 
 Soft fills sit under a 1 px border of the same hue at about 33 % alpha (`#FF6B5E55` and so on).
@@ -52,7 +52,7 @@ Soft fills sit under a 1 px border of the same hue at about 33 % alpha (`#FF6B5E
 ## Rules that are not negotiable
 
 1. **Indicators are never dark on dark.** An empty or inactive slot (tally cell, progress track, state bar, matrix cell, kept-fault bar) is drawn as a 1.5 px `--slot-empty` outline, never as a dark fill. Neutral badges get `--panel-2` fill, `--neutral-line` border and `--fg-2` text.
-2. **Amber means "we injected a fault here".** It also marks the brand logo; it is not used for warnings, selection or emphasis.
+2. **Amber means "we injected a fault here".** Besides faults it marks only the brand logo and the icon of the active navigation item; it is never used for warnings, selection or emphasis.
 3. **Never colour alone.** Every state has a glyph and a word next to the colour (table below).
 4. **Every verdict sits next to its evidence:** expected and actual counts, the event, the selector, the run id.
 5. **No invented specifics.** Every line on screen is built from `Run`, `RunEvent[]`, `Scenario`, `ReduceResult`, `summarizeRepeats()` and other API data. Sample values in the .pen file (order ids, digests, the "after" column on Compare, API keys, prices) are illustrative.
@@ -140,4 +140,16 @@ Button (primary = `--fg` fill with `--on-light` text; secondary = `--panel-2` + 
 
 ## Implementation status
 
-Not started (10 December 2026).
+10 December 2026, branch `ui-dark-redesign`.
+
+Implemented:
+- Tokens, Geist Sans / Geist Mono (self-hosted), lucide icons for status glyphs.
+- Shell: sidebar at 1180 px and up, icon rail from 760 to 1179 px, top bar and tab bar below 760 px; skip link; offline banner from the controller health check.
+- Routes: Overview, Scenarios, Load a scenario, Run (workbench), Runs, not found.
+- Overview, Scenarios and Runs pages fed by a local run history in the browser (the controller has no list endpoints).
+- Confirm dialog (clear history).
+- Workbench restyled: top bar with verdict chip, step strip, faults pane, headline, trace lanes, events table, event detail, Reduce, Verify fix, Export. On tablet and mobile the result comes first, then detail, then faults.
+
+Checked: `npm test` (22 files, 196 tests passed, 4 skipped), `npm run typecheck`, `npm run build`; the multi-fault example was run, reduced, compared and exported against the local stand and checked by eye at 1440, 1024 and 390 px.
+
+Not yet: command palette, toasts, bottom sheets for event detail and export on mobile, sign-in and landing screens, campaign screens.
