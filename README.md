@@ -30,7 +30,7 @@ Tamerlan Khassenov · Aldiyar Gaisa · Askhat Rakhmetollayev
 
 ## Статус реализации (14 и 18 ноября 2026)
 
-Backend (controller/proxy/runner/oracle/reducer, демо-сервисы orders/payments/inventory) и web UI (React+TypeScript+Vite) реализованы и проверены реальным запуском через Docker Compose: сценарий с потерей успешного ответа платежа воспроизводит двойной платёж, а `POST /api/runs/{id}/reduce` сокращает набор вмешательств до минимального на реальном стенде (не на синтетических данных), и это видно в UI, а не только через curl. Подробности и ограничения: VERIFICATION.md, src/controller/README.md, src/proxy/README.md, src/runner/README.md, src/reducer/README.md, src/web/README.md. Обновление 18 ноября 2026 (DEMO-52): проверены и исправлены runner/oracle/reducer и отмена (FR02, FR06, FR08, FR09, NFR06) — три дефекта найдены вживую и исправлены, добавлены юнит- и интеграционные тесты (прогон и таблица приёмки с ограничениями: VERIFICATION.md). TIMEOUT проверен только юнит-тестами (с 8 декабря 2026, DEMO-63, — и вживую на стенде); reset — SQL-truncate, а не пересоздание volume, seed пуст. Обновление 3 декабря 2026 (DEMO-64): пустой seed — осознанный детерминированный baseline, а не пропуск; что сбрасывается, что не сбрасывается и что идентифицирует хеш seed — src/runner/README.md. Обновление 7 декабря 2026 (DEMO-74): изоляция между запусками — ограда запуска в test-app БД, proxy не пересылает задержанные и удерживаемые запросы завершённого run, контроллер дожидается запросов run до oracle и восстанавливает стенд после сбоя или рестарта (src/runner/README.md, src/proxy/README.md, src/controller/README.md, VERIFICATION.md). Код ещё не проверен Алдияром, Асхатом и руководителем, а результаты сравнительного эксперимента (DEMO-50, `tests/experiment/evidence/compare-s1-s6/`, `tests/results.csv` — его проекция) и NFR03 (30/30 на S1, `tests/experiment/evidence/nfr03-s1/`) предварительные и не рецензированы командой; ddmin и dependency_aware на шести сценариях не различаются (подробности: VERIFICATION.md).
+Backend (controller/proxy/runner/oracle/reducer, демо-сервисы orders/payments/inventory) и web UI (React+TypeScript+Vite) реализованы и проверены реальным запуском через Docker Compose: сценарий с потерей успешного ответа платежа воспроизводит двойной платёж, а `POST /api/runs/{id}/reduce` сокращает набор вмешательств до минимального на реальном стенде (не на синтетических данных), и это видно в UI, а не только через curl. Подробности и ограничения: VERIFICATION.md, internal/controller/README.md, internal/proxy/README.md, internal/runner/README.md, internal/reducer/README.md, web/README.md. Обновление 18 ноября 2026 (DEMO-52): проверены и исправлены runner/oracle/reducer и отмена (FR02, FR06, FR08, FR09, NFR06) — три дефекта найдены вживую и исправлены, добавлены юнит- и интеграционные тесты (прогон и таблица приёмки с ограничениями: VERIFICATION.md). TIMEOUT проверен только юнит-тестами (с 8 декабря 2026, DEMO-63, — и вживую на стенде); reset — SQL-truncate, а не пересоздание volume, seed пуст. Обновление 3 декабря 2026 (DEMO-64): пустой seed — осознанный детерминированный baseline, а не пропуск; что сбрасывается, что не сбрасывается и что идентифицирует хеш seed — internal/runner/README.md. Обновление 7 декабря 2026 (DEMO-74): изоляция между запусками — ограда запуска в test-app БД, proxy не пересылает задержанные и удерживаемые запросы завершённого run, контроллер дожидается запросов run до oracle и восстанавливает стенд после сбоя или рестарта (internal/runner/README.md, internal/proxy/README.md, internal/controller/README.md, VERIFICATION.md). Код ещё не проверен Алдияром, Асхатом и руководителем, а результаты сравнительного эксперимента (DEMO-50, `tests/experiment/evidence/compare-s1-s6/`, `tests/results.csv` — его проекция) и NFR03 (30/30 на S1, `tests/experiment/evidence/nfr03-s1/`) предварительные и не рецензированы командой; ddmin и dependency_aware на шести сценариях не различаются (подробности: VERIFICATION.md).
 
 Quickstart (9 December 2026, DEMO-80): `scripts/quickstart.sh` starts the stand and shows the double charge being reproduced and reduced; connecting your own Compose system: [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
@@ -43,14 +43,43 @@ curl -s -X POST http://127.0.0.1:7000/api/runs -H "Content-Type: application/jso
 curl -s http://127.0.0.1:7000/api/runs/<run_id>
 ```
 
-Веб-интерфейс поднимается вместе со стендом (сервис `web`, nginx со собранным `src/web`): http://localhost:8080. Node на машине для этого не нужен; `npm run dev` в `src/web` остаётся для разработки UI. Адрес контроллера вшивается в сборку: при другом порте контроллера задайте `REPRO_API_BASE` (с `deploy/compose.local-port.yml` это делается само), порт интерфейса меняется через `REPRO_WEB_PORT`. Образ интерфейса не входит в окружение стенда FR07: правка UI не блокирует сохранённые сценарии.
+Веб-интерфейс поднимается вместе со стендом (сервис `web`, nginx со собранным `web`): http://localhost:8080. Node на машине для этого не нужен; `npm run dev` в `web` остаётся для разработки UI. Адрес контроллера вшивается в сборку: при другом порте контроллера задайте `REPRO_API_BASE` (с `deploy/compose.local-port.yml` это делается само), порт интерфейса меняется через `REPRO_WEB_PORT`. Образ интерфейса не входит в окружение стенда FR07: правка UI не блокирует сохранённые сценарии.
 
 `scripts/stand-up.sh` вместо `docker compose ... up` дополнительно передаёт контроллеру ID образов стенда, и тогда FR07 сравнивает и digest-ы. С 3 декабря 2026 тестовая сеть `repro-net` объявлена `internal` (NFR01). Если стенд был поднят до этого изменения, один раз выполните `docker compose -f deploy/docker-compose.yml down` (без `-v`, данные сохраняются), иначе контейнеры баз могут остаться в сети без DNS-имени, и контроллер их не найдёт.
 
-Тесты: `go test ./...` (юнит, без стенда) и `go test -tags=integration ./tests/integration/...` (нужен запущенный стенд).
+Tests: `go test ./...` (unit, no stand) and `go test -tags=integration ./tests/integration/...` (needs the running stand; without Go on the host, cross-compile the test binary in a container, see tests/integration/README.md).
 
-Запуск из CI (FR14, DEMO-40): CLI `reprocli` запускает один сценарий через API контроллера и возвращает разные exit codes для PASS, нарушения инварианта и инфраструктурной ошибки. Собирать бинарник (`go build -o reprocli ./src/cli`), не `go run`: `go run` превращает любой ненулевой код в 1. Контракт кодов, JSON-результат и пример для CI: [src/cli/README.md](src/cli/README.md).
+Запуск из CI (FR14, DEMO-40): CLI `reprocli` запускает один сценарий через API контроллера и возвращает разные exit codes для PASS, нарушения инварианта и инфраструктурной ошибки. Собирать бинарник (`go build -o reprocli ./cmd/reprocli`), не `go run`: `go run` превращает любой ненулевой код в 1. Контракт кодов, JSON-результат и пример для CI: [internal/cli/README.md](internal/cli/README.md).
 
+
+## Architecture v2 (10 December 2026)
+
+The code follows the standard Go layout, and every process boundary has a written contract
+(design and ADR-006/007: [docs/17-architecture-v2.md](docs/17-architecture-v2.md)).
+
+| Path | What |
+|---|---|
+| `cmd/controller`, `cmd/proxy`, `cmd/reprocli` | Thin `main` packages: config → wiring → run |
+| `internal/controller`, `internal/proxy`, `internal/runner`, `internal/oracle`, `internal/reducer`, `internal/cli` | All platform logic, one package per component |
+| `internal/schema`, `internal/control`, `internal/platform` | Domain types; proto ↔ domain conversion and error reasons; logging, graceful lifecycle, gRPC conventions |
+| `proto/reproservice/control/v1` | Control-plane contract (gRPC): `ProxyControlService`, `EventIngestService` |
+| `api/openapi/controller.v1.yaml` | Public REST contract (OpenAPI 3.1) |
+| `internal/gen`, `web/src/generated` | Code generated from the contracts (committed; CI checks it is current) |
+| `demo/services/*` | The demo system under test, kept apart from the platform |
+| `web/` | React UI |
+
+Contracts are generated, not hand-written:
+
+```
+docker run --rm -v "$(pwd -W)":/workspace -w /workspace bufbuild/buf:1.76.0 lint
+docker run --rm -v "$(pwd -W)":/workspace -w /workspace bufbuild/buf:1.76.0 generate
+cd web && npm run gen:api
+```
+
+The controller ↔ proxy control plane runs over gRPC on ports 7001 and 9001 inside `repro-net`; neither is
+published to the host (NFR01). The proxy's journal events no longer go through the public REST port.
+CI (`.github/workflows/ci.yml`) runs gofmt, vet, unit and race tests, `buf lint`/`breaking`, OpenAPI
+lint and the web checks on every pull request.
 ## Навигация
 
 - [01-proposal.md](docs/01-proposal.md)
