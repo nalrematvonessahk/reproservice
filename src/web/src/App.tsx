@@ -13,7 +13,9 @@ import ReductionPanel from "./components/ReductionPanel";
 import ComparePanel from "./components/ComparePanel";
 import ExportPanel from "./components/ExportPanel";
 import { OfflineBanner, PageBar, Sidebar, TabBar } from "./components/Shell";
-import { EmptyState } from "./components/Bits";
+import { EmptyState, outcomeWord } from "./components/Bits";
+import CommandPalette from "./components/CommandPalette";
+import { ToastHost, showToast } from "./toast";
 import Overview from "./pages/Overview";
 import Scenarios from "./pages/Scenarios";
 import Runs from "./pages/Runs";
@@ -59,6 +61,12 @@ export default function App() {
   const { health, retry } = useControllerHealth();
   const history = useHistory();
   const [pendingExample, setPendingExample] = useState<string | undefined>(undefined);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // Runs seen while still working: only those get a "finished" toast, so reopening an old
+  // run from the history does not announce it again.
+  const seenWorking = useRef<Set<string>>(new Set());
+  const announced = useRef<Set<string>>(new Set());
 
   const runError = startError ?? pollError;
   // The run the page currently shows; lets a slow reduce response detect that the user
@@ -79,6 +87,32 @@ export default function App() {
     null;
   const acceptedIds = reduceResult && (reduceResult.confirmed ?? true) ? reduceResult.accepted_intervention_ids : null;
   const showDetail = currentStep <= 1;
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    setSheetOpen(false);
+  }, [runId, route]);
+
+  useEffect(() => {
+    if (!run) return;
+    if (!isTerminalState(run.state)) {
+      seenWorking.current.add(run.run_id);
+    } else if (seenWorking.current.has(run.run_id) && !announced.current.has(run.run_id)) {
+      announced.current.add(run.run_id);
+      const word = outcomeWord(run.state, run.outcome);
+      showToast(run.state === "INFRA_ERROR" ? "error" : "info", `Run finished: ${word}`, run.run_id);
+    }
+  }, [run]);
 
   useEffect(() => {
     if (!run) return;
@@ -223,6 +257,14 @@ export default function App() {
       if (currentRunId.current === forRun) {
         setReduceResult(res);
         setReduceError(null);
+        const total = scenario ? scenario.interventions.length : res.accepted_intervention_ids.length;
+        showToast(
+          "success",
+          (res.confirmed ?? true)
+            ? `Reduced to ${res.accepted_intervention_ids.length} of ${total} faults`
+            : "Reduction finished without confirmation",
+          `${res.runs_used} run(s) · stop_reason ${res.stop_reason}`
+        );
       }
     } catch (e) {
       if (currentRunId.current === forRun) setReduceError(describeError(e));
@@ -287,6 +329,12 @@ export default function App() {
     setIdempotencyKey(newIdempotencyKey());
   }
 
+  const selectEvent = useCallback((id: string) => {
+    setSelectedId(id);
+    setSheetOpen(true);
+  }, []);
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
+
   const goLoad = useCallback(
     (exampleKey?: string) => {
       setPendingExample(exampleKey);
@@ -312,7 +360,7 @@ export default function App() {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <Sidebar route={route} health={health} scenarioId={scenario?.id ?? null} running={runActive} />
+      <Sidebar route={route} health={health} scenarioId={scenario?.id ?? null} running={runActive} onSearch={() => setPaletteOpen(true)} />
       <div className="main-col">
         {workbench ? (
           <TopBar
@@ -399,7 +447,7 @@ export default function App() {
                   events={events}
                   interventions={scenario.interventions}
                   selectedId={selectedEvent?.event_id ?? null}
-                  onSelect={setSelectedId}
+                  onSelect={selectEvent}
                   outcome={run?.state === "COMPLETED" ? run.outcome : undefined}
                   running={runActive}
                 />
@@ -407,7 +455,7 @@ export default function App() {
                   events={events}
                   scenario={scenario}
                   selectedId={selectedEvent?.event_id ?? null}
-                  onSelect={setSelectedId}
+                  onSelect={selectEvent}
                 />
               </div>
 
@@ -427,7 +475,7 @@ export default function App() {
                   events={events}
                   interventions={scenario.interventions}
                   selectedId={selectedEvent?.event_id ?? null}
-                  onSelect={setSelectedId}
+                  onSelect={selectEvent}
                   acceptedIds={acceptedIds}
                   outcome={run?.state === "COMPLETED" ? run.outcome : undefined}
                 />
@@ -455,7 +503,15 @@ export default function App() {
             </section>
 
             {showDetail && (
-              <DetailPane event={selectedEvent} events={events} scenario={scenario} run={run} onSelect={setSelectedId} />
+              <DetailPane
+                event={selectedEvent}
+                events={events}
+                scenario={scenario}
+                run={run}
+                onSelect={setSelectedId}
+                sheetOpen={sheetOpen}
+                onCloseSheet={closeSheet}
+              />
             )}
           </>
           )}
@@ -463,6 +519,17 @@ export default function App() {
         <footer className="foot">SE-2416 diploma project · Astana IT University</footer>
       </div>
       <TabBar route={route} running={runActive} />
+      {workbench && showDetail && sheetOpen && <div className="sheet-scrim" aria-hidden="true" onClick={closeSheet} />}
+      <ToastHost />
+      {paletteOpen && (
+        <CommandPalette
+          history={history}
+          onNavigate={navigate}
+          onLoadExample={(key) => goLoad(key)}
+          onOpenRun={openRun}
+          onClose={() => setPaletteOpen(false)}
+        />
+      )}
     </div>
   );
 }

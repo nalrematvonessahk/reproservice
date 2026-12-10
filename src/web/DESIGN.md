@@ -148,8 +148,11 @@ Implemented:
 - Routes: Overview, Scenarios, Load a scenario, Run (workbench), Runs, not found.
 - Overview, Scenarios and Runs pages fed by a local run history in the browser (the controller has no list endpoints).
 - Confirm dialog (clear history).
+- Command palette (Ctrl K / ⌘K, or Search in the sidebar): pages, built-in examples, the last 8 runs.
+- Toasts (success, error, info) for a finished run, a reduction, export copy and download, and clearing the history; at most three on screen, six seconds each, one polite live region.
+- Event detail as a bottom sheet at 760 px and below: opens when an event is picked, focus moves to its close button, Escape or the scrim closes it.
 - Workbench restyled: top bar with verdict chip, step strip, faults pane, headline, trace lanes, events table, event detail, Reduce, Verify fix, Export. On tablet and mobile the result comes first, then detail, then faults.
 
-Checked: `npm test` (22 files, 196 tests passed, 4 skipped), `npm run typecheck`, `npm run build`; the multi-fault example was run, reduced, compared and exported against the local stand and checked by eye at 1440, 1024 and 390 px.
+Checked: `npm test` (23 files, 203 tests passed, 4 skipped), `npm run typecheck`, `npm run build`; the multi-fault example was run, reduced, compared and exported against the local stand and checked by eye at 1440, 1024 and 390 px.
 
-Not yet: command palette, toasts, bottom sheets for event detail and export on mobile, sign-in and landing screens, campaign screens.
+Not yet: export as a bottom sheet on mobile (Export stays a full-width step there), sign-in and landing screens (the controller has no accounts and listens on 127.0.0.1 only), campaign screens (the DEMO-50 campaign runs from `tests/experiment`, the controller has no campaign API).

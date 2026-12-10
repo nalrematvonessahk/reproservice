@@ -3,6 +3,7 @@ import { describeError, exportRun } from "../api";
 import type { ErrorView } from "../api";
 import { buildExportDocument, exportFilename, mayBeTruncated, serializeExport } from "../exportDoc";
 import type { ExportDocument, ReduceResult, Run, Scenario } from "../types";
+import { showToast } from "../toast";
 
 interface Props {
   run: Run;
@@ -38,8 +39,10 @@ export default function ExportPanel({ run, scenario, reduction }: Props) {
     try {
       await navigator.clipboard.writeText(serializeExport(doc));
       setCopied(true);
+      showToast("success", "Export copied", "The JSON is on the clipboard.");
     } catch {
       setCopied(false);
+      showToast("error", "Could not copy", "The browser refused clipboard access. Use Download JSON instead.");
     }
   }
 
@@ -55,6 +58,7 @@ export default function ExportPanel({ run, scenario, reduction }: Props) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("success", "Export downloaded", a.download);
   }
 
   return (

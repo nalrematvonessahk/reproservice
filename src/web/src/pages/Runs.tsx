@@ -5,6 +5,7 @@ import type { HistoryEntry } from "../history";
 import { badgeForRun } from "../components/StatusBadge";
 import { EmptyState, KeptBar, OutcomeBadge } from "../components/Bits";
 import ConfirmDialog from "../components/Dialog";
+import { showToast } from "../toast";
 
 interface Props {
   history: HistoryEntry[];
@@ -142,7 +143,9 @@ export default function Runs({ history, onOpenRun, onLoad }: Props) {
           danger
           onClose={() => setConfirming(false)}
           onConfirm={() => {
+            const count = history.length;
             clearHistory();
+            showToast("success", "History cleared", `${count} run(s) removed from this browser. The controller keeps them.`);
             setConfirming(false);
           }}
         >

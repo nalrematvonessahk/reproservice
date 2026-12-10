@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FileCode, History, LayoutDashboard, Play, RotateCcw, WifiOff } from "lucide-react";
+import { FileCode, History, LayoutDashboard, Play, RotateCcw, Search, WifiOff } from "lucide-react";
 import { API_BASE } from "../api";
 import type { Health } from "../health";
 import { PATHS } from "../router";
@@ -48,9 +48,12 @@ interface SidebarProps {
   health: Health;
   scenarioId: string | null;
   running: boolean;
+  onSearch: () => void;
 }
 
-export function Sidebar({ route, health, scenarioId, running }: SidebarProps) {
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+export function Sidebar({ route, health, scenarioId, running, onSearch }: SidebarProps) {
   return (
     <div className="side">
       <a className="side-brand" href={PATHS.overview}>
@@ -64,6 +67,11 @@ export function Sidebar({ route, health, scenarioId, running }: SidebarProps) {
           <code>{API_BASE.replace(/^https?:\/\//, "")}</code>
         </span>
       </aside>
+      <button className="side-search" onClick={onSearch} aria-keyshortcuts={IS_MAC ? "Meta+K" : "Control+K"}>
+        <Search size={15} aria-hidden />
+        <span className="nav-label">Search</span>
+        <kbd>{IS_MAC ? "⌘K" : "Ctrl K"}</kbd>
+      </button>
       <nav className="side-nav" aria-label="Main">
         <p className="side-group">Workspace</p>
         <ul>
