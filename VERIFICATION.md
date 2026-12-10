@@ -977,3 +977,34 @@ Follow-up to the DEMO-80 entry above, at the user's request to decide the remain
 1. Still open: a person outside the team following `docs/QUICKSTART.md` (the task's acceptance criterion).
 2. The published web image has the API address `http://127.0.0.1:7000` built in; another controller port needs a local build of the UI.
 3. The demo services (orders, payments, inventory, booking, hotel) are not published; `scripts/quickstart.sh` builds them.
+
+## Update: 10 December 2026 — architecture v2 (control plane over gRPC, contracts, layout; NFR01, FR06, FR09, FR13, FR14)
+
+Branch `arch-contracts`, based on `main` at `84e7228`. The Go code moved to the `cmd/` + `internal/` layout. The controller↔proxy control plane (activate, settle, finish, abort, event ingest) now runs over gRPC with protobuf contracts in `proto/`. The REST API is described in `api/openapi/controller.v1.yaml`, and a test checks it against the route table. Design and decisions: `docs/17-architecture-v2.md` (ADR-006, ADR-007). The REST API, scenario format, data plane, oracle, reducer and SQL schemas/seed did not change. The seed hash is unchanged. Not reviewed by the team yet.
+
+### Environment
+Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container, Node 22.22.0, buf 1.76.0, Redocly CLI 2. The stands were built from the branch working tree just before it was committed (edits after the build were limited to tests and docs). Main stand on `127.0.0.1:7000`, booking stand on `127.0.0.1:7200`. Commit `2417bfe`.
+
+### What was run
+- gofmt (CR-stripped) over all `.go` files → clean. `go vet ./...` and `go vet -tags=integration ./tests/...` → clean. `go test -count=1 ./...` → all packages ok.
+- `go test -race` on `internal/proxy` and `internal/controller/...` → ok.
+- DB tests with `REPRO_TEST_PG_DSN` against a disposable `postgres:16-alpine` (`internal/controller/store`, `internal/runner`, `internal/oracle`) → 38 PASS, 0 FAIL, 0 SKIP.
+- `buf lint` → clean. `buf generate` → no diff against the committed `internal/gen`. `redocly lint api/openapi/controller.v1.yaml` → valid.
+- `web`: `npm run typecheck` → ok (including the compile-time checks of the hand-written types against the generated OpenAPI types). `npm test` → 203 passed, 4 skipped. `npm run build` → ok. `npm run gen:api` → no diff.
+- `python scripts/validate_package.py` (in `python:3.12-alpine`) → OK.
+- Fresh `docker compose -f deploy/docker-compose.yml up -d --build` and the same for `deploy/docker-compose.booking.yml` → all services healthy. Logs are JSON. Seed hash `9298b7a3…` is unchanged.
+- `config/scenario.example.json` run → `COMPLETED ORIGINAL_FAILURE` ("payment_exactly_once violated: expected 1, actual 2"). The removed `POST /internal/runs/{id}/events` answers 404.
+- Integration suite (`integration.test.exe -test.v` built with `-tags=integration`) with `REPRO_CLI_BINARY`, `REPRO_BOOKING_CONTROLLER_URL=http://127.0.0.1:7200`, `REPRO_DISRUPTIVE=1` and `REPRO_CLI_DISRUPTIVE=1` → 30 top-level PASS, 0 FAIL, 0 SKIP (23 subtests PASS). This includes the new `TestControlPlane_PortsNotReachableFromHost` (NFR01: 7001 and 9001 are not reachable from the host) and `TestControlPlane_IngestRejectsUnknownRunAndMalformedEvent`. It also covers the controller restart mid-run, the stale request after the run ended, the FR13 hold cancel and the FR06 live timeout.
+
+### Found and fixed during the check
+| Severity | Finding | Fix and regression test |
+|---|---|---|
+| High | A path rewrite touched comments in `deploy/sql/seed.sql`, `testapp_schema.sql` and `booking/schema.sql`. This changed the seed hash (FR07), and the `tests/experiment` hash tests failed. | Reverted the three files. The hash tests pass, and the stand reports the old hash. |
+| Medium | The first version of `web/src/contract.ts` did not enforce anything (`true as Fits<…>`). | Rewritten as typed constants. A deliberately broken type was confirmed to fail `tsc`. It found `Scenario.schema_version` typed as `number` instead of `1`, which is now fixed in `web/src/types.ts`. |
+| Low | Integration helpers expected gRPC status names and readable `ErrorInfo`, but grpcurl prints numeric codes and base64 details. | `grpcCode` and `grpcReason` helpers. The three affected tests failed before the fix and pass after it. |
+
+### Limitations
+1. The GitHub Actions workflow `ci.yml` has not run yet. It will first run on the pull request. `buf breaking` is skipped when `main` has no `proto/` yet, as on this first PR.
+2. The CLI integration tests used a `reprocli` binary cross-compiled in the container (Go is not on the host). The `go build` path in `TestCLI_BuildProducesRunnableBinary` was exercised only through `REPRO_CLI_BINARY`.
+3. The controller and proxy still deploy together on one stand. ADR-006 explains why runs are not split into more services. This is a design choice, not a verified scalability property.
+4. gRPC fault injection into the system under test (approach C in `docs/17`) is not part of this change.

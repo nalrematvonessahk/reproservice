@@ -78,6 +78,7 @@ cd web && npm run gen:api
 
 The controller ↔ proxy control plane runs over gRPC on ports 7001 and 9001 inside `repro-net`; neither is
 published to the host (NFR01). The proxy's journal events no longer go through the public REST port.
+Evidence: VERIFICATION.md, "Update: 10 December 2026 — architecture v2".
 CI (`.github/workflows/ci.yml`) runs gofmt, vet, unit and race tests, `buf lint`/`breaking`, OpenAPI
 lint and the web checks on every pull request.
 ## Навигация
