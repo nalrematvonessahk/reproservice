@@ -1,0 +1,15 @@
+# `buf generate` writes the Go code into internal/gen; the generated files are committed
+# and CI checks that regenerating them produces no diff.
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: reproservice/internal/gen
+plugins:
+  - remote: buf.build/protocolbuffers/go:v1.36.10
+    out: internal/gen
+    opt: paths=source_relative
+  - remote: buf.build/grpc/go:v1.5.1
+    out: internal/gen
+    opt: paths=source_relative

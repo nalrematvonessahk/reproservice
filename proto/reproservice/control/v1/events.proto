@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package reproservice.control.v1;
+
+import "reproservice/control/v1/types.proto";
+
+// EventIngestService receives the proxy's journal events. Served by the controller on its
+// internal port, which is never published to the host (NFR01): only processes inside
+// the stand network can write to a run's journal.
+//
+// Errors: RUN_FINALIZED (FAILED_PRECONDITION) for an event of a run whose journal is
+// closed (DEMO-74), RUN_NOT_FOUND (NOT_FOUND), INVALID_ARGUMENT for a malformed event.
+service EventIngestService {
+  rpc RecordEvent(RecordEventRequest) returns (RecordEventResponse);
+}
+
+message RecordEventRequest {
+  Event event = 1;
+}
+
+message RecordEventResponse {}

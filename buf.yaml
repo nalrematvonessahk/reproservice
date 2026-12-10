@@ -1,0 +1,10 @@
+# Protobuf module for the internal control plane (docs/17-architecture-v2.md, ADR-007).
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE
