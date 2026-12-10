@@ -86,7 +86,7 @@ func createRun(t *testing.T, versionID, idemKey string) (int, string) {
 // against a fixed one needs a way to run with no faults at all). Regression test for
 // a real bug: an explicit empty active_intervention_ids array used to be treated the
 // same as omitting the field (defaulting to "all interventions"), making a baseline
-// comparison run impossible to request. See src/controller/api.go createRun.
+// comparison run impossible to request. See internal/controller/api.go createRun.
 func TestZeroActiveInterventions_RunsCleanBaseline(t *testing.T) {
 	versionID := createVersion(t, "../../config/scenario.example.json")
 	body, _ := json.Marshal(map[string]any{

@@ -167,7 +167,7 @@ func (e shellEnv) ContainerFileSHA256(container, path string) (string, error) {
 var seedLogRe = regexp.MustCompile(`seed hash ([0-9a-f]{64})`)
 
 // ContainerLogSeedHash reads the seed hash the controller logged at startup
-// (src/controller/main.go) -- the hash of the seed file the runner actually loaded.
+// (internal/controller/main.go) -- the hash of the seed file the runner actually loaded.
 func (e shellEnv) ContainerLogSeedHash(container string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), e.timeout)
 	defer cancel()

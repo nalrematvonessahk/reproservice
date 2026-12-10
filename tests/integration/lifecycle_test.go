@@ -7,7 +7,6 @@
 package integration
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -189,7 +188,7 @@ func TestLifecycle_CancelDuringInjectedDelay_NotForwarded(t *testing.T) {
 		t.Fatalf("a payment of the cancelled run landed: %s", n)
 	}
 	logs := composeLogs(t, "proxy", since)
-	if !strings.Contains(logs, "run "+runID+" ended during an injected delay") {
+	if !hasLogRecord(logs, "run ended; request not forwarded", map[string]string{"run_id": runID, "stage": "an injected delay"}) {
 		t.Fatalf("proxy did not report the aborted delayed request of %s:\n%s", runID, logs)
 	}
 	cleanPassAfter(t, "after cancel during delay")
@@ -227,7 +226,7 @@ func TestLifecycle_CancelDuringFR13Hold_NotForwarded(t *testing.T) {
 		t.Fatalf("payments of the cancelled run = %s, want 1 (only the retry; the delayed charge must not land)", n)
 	}
 	logs := composeLogs(t, "proxy", since)
-	if !strings.Contains(logs, "run "+runID+" ended during an FR13 hold") {
+	if !hasLogRecord(logs, "run ended; request not forwarded", map[string]string{"run_id": runID, "stage": "an FR13 hold"}) {
 		t.Fatalf("proxy did not report the aborted held request of %s:\n%s", runID, logs)
 	}
 	cleanPassAfter(t, "after cancel during FR13 hold")
@@ -304,17 +303,8 @@ func TestLifecycle_StaleRequestWriteAndEventAfterRunEnded(t *testing.T) {
 		t.Fatalf("stale database write of an ended run: %v, want a run fence rejection", err)
 	}
 
-	ev, _ := json.Marshal(map[string]any{"event_id": fmt.Sprintf("ev-stale-%d", time.Now().UnixNano()), "run_id": runID,
-		"logical_operation": "checkout-001", "source": "orders", "target": "payments", "method": "POST",
-		"normalized_path": "/charge", "attempt": 3, "monotonic_offset_ms": 1, "phase": "response", "result": "forwarded"})
-	resp, err := http.Post(base+"/internal/runs/"+runID+"/events", "application/json", bytes.NewReader(ev))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != 409 {
-		t.Fatalf("event for a finished run: %d, want 409", resp.StatusCode)
-	}
+	out, ok := recordEventInStand(t, staleEvent(runID, "checkout-001"))
+	wantRunFinalized(t, out, ok)
 }
 
 // NFR06 + FR09: a reduction stopped by its wall-clock budget in the middle of a
@@ -396,7 +386,7 @@ func TestLifecycle_ControllerRestartMidRun_RecoversSafely(t *testing.T) {
 	before := countFor(t, "payments", runID)
 	cleanPassAfter(t, "after controller restart")
 	logs := composeLogs(t, "controller", since)
-	if !strings.Contains(logs, "recovery ended leftover proxy run "+runID) {
+	if !hasLogRecord(logs, "recovery ended leftover proxy run", map[string]string{"run_id": runID}) {
 		t.Fatalf("the first run after restart did not recover the proxy scope of %s:\n%s", runID, logs)
 	}
 	t.Logf("interrupted run %s: %s payments before recovery; fence then rotated to the next run", runID, before)

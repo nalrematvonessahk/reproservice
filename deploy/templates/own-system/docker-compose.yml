@@ -85,10 +85,11 @@ services:
       context: ${REPRO_SOURCE:-../../..}
       dockerfile: deploy/Dockerfile.go-service
       args:
-        SERVICE_PATH: src/proxy
+        SERVICE_PATH: cmd/proxy
     environment:
       ROUTES_FILE: /stand/routes.json
-      CONTROLLER_INTERNAL_URL: "http://controller:7000"
+      CONTROLLER_EVENTS_ADDR: "controller:7001"
+      CONTROL_ADDR: ":9001"
       LISTEN_ADDR: ":9000"
     volumes:
       - ./stand/routes.json:/stand/routes.json:ro
@@ -100,7 +101,7 @@ services:
       context: ${REPRO_SOURCE:-../../..}
       dockerfile: deploy/Dockerfile.go-service
       args:
-        SERVICE_PATH: src/controller
+        SERVICE_PATH: cmd/controller
     environment:
       METADATA_DATABASE_URL: postgres://reproservice:reproservice@postgres-meta:5432/reproservice_meta?sslmode=disable
       TESTAPP_DATABASE_URL: postgres://app:app@app-db:5432/app?sslmode=disable # TODO: your test database
@@ -109,7 +110,8 @@ services:
       RESET_PROFILE: /stand/reset-profile.json
       WORKLOAD_PROFILE: /stand/workload.json
       ORACLE_CATALOG: /stand/oracle-catalog.json
-      PROXY_ADMIN_URL: "http://proxy:9000"
+      PROXY_CONTROL_ADDR: "proxy:9001"
+      EVENTS_ADDR: ":7001"
       LISTEN_ADDR: ":7000"
       STAND_PROFILE: ${REPRO_STAND_PROFILE:-own-system} # names this stand in pinned scenarios (FR07)
     volumes:

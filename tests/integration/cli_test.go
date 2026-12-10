@@ -35,13 +35,18 @@ func cliBaseURL() string {
 	return base
 }
 
+// cliBuild builds reprocli, or uses the binary REPRO_CLI_BINARY points to (a host
+// without a Go toolchain runs a binary cross-compiled in a container).
 func cliBuild(t *testing.T) string {
 	t.Helper()
+	if prebuilt := os.Getenv("REPRO_CLI_BINARY"); prebuilt != "" {
+		return prebuilt
+	}
 	bin := filepath.Join(t.TempDir(), "reprocli")
 	if runtime.GOOS == "windows" {
 		bin += ".exe" // go build -o writes the name as given; exec needs the extension
 	}
-	if out, err := exec.Command("go", "build", "-o", bin, "reproservice/src/cli").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-o", bin, "reproservice/cmd/reprocli").CombinedOutput(); err != nil {
 		t.Fatalf("go build reprocli: %v\n%s", err, out)
 	}
 	return bin
