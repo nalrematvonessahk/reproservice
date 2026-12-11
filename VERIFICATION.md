@@ -1034,3 +1034,16 @@ Follow-up to the entry above. It closes four gaps that entry left open. It also 
 1. CLI exit code 130 (interrupt) is not verified on Windows. It needs a POSIX host. `ci.yml` does not run the integration suite.
 2. The GitHub Actions workflows `ci.yml` and `images.yml` have still not run.
 3. The quickstart time was measured with a warm Docker cache, as in the DEMO-80 entry.
+
+## Update: 11 December 2026 — architecture v2, first CI run
+
+Pull request #42 started the first run of `.github/workflows/ci.yml`.
+
+### What was run
+- CI on `5b716e2`: `go` and `web` passed. `contracts` failed at "generated code is up to date". The committed files in `internal/gen` had their imports reordered by a local `goimports` pass over all Go files, so they differed from what `buf generate` writes. The first entry above says `buf generate` gave no diff. That check was wrong: it was run after the `goimports` pass. The diff was import order only, with no change in behaviour.
+- Fix: ran `buf generate` again and committed its output unchanged (`7414be5`). After that, `go build ./...`, `go vet`, gofmt on `internal/gen`, and `go test` for `internal/control`, `internal/proxy` and `internal/controller` → ok.
+- CI on `7414be5` → `go`, `contracts` and `web` all passed. `buf breaking` was skipped as designed, because `main` has no `proto/` yet.
+
+### Limitations
+1. Code generated into `internal/gen` and `web/src/generated` must not be reformatted by hand or by `goimports`. The CI diff check now enforces this.
+2. `images.yml` has still not run with the new paths. It runs on a version tag.
