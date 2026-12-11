@@ -15,8 +15,8 @@ import (
 	controlv1 "reproservice/internal/gen/reproservice/control/v1"
 	"reproservice/internal/httpx"
 	"reproservice/internal/platform/grpcx"
-	"reproservice/internal/platform/metrics"
 	"reproservice/internal/platform/lifecycle"
+	"reproservice/internal/platform/metrics"
 )
 
 // Config is the proxy's configuration, read from the environment by LoadConfig.

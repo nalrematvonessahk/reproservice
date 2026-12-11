@@ -16,8 +16,8 @@ import (
 	controlv1 "reproservice/internal/gen/reproservice/control/v1"
 	"reproservice/internal/oracle"
 	"reproservice/internal/platform/grpcx"
-	"reproservice/internal/platform/metrics"
 	"reproservice/internal/platform/lifecycle"
+	"reproservice/internal/platform/metrics"
 	"reproservice/internal/runner"
 )
 
