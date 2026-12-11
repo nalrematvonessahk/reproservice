@@ -159,7 +159,7 @@ type Run struct {
 }
 
 // APIError is the error envelope required by docs/07-architecture.md's draft API:
-// "code, message, field и correlation_id".
+// "code, message, field and correlation_id".
 type APIError struct {
 	Code          string `json:"code"`
 	Message       string `json:"message"`

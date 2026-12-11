@@ -56,8 +56,8 @@ func (s *Store) GetScenarioVersion(ctx context.Context, versionID string) (*sche
 }
 
 // CreateRun inserts a new run, or returns the existing one if (scenario_id,
-// idempotency_key) was already used -- "повторный POST не создаёт второй run"
-// (docs/07-architecture.md draft API).
+// idempotency_key) was already used -- "a repeated POST does not create a second run"
+// (docs/07-architecture.md "REST API").
 func (s *Store) CreateRun(ctx context.Context, run *schema.Run) (existed bool, err error) {
 	activeIDs, _ := json.Marshal(run.ActiveIDs)
 	_, err = s.pool.Exec(ctx,

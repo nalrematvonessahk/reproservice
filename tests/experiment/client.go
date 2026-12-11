@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Client talks to the controller's public API only (docs/07-architecture.md "Черновой API").
+// Client talks to the controller's public API only (docs/07-architecture.md "REST API").
 type Client struct {
 	base string
 	http *http.Client

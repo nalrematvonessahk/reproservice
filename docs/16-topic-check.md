@@ -1,16 +1,16 @@
-# Проверка темы по списку преподавателей
+# Topic check against the supervisors' list
 
-Источник: пользовательский файл `Titles of Diploma Projects 2026-27 (for Students)(1).xlsx`, проверка 14 октября 2026.
+Source: the file `Titles of Diploma Projects 2026-27 (for Students)(1).xlsx` provided by the team, checked on 14 October 2026.
 
-Проверены 50 листов, извлечена 291 пронумерованная запись темы. Выполнены нормализованное сравнение названий и поиск ключевых слов по русским и английским формулировкам. Точного совпадения с нашей темой не обнаружено. Это проверка предоставленной версии списка, а не официальное одобрение университета и не доказательство мировой уникальности.
+50 sheets were checked and 291 numbered topic records were extracted. A normalised comparison of the titles and a keyword search over the Russian and English wordings were done. No exact match with our topic was found. This is a check of the provided version of the list, not an official approval by the university and not a proof of worldwide uniqueness.
 
-## Близкие области
+## Close areas
 
-| Лист преподавателя / строка | Тема в списке | Различие с нашим проектом |
+| Supervisor's sheet / row | Topic in the list | Difference from our project |
 |---|---|---|
-| Қожахмет Жақсылық Ерданұлы / 7 | Разработка распределённой платформы обмена сообщениями и голосовой связи с низкой задержкой на основе событийно-ориентированной микросервисной архитектуры» | Микросервисы являются архитектурой коммуникационного продукта; у нас продукт — инструмент тестирования межсервисных сбоев. |
-| Оспанов Алмас Даулетыярович / 7 | Разработка системы на основе искусственного интеллекта для автоматической генерации тестовых сценариев (test cases) по документам требований с использованием локальной языковой модели | Генерация тест-кейсов из требований с LLM; у нас управление фактическими HTTP-вмешательствами и сокращение сбоя. |
-| Өмірзақ Ислам Аманжолұлы / 6 | Разработка системы автоматизированного контрактного тестирования API, генерирующей тестовые полезные нагрузки для граничных случаев на основе спецификаций OpenAPI/Swagger. | Проверка API-контракта и генерация входных данных; у нас повторные операции, fault timing и бизнес-инварианты. |
-| Шутеева Гулнур Сериковна / 3 | Разработка панели мониторинга результатов автоматизированного тестирования | Панель отображает тестовые результаты; наш основной вклад — управление выполнением и сокращение, а не dashboard. |
+| Қожахмет Жақсылық Ерданұлы / 7 | Development of a distributed low-latency messaging and voice platform based on an event-driven microservice architecture | Microservices are the architecture of a communication product; our product is a tool for testing inter-service failures. |
+| Оспанов Алмас Даулетыярович / 7 | Development of a system that automatically generates test cases from requirements documents using a local language model | Generating test cases from requirements; we control real HTTP interventions and reduce a failure. |
+| Өмірзақ Ислам Аманжолұлы / 6 | Development of an automated API contract testing system that generates boundary-case payloads from OpenAPI/Swagger specifications | Checking an API contract and generating inputs; we deal with repeated operations, fault timing and business invariants. |
+| Шутеева Гулнур Сериковна / 3 | Development of a dashboard for automated testing results | The dashboard displays test results; our main contribution is controlling execution and reduction, not a dashboard. |
 
-Окончательное решение о допустимости и отсутствии содержательного дублирования принимает школа/руководитель. При обновлении списка проверку повторить. Контактные данные преподавателей в отчёт не включены.
+The final decision on admissibility and the absence of substantive duplication is made by the school/supervisor. Repeat the check when the list is updated. The supervisors' contact details are not included in the report.

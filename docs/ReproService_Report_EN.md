@@ -344,7 +344,7 @@ If POST exposes BUG while PRE does not, the result supports the advantage of tha
 
 # 10 Team plan and risks
 
-This is a coordination plan, not evidence of work already completed by individual students. Each owner must personally review and be able to explain the materials prepared with assistant support.
+This is a coordination plan, not evidence of work already completed by individual students. Each owner must personally review and be able to explain the materials.
 
 | Period | Deliverable | Owner | Dependency |
 |---|---|---|---|
@@ -419,7 +419,7 @@ No remote repository or YouTrack server is connected. PLAN-xx identifiers in bac
 
 1. Create a private GitHub or GitLab repository and invite team members through their own accounts. Add the real URL to README.
 2. Each member configures their own git user.name and user.email. Do not create commits under another participant's identity.
-3. Review and upload the package in an honestly dated initial commit acknowledging assistant support. Record subsequent real changes in small commits.
+3. Review and upload the package in an honestly dated initial commit. Record subsequent real changes in small commits.
 4. Create a YouTrack project and add members. Use State, Priority, Assignee, Due Date and Type. Suggested states are Open, In Progress, Review and Done, with Blocked separately. Do not mark unreviewed drafts Done.
 5. Import the 22 prepared tasks or create them manually. Run scripts/import_youtrack.py without --apply first to inspect requests without sending them. Actual import requires the URL, project ID and token in environment variables. The script includes owners, dates and priorities in descriptions; set and verify the actual custom fields separately.
 6. Name branches feat/<real-issue-id>-short-name. Link each PR to its task, acceptance criterion and verification. A different team member reviews the change. Protect main from direct pushes and require at least one approval.

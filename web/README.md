@@ -1,21 +1,23 @@
 # web
 
-React UI; владелец Askhat.
+React UI; owner Askhat.
 
-Реализовано (React 18 + TypeScript + Vite 4, 14 ноября 2026): `web` — конфигурация сценария (встроенные примеры из `config/scenario.example.json` и `config/scenarios/multi-fault-demo.json`), запуск и отслеживание состояния (поллинг), таймлайн событий с parent_event_id (forwarded→dropped→повторный forwarded), сокращение (ddmin/sequential/dependency_aware) с реальными `accepted_intervention_ids`/`runs_used`/`stop_reason`, сравнение версий, экспорт JSON. Говорит напрямую с контроллером на `http://127.0.0.1:7000`, без мока и без сервера — CORS для localhost настроен на стороне controller.
+Implemented (React 18 + TypeScript + Vite 4, 14 November 2026): `web` — scenario configuration (built-in examples from `config/scenario.example.json` and `config/scenarios/multi-fault-demo.json`), starting a run and tracking its state (polling), an event timeline with parent_event_id (forwarded→dropped→repeated forwarded), reduction (ddmin/sequential/dependency_aware) with the real `accepted_intervention_ids`/`runs_used`/`stop_reason`, comparison of versions, JSON export. It talks directly to the controller at `http://127.0.0.1:7000`, without a mock or a server of its own — CORS for localhost is configured on the controller side.
 
-Адрес контроллера по умолчанию `http://127.0.0.1:7000`. **На macOS порт 7000 занимает AirPlay Receiver** (ответ `Server: AirTunes`, 403): отключите его в системных настройках или опубликуйте порт контроллера иначе и задайте адрес: `VITE_API_BASE=http://127.0.0.1:7100 npm run dev`.
+The visual design is the dark developer-tool design described in `web/DESIGN.md` (source: `design/reproservice.pen`).
 
-Запуск: `cd web && npm install && npm run dev` (нужен Node 18+: тесты используют глобальные `Response` и `AbortController`; Vite 4.x и React 18 при этом остаются прежними). Сборка: `npm run build`.
+The default controller address is `http://127.0.0.1:7000`. **On macOS port 7000 is taken by AirPlay Receiver** (answer `Server: AirTunes`, 403): turn it off in the system settings, or publish the controller port differently and set the address: `VITE_API_BASE=http://127.0.0.1:7100 npm run dev`.
 
-Проверено реальным запуском против живого стенда: основной путь (сценарий → запуск → ORIGINAL_FAILURE → таймлайн → reduce → export), а также нехэппи-пути (невалидный сценарий → видимая ошибка с correlation_id; STAND_BUSY 409). В процессе проверки найдена и исправлена реальная ошибка контракта: `POST /api/runs` не различал отсутствующее поле `active_intervention_ids` (= все вмешательства) и явный пустой список `[]` (= ноль активных вмешательств, нужно для базовой/исправленной версии в FR11) — исправлено в `internal/controller/api.go`, покрыто тестом `tests/integration/integration_test.go:TestZeroActiveInterventions_RunsCleanBaseline`.
+Run: `cd web && npm install && npm run dev` (Node 18+ is needed: the tests use the global `Response` and `AbortController`). Build: `npm run build`.
 
-Не проверено: мобильная раскладка 390px и реальный UX-пилот с участниками (docs/08-ux.md) — визуально не тестировалось живыми пользователями.
+Checked by a real run against the live stand: the main path (scenario → run → ORIGINAL_FAILURE → timeline → reduce → export) and the unhappy paths (invalid scenario → a visible error with correlation_id; STAND_BUSY 409). The check found and fixed a real contract error: `POST /api/runs` did not distinguish a missing `active_intervention_ids` field (= all interventions) from an explicit empty list `[]` (= zero active interventions, needed for the baseline/fixed version in FR11) — fixed in `internal/controller/api.go`, covered by `tests/integration/integration_test.go:TestZeroActiveInterventions_RunsCleanBaseline`.
 
-Кросс-ревью DEMO-51 (21 ноября 2026, `docs/reviews/DEMO-51-web-ui-review.md`) добавило: фильтры таймлайна и вмешательство в деталях события (FR10); сравнение с digest/seed, повторами и без вывода «исправлено» до 3 запусков (FR11); экспорт с конфигурацией сценария и результатом сокращения для любого терминального состояния (FR12); отмену сокращения; защиту от `null` в ответах, дублей событий и повтора ключа идемпотентности.
+Not checked at that time: the 390 px mobile layout and a real UX pilot with participants (docs/08-ux.md). The 390 px layout was checked later (docs/reviews/DEMO-51, DEMO-53); the UX pilot (NFR05) is still pending.
 
-Тесты: `npm test` (модульные тесты клиента и сквозной сценарий `<App/>` в jsdom против фейкового контроллера; нужен Node ≥ 18), `npm run typecheck`. Контрактный тест против живого стенда: `VITE_LIVE=1 VITE_API_BASE=http://127.0.0.1:7000 npm test -- api.live` (запускает реальные прогоны и сокращение, ~1 мин).
+The DEMO-51 cross-review (21 November 2026, `docs/reviews/DEMO-51-web-ui-review.md`) added: timeline filters and the intervention in the event details (FR10); a comparison with digest/seed, replays and no "fixed" conclusion before 3 runs (FR11); an export with the scenario configuration and the reduction result for any terminal state (FR12); cancelling a reduction; protection against `null` in the answers, duplicate events and a repeated idempotency key.
 
-Контракт: docs/07-architecture.md. Приёмка: docs/06-requirements.md. UX-прототип находится отдельно в prototype/.
+Tests: `npm test` (client unit tests and the end-to-end `<App/>` scenario in jsdom against a fake controller; Node ≥ 18 needed), `npm run typecheck`. Contract test against the live stand: `VITE_LIVE=1 VITE_API_BASE=http://127.0.0.1:7000 npm test -- api.live` (runs real runs and a reduction, ~1 min).
 
-Запуск в Docker (с 7 декабря 2026): сервис `web` в `deploy/docker-compose.yml` собирает интерфейс (`deploy/Dockerfile.web`, Node 20) и отдаёт его через nginx на http://localhost:8080 (только 127.0.0.1). Адрес контроллера задаётся при сборке через `REPRO_API_BASE` (по умолчанию `http://127.0.0.1:7000`). После изменений в `web` пересоберите: `docker compose -f deploy/docker-compose.yml up -d --build web`.
+Contract: docs/07-architecture.md. Acceptance: docs/06-requirements.md. The UX prototype is kept separately in prototype/.
+
+Running in Docker (since 7 December 2026): the `web` service in `deploy/docker-compose.yml` builds the UI (`deploy/Dockerfile.web`, Node 20) and serves it through nginx at http://localhost:8080 (127.0.0.1 only). The controller address is set at build time through `REPRO_API_BASE` (default `http://127.0.0.1:7000`). After changes in `web`, rebuild: `docker compose -f deploy/docker-compose.yml up -d --build web`.

@@ -1,7 +1,7 @@
 # 18. Fault injection into gRPC calls (FR15)
 
 Status: implemented on branch `grpc-faults` (11 December 2026), on top of architecture v2
-(`docs/17-architecture-v2.md`). Not yet reviewed by the team or the supervisor.
+(`docs/17-architecture-v2.md`). Reviewed by the team on 11 December 2026; the supervisor has not reviewed it yet.
 
 ## Why
 

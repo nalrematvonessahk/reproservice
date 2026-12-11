@@ -1,7 +1,7 @@
 // orders is the demo SUT entry point for the checkout flow. It acts as its own
 // deterministic "test driver" for the retry/attempt numbering described in
-// docs/07-architecture.md ("для MVP номер попытки детерминированный и задаётся
-// тестовым драйвером"): no jitter, a fixed short timeout, and at most one retry.
+// docs/07-architecture.md ("for the MVP the attempt number is deterministic and set
+// by the test driver"): no jitter, a fixed short timeout, and at most one retry.
 //
 // orders calls payments and inventory through the proxy (not directly), tagging each
 // call with the headers the proxy/controller use to build a Selector: X-Logical-Operation,

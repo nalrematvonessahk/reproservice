@@ -18,7 +18,7 @@ import (
 const maxResponseBytes = 1 << 20
 
 // client is a deliberately small client for the five controller endpoints the CLI
-// needs (docs/07-architecture.md "Черновой API"). Every request is bounded by
+// needs (docs/07-architecture.md "REST API"). Every request is bounded by
 // reqTimeout in addition to the caller's context.
 type client struct {
 	base       string

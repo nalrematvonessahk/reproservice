@@ -1,13 +1,13 @@
-## Задача
-Ссылка на реальный YouTrack issue:
+## Task
+Link to the YouTrack issue:
 
-## Что изменено и зачем
+## What changed and why
 
-## Проверка
-Команда/доказательство/ограничения:
+## Check
+Command/evidence/limitations:
 
 ## Review
-- [ ] Проверены источники и критерии приёмки
-- [ ] Нет секретов и персональных данных интервью
-- [ ] Автор объясняет собственные решения
-- [ ] Reviewer — другой участник
+- [ ] Sources and acceptance criteria checked
+- [ ] No secrets and no personal data from interviews
+- [ ] The author explains their own decisions
+- [ ] The reviewer is another team member

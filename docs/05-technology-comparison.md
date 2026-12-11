@@ -1,26 +1,26 @@
-# Сравнение технологий и решения
+# Technology comparison and decisions
 
-Решения предварительные, их подтверждает руководитель и короткий технический пилот. Оценка качественная: производительность не измерялась. Источники T01–T08 и D04; выбор отражает требования проекта.
+The decisions were preliminary, to be confirmed by the supervisor and a short technical pilot. The assessment is qualitative: performance was not measured. Sources T01–T08 and D04; the choice reflects the project's requirements.
 
-| Решение | Альтернатива 1 | Альтернатива 2 | Выбор и основание | Условие пересмотра |
+| Decision | Alternative 1 | Alternative 2 | Choice and reason | Condition for revisiting |
 |---|---|---|---|---|
-| Прокси и контроллер | Go: HTTP-библиотека и конкурентные операции; команде нужен пилот | Python asyncio: быстрое прототипирование, знакомый стек; иной подход к конкурентности | Go для целевого MVP. В одном процессе удобно связать HTTP-перехват и планировщик; это инженерное решение, не доказательство большей скорости | Если технический пилот не даёт нужного контроля ответов, пересмотреть до интеграции |
-| Метаданные | PostgreSQL: сервер, транзакции, несколько клиентов | SQLite: встроенная БД, простая локальная установка | PostgreSQL для метаданных; отдельная тестовая БД для SUT. Нужна изоляция данных экспериментов от состояния приложения | Если издержки установки мешают интервью-пилоту, рассмотреть SQLite для метаданных |
-| Окружение | Docker Compose: один локальный многоконтейнерный стенд | Kubernetes: кластерная оркестрация, больше настройки | Docker Compose соответствует FR-01 и одному стенду. Kubernetes выходит за MVP | Только после работающего replay и реальной потребности пользователей |
-| Интерфейс | React + TypeScript: компоненты и статическая типизация | Vue + TypeScript: альтернативная компонентная модель, опыт Тамерлана с Vue | React + TypeScript условно выбран для распределения работы; решение подтвердить с Askhat/Aldiyar | Если команда быстрее поддерживает Vue, смена до разработки интерфейса не меняет исследовательскую задачу |
+| Proxy and controller | Go: HTTP library and concurrent operations; the team needs a pilot | Python asyncio: fast prototyping, a familiar stack; a different approach to concurrency | Go for the target MVP. In one process it is convenient to combine HTTP interception and the scheduler; this is an engineering decision, not proof of higher speed | If the technical pilot does not give the required control of responses, revisit before integration |
+| Metadata | PostgreSQL: a server, transactions, several clients | SQLite: an embedded DB, a simple local installation | PostgreSQL for the metadata; a separate test DB for the SUT. The experiment data must be isolated from the application state | If the installation overhead gets in the way of the interview pilot, consider SQLite for the metadata |
+| Environment | Docker Compose: one local multi-container stand | Kubernetes: cluster orchestration, more setup | Docker Compose fits FR-01 and a single stand. Kubernetes is outside the MVP | Only after a working replay and a real need from users |
+| Interface | React + TypeScript: components and static typing | Vue + TypeScript: an alternative component model, Tamerlan's experience with Vue | React + TypeScript tentatively chosen to divide the work; to be confirmed with Askhat/Aldiyar | If the team maintains Vue faster, switching before the UI work does not change the research task |
 
-## ADR 001 Управление на уровне HTTP
+## ADR 001 Control at the HTTP level
 
-Контекст: требуется показать потерю ответа после успешной операции, сохранив наблюдаемость. Решение: прокси завершает запрос к upstream, записывает событие, затем применяет fault action к downstream. Последствие: тестируются прикладные HTTP-отказы; потоки ОС и внутренние таймеры не контролируются.
+Context: we need to show a response lost after a successful operation while keeping observability. Decision: the proxy completes the request to upstream, records the event, then applies the fault action downstream. Consequence: application-level HTTP faults are tested; OS threads and internal timers are not controlled.
 
-## ADR 002 Идентичность сценария
+## ADR 002 Scenario identity
 
-Сценарий хранит версию формата, digest контейнеров, seed данных, параметры тайм-аутов/повторов, селекторы событий, инвариант и бюджет. Ключ события строится из логической операции, сервиса, метода, пути и номера попытки. Случайный trace ID помогает связать трассу, но не является стабильным ключом replay. Если селектор не сопоставлен, результат INAPPLICABLE.
+A scenario stores the format version, the container digests, the data seed, the timeout/retry parameters, the event selectors, the invariant and the budget. The event key is built from the logical operation, the service, the method, the path and the attempt number. A random trace ID helps to link a trace but is not a stable replay key. If a selector is not matched, the result is INAPPLICABLE.
 
-## ADR 003 Сокращение
+## ADR 003 Reduction
 
-Единица удаления — вмешательство, а не произвольный сетевой запрос. Кандидаты не меняют полезную нагрузку основного пользовательского действия. Перед каждой проверкой восстанавливаются данные. Отсутствие исходного нарушения, другая ошибка, тайм-аут и ошибка стенда различаются. Обычный ddmin и последовательное удаление являются baseline; приоритизация кандидатов по наблюдавшимся связям — экспериментальный вариант. Обязательная валидация одинакова. Уточнение: ADR-005.
+The unit of removal is an intervention, not an arbitrary network request. Candidates do not change the payload of the main user action. The data is restored before every check. The absence of the original violation, another error, a timeout and a stand error are distinguished. Ordinary ddmin and sequential removal are the baselines; prioritising candidates by observed links is the experimental variant. The mandatory validation is the same. Refinement: ADR-005.
 
-## ADR 004 Хранение и доступ
+## ADR 004 Storage and access
 
-Управляющий API слушает 127.0.0.1. Прокси и тестовые сервисы находятся в изолированной Compose-сети. Заголовки авторизации и cookie исключаются из журналов. Подключение произвольного Docker socket из веб-интерфейса запрещено; допускаются только заранее описанные стенды. Для первой версии доступны доверенные локальные пользователи, многопользовательский доступ не реализуется.
+The control API listens on 127.0.0.1. The proxy and the test services are in an isolated Compose network. Authorisation headers and cookies are excluded from the logs. Connecting an arbitrary Docker socket from the web interface is forbidden; only predefined stands are allowed. The first version is for trusted local users; multi-user access is not implemented.

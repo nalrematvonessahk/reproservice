@@ -1,4 +1,4 @@
-// Contract test against a REAL controller + stand (docs/07-architecture.md "Черновой API").
+// Contract test against a REAL controller + stand (docs/07-architecture.md "REST API").
 // Skipped unless VITE_LIVE=1. Run:
 //   VITE_LIVE=1 VITE_API_BASE=http://127.0.0.1:7000 npm test -- api.live
 // It starts real runs and a real reduction, so it needs the Docker stand and takes ~1 minute.

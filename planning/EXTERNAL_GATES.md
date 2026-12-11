@@ -1,14 +1,14 @@
-# Что требует внешнего участия
+# What needs outside participation
 
-Эти пункты нельзя заменить локальными файлами или действиями ассистента без доступа.
+These items cannot be replaced by local files or by work done without the right access. Status on 11 December 2026.
 
-| Пункт | Уже подготовлено | Необходимый вход | Проверяемый результат |
-|---|---|---|---|
-| GitHub | Структура, README, PR-шаблон, правила review | Подключить GitHub; выбрать владельца проекта; имена аккаунтов команды | Реальный URL, доступы и PR |
-| YouTrack | 22 задачи, владельцы, сроки, dry-run импорта | URL сервера, существующий проект и доступ через разрешённое подключение | Реальные IDs и custom fields |
-| Интервью | Вопросы, согласие, форма, критерии синтеза | 3–5 реальных собеседников и их ответы | Обезличенные записи с датами |
-| Руководитель | Пакет, повестка, форма замечаний | Реальная обратная связь Arailym Orazova | Замечания → изменения → подтверждение |
-| Личный вклад | Распределение и review workflow | Работа каждого студента со своего аккаунта | Подлинные коммиты и review |
-| Браузерная проверка | HTML и проверка JS-переходов | Chrome/Edge с открытым prototype/index.html | Ручная проверка отображения и экспорта |
+| Item | Already prepared | Required input | Verifiable result | Status |
+|---|---|---|---|---|
+| GitHub | Repository, README, PR template, review rules | — | Real URL, access and PRs | Done: https://github.com/nalrematvonessahk/reproservice |
+| YouTrack | Tasks, owners, deadlines | — | Real IDs and custom fields | Done: project DEMO |
+| Interviews | Questions, consent, form, synthesis criteria | 3–5 real interviewees and their answers | Anonymised records with dates | 1 of 3–5 (INT-02, partial) |
+| Supervisor | Package, agenda, remarks form | Real feedback from Arailym Orazova | Remarks → changes → confirmation | Pending |
+| Personal contribution | Division of work and review workflow | Each student's work from their own account | Genuine commits and reviews | In use; team review on 11 December 2026 |
+| Usability pilot (NFR05) | Protocol | 5 representative users | Session records | Pending (DEMO-45) |
 
-Пароли и токены не вставлять в чат или Git. Для подключения использовать интерфейс интеграции; для локального API-импорта — переменные окружения на своей машине.
+Do not paste passwords or tokens into chats or Git. Use the integration interface to connect; for a local API import use environment variables on your own machine.

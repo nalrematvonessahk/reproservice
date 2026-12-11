@@ -1,27 +1,27 @@
-# Эксперимент: ошибка до операции и потеря ответа после операции
+# Experiment: an error before the operation versus a response lost after the operation
 
-Статус: спроектирован, не выполнен. Результаты не подставлены заранее.
+Status: designed, not run. No results are filled in in advance.
 
-## Цель
+## Goal
 
-Показать, какие ошибки повторных побочных эффектов обнаруживает модель потери ответа после завершения upstream, в сравнении с ошибкой, внедрённой до вызова upstream. Основание сравнения — описанная в §3.1 S01 модель, а не утверждение об ограничениях всех chaos-инструментов.
+Show which errors of repeated side effects the model of a response lost after the upstream call has completed detects, compared with an error injected before the upstream call. The basis of the comparison is the model described in §3.1 of S01, not a claim about the limits of all chaos tools.
 
-## Стенд и варианты
+## Stand and variants
 
-orders вызывает payments POST /charge; при сетевой ошибке делает одну повторную попытку. Вариант BUG не обеспечивает идемпотентность. Вариант FIX сохраняет и повторно использует idempotency key, а payments гарантирует одно списание на ключ. Перед запуском seed восстанавливает пустой журнал платежей. Для данного теста inventory всегда доступен.
+orders calls payments POST /charge; on a network error it makes one retry. The BUG variant does not ensure idempotency. The FIX variant saves and reuses an idempotency key, and payments guarantees one charge per key. Before a run the seed restores an empty payment ledger. For this test inventory is always available.
 
-| Режим | Момент вмешательства | Ожидаемая проверка, не измеренный результат |
+| Mode | Moment of the intervention | Expected check, not a measured result |
 |---|---|---|
-| CONTROL | Нет отказа | Одно успешное списание |
-| PRE | Ошибка до передачи первого запроса payments | Первая попытка не меняет ledger; проверить эффект retry |
-| POST | payments завершает запись, затем ответ первой попытки теряется | Проверить, создаёт ли retry второе списание |
+| CONTROL | No fault | One successful charge |
+| PRE | An error before the first request is passed to payments | The first attempt does not change the ledger; check the effect of the retry |
+| POST | payments completes the write, then the response of the first attempt is lost | Check whether the retry creates a second charge |
 
-Один и тот же checkout, сумма, retry policy, reset и oracle во всех режимах. Сравнить BUG и FIX во всех трёх режимах, по 30 запусков каждой ячейки. Никакие числа из UX-макета не переносить в результаты.
+The same checkout, amount, retry policy, reset and oracle in all modes. Compare BUG and FIX in all three modes, 30 runs per cell. Do not carry any numbers from the UX mockup into the results.
 
-Oracle: число подтверждённых списаний по checkout_id, уникальность operation key и итог операции. ORIGINAL_FAILURE — число списаний >1 для исходного инварианта. Ноль списаний при неуспешном checkout — отдельный исход, а не «двойная оплата». Для FIX одного HTTP 200 недостаточно: ledger также должен пройти проверку.
+Oracle: the number of confirmed charges per checkout_id, the uniqueness of the operation key and the outcome of the operation. ORIGINAL_FAILURE — a number of charges >1 for the original invariant. Zero charges with a failed checkout is a separate outcome, not a "double payment". For FIX one HTTP 200 is not enough: the ledger must pass the check too.
 
-Сохранить порядок upstream commit → proxy drop → retry; без подтверждения commit пометить запуск как некорректный для POST. Не моделировать POST простым HTTP 503 до upstream — это другой эксперимент.
+Keep the order upstream commit → proxy drop → retry; without a confirmed commit mark the run as invalid for POST. Do not model POST as a simple HTTP 503 before upstream — that is a different experiment.
 
-## Выводы, которые допустимы после измерений
+## Conclusions allowed after the measurements
 
-Если POST обнаруживает дефект BUG, который PRE не обнаруживает, можно утверждать преимущество данной модели отказа на данном классе сценариев. Нельзя делать вывод о превосходстве всей платформы над Reynard или мировыми аналогами. Если обе модели находят дефект, отразить отсутствие предполагаемого отличия.
+If POST detects the BUG defect that PRE does not detect, an advantage of this fault model on this class of scenarios can be claimed. No conclusion about the superiority of the whole platform over Reynard or analogues worldwide can be drawn. If both models find the defect, report that the expected difference is absent.

@@ -11,7 +11,7 @@ import (
 )
 
 // activeRun holds the single run currently allowed to have faults applied, matching
-// the architecture's "занятый стенд" (busy stand) model: one run at a time.
+// the architecture's "busy stand" model: one run at a time.
 //
 // Run lifecycle (DEMO-74). A run's requests are admitted only while its scope is open.
 // Every admitted request is counted in flight until its handler returns, and runs under

@@ -107,18 +107,36 @@ def check_csv(path, root, header=None, required_columns=()):
     return errs
 
 
+def _compose_loader(yaml):
+    """A safe loader that also accepts the Docker Compose merge tags !override and !reset."""
+    class ComposeLoader(yaml.SafeLoader):
+        pass
+
+    def construct(loader, node):
+        if isinstance(node, yaml.MappingNode):
+            return loader.construct_mapping(node)
+        if isinstance(node, yaml.SequenceNode):
+            return loader.construct_sequence(node)
+        return loader.construct_scalar(node)
+
+    for tag in ('!override', '!reset'):
+        ComposeLoader.add_constructor(tag, construct)
+    return ComposeLoader
+
+
 def check_yaml(root):
     errs = []
     try:
         import yaml
     except ImportError:
         yaml = None
+    loader = _compose_loader(yaml) if yaml is not None else None
     for pattern in ('*.yml', '*.yaml'):
         for p in project_files(root, pattern):
             text = p.read_text(encoding='utf-8')
             if yaml is not None:
                 try:
-                    list(yaml.safe_load_all(text))
+                    list(yaml.load_all(text, Loader=loader))
                 except yaml.YAMLError as e:
                     errs.append(f'Invalid YAML {_rel(root, p)}: {str(e).splitlines()[0]}')
             else:

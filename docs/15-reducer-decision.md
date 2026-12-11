@@ -1,34 +1,34 @@
-# ADR-005: какие зависимости разрешено использовать при сокращении
+# ADR-005: which dependencies may be used during reduction
 
-Статус: предложено после проверки литературы; ожидает review команды и руководителя.
+Status: proposed after the literature check (14 October 2026). Implementation status on 11 December 2026: the shared validation by explicit prerequisites (`depends_on`) and the sequential baseline are implemented for all algorithms; the ordering by observed links is **not** implemented — `dependency_aware` orders candidates only by the explicit `depends_on` graph (`LeafFirstOrder`). Reviewed by the team on 11 December 2026; the supervisor has not reviewed it yet.
 
-## Обнаруженная проблема
+## The problem found
 
-В первоначальном плане слово «зависимость» было слишком широким. Если в исходном запуске событие B произошло после A, это не доказывает, что B невозможно без A. Удаление вмешательства может открыть другой путь исполнения. Безоговорочное отбрасывание такого кандидата способно скрыть более короткий воспроизводимый сбой.
+In the original plan the word "dependency" was too broad. If in the original run event B happened after A, this does not prove that B is impossible without A. Removing an intervention can open another execution path. Discarding such a candidate unconditionally can hide a shorter reproducible failure.
 
-## Решение
+## Decision
 
-Разделить два вида связей:
+Separate two kinds of links:
 
-1. **Явная предпосылка сценария:** действие B определено как разрешённое только после выполнения действия A. Она задаётся контрактом сценария, проверяется валидатором и применяется одинаково во всех сравниваемых алгоритмах.
-2. **Наблюдавшаяся связь:** получена из исходной трассы. Используется для приоритизации кандидатов, но не является достаточным основанием считать их невозможными.
+1. **An explicit scenario prerequisite:** action B is defined as allowed only after action A has executed. It is set by the scenario contract, checked by the validator and applied the same way in all compared algorithms.
+2. **An observed link:** obtained from the original trace. It is used to prioritise candidates but is not a sufficient reason to treat them as impossible.
 
-Базовый вариант — ddmin с общей проверкой корректности сценария. Экспериментальный вариант — та же проверка плюс выбор порядка удаления блоков на основе наблюдавшихся связей. При одинаковом score использовать стабильный порядок ID. Такой дизайн не создаёт искусственного преимущества за счёт отсутствия обязательной валидации у baseline.
+The baseline is ddmin with a shared check of scenario correctness. The experimental variant is the same check plus choosing the order in which blocks are removed based on observed links. With equal scores, use a stable order of IDs. This design does not create an artificial advantage by leaving the baseline without the mandatory validation.
 
-Черновая эвристика: сначала пробовать удалять блоки, которые слабо связаны с событиями проверяемого бизнес-инварианта; связь задаётся прозрачной функцией по трассе. Не называть близость в графе доказанной причинностью. Формулу score зафиксировать до основного эксперимента; результаты её настройки на отладочных сценариях не включать в итоговую оценку.
+Draft heuristic: first try to remove the blocks that are weakly linked to the events of the checked business invariant; the link is given by a transparent function over the trace. Do not call closeness in the graph proven causality. Fix the score formula before the main experiment; do not include the results of tuning it on debug scenarios in the final evaluation.
 
-## Дополнительный baseline
+## An additional baseline
 
-Простое последовательное удаление по одному вмешательству с повторным проходом после принятого удаления. Оно показывает, оправдывает ли усложнение алгоритма затраты относительно понятного инженерного решения. Все методы используют один runner, oracle, кэш и одинаковый бюджет подтверждений.
+Simple sequential removal of one intervention at a time with a repeated pass after an accepted removal. It shows whether a more complex algorithm justifies its cost relative to an understandable engineering solution. All methods use one runner, oracle, cache and the same confirmation budget.
 
-## Проверки корректности
+## Correctness checks
 
-- B встречается после A, но существует без A: кандидат не отбрасывается по одной трассе.
-- B требует A по явному контракту: кандидат отклонён одинаково всеми алгоритмами.
-- Кандидат вызывает другой invariant ID: не принимается.
-- Все графовые scores одинаковы: результат порядка стабилен.
-- Бюджет кончился во время подтверждений: кандидат не считается подтверждённым.
+- B occurs after A but exists without A: the candidate is not discarded on the basis of one trace.
+- B requires A by an explicit contract: the candidate is rejected the same way by all algorithms.
+- A candidate causes another invariant ID: not accepted.
+- All graph scores are equal: the resulting order is stable.
+- The budget ran out during the confirmations: the candidate is not counted as confirmed.
 
-## Последствия
+## Consequences
 
-Требуется обновить формулировку H1: влияние порядка кандидатов на стоимость сокращения, а не «пропуск заведомо невозможного без общей валидации». Возможен нулевой или отрицательный эффект. Это допустимый результат исследования.
+The wording of H1 must be updated: the effect of the candidate order on the cost of reduction, not "skipping what is known to be impossible without a shared validation". A zero or negative effect is possible. This is an acceptable research result.

@@ -1,117 +1,117 @@
-# Проверка потребности: интервью и реестр доказательств
+# Need validation: interviews and evidence register
 
-Статус: получено одно письменное подтверждённое обсуждение (INT-02); INT-01 и INT-03 ожидаются, INT-04 и INT-05 опциональны. Минимум из трёх обсуждений не набран; условие «минимум два собеседника лично разбирают межсервисные сбои» подтверждено одним участником. Литература подтверждает существование класса проблем, но не спрос на наш продукт. До 18 октября получить 3–5 обсуждений с backend/QA/platform-инженерами из разных команд; минимум два собеседника должны лично разбирать межсервисные сбои.
+Status: one written, confirmed discussion has been received (INT-02); INT-01 and INT-03 are pending, INT-04 and INT-05 are optional. The minimum of three discussions has not been reached; the condition "at least two interviewees personally investigate inter-service failures" is confirmed by one participant. The literature confirms that the class of problems exists, but not the demand for our product. Target: 3–5 discussions with backend/QA/platform engineers from different teams; at least two interviewees must personally investigate inter-service failures.
 
-## Приглашение и согласие
+## Invitation and consent
 
-«Мы студенты AITU, исследуем воспроизведение ошибок HTTP-микросервисов. Можно обсудить ваш опыт в течение 20 минут? Не нужны код, персональные данные клиентов или коммерческие секреты. С вашего согласия сохраним обезличенные заметки для диплома. Запись разговора — только с отдельного согласия».
+"We are AITU students researching how to reproduce failures in HTTP microservices. Could we discuss your experience for 20 minutes? We do not need code, customers' personal data or trade secrets. With your consent we will keep anonymised notes for the thesis. Recording the conversation only with separate consent."
 
-## Вопросы без подталкивания
+## Non-leading questions
 
-1. Вспомните последний межсервисный сбой: что произошло и как его обнаружили?
-2. Как вы воспроизводили его? Какие действия не сработали?
-3. Сколько времени занял разбор? Укажите приблизительность оценки.
-4. Какие инструменты использовали и чего конкретно не хватило?
-5. Что мешает повторить проблему на локальном стенде?
-6. Какие проверки отличают исходную ошибку от любого другого падения?
-7. Как вы подтверждаете, что исправление действительно работает?
-8. Какие ограничения есть на установку прокси, Docker и передачу данных?
-9. Кто решает, нужен ли такой инструмент, и что потребуется для пилота?
-10. После обсуждения проблемы покажите макет: какие шаги непонятны? Какой результат полезен, а какой лишний?
+1. Recall the last inter-service failure: what happened and how was it found?
+2. How did you reproduce it? Which actions did not work?
+3. How long did the investigation take? Say how approximate the estimate is.
+4. Which tools did you use, and what exactly was missing?
+5. What prevents repeating the problem on a local stand?
+6. Which checks distinguish the original failure from any other crash?
+7. How do you confirm that a fix really works?
+8. What restrictions are there on installing a proxy, Docker and on data transfer?
+9. Who decides whether such a tool is needed, and what would a pilot require?
+10. After discussing the problem, show the mockup: which steps are unclear? Which result is useful and which is superfluous?
 
-Не спрашивать «вам понравилась наша идея?» как доказательство спроса. Разделять рассказ о реальном случае, пожелание и интерпретацию команды.
+Do not ask "did you like our idea?" as evidence of demand. Keep apart the account of a real case, a wish and the team's interpretation.
 
-## Заполнение одной записи
+## Filling in one record
 
-ID INT-01; дата; роль и стаж; тип системы; согласие; способ контакта (хранить приватно); обезличенная цитата; описанный случай; используемый инструмент; ограничение; требование FR/NFR; подтверждённый факт/интерпретация; согласие на повторную проверку. Не публиковать контакты и запись в Git.
+ID INT-01; date; role and experience; system type; consent; contact method (kept private); anonymised quote; the case described; tool used; limitation; FR/NFR requirement; confirmed fact/interpretation; consent to a follow-up. Do not publish contacts or recordings in Git.
 
-## Правило принятия решений
+## Decision rule
 
-Сгруппировать факты по воспроизведению, стоимости разбора и ограничениям внедрения. Для каждого изменения scope сослаться на INT-ID. Если потребность подтверждена только одной командой, назвать это пилотным кейсом. Если никто не готов установить прокси, пересмотреть способ интеграции до реализации. Отсутствие спроса также является результатом.
+Group the facts by reproduction, investigation cost and adoption constraints. Reference an INT-ID for every scope change. If the need is confirmed by only one team, call it a pilot case. If nobody is ready to install a proxy, reconsider the integration approach before implementing. An absence of demand is also a result.
 
-| Запись | Собеседник | Дата | Доказательство | Статус |
+| Record | Interviewee | Date | Evidence | Status |
 |---|---|---|---|---|
-| INT-01 | Не определён | — | — | Ожидается |
-| INT-02 | Full-Stack Developer, 2 года коммерческого опыта (обезличено) | 2026-12-09 (письменное подтверждение; дата живого интервью не указана) | Письменные ответы, подготовленные заранее и подтверждённые участником; не дословная стенограмма (см. запись ниже) | Получено, частичное: дата живого интервью и повторное согласие не указаны |
-| INT-03 | Не определён | — | — | Ожидается |
-| INT-04 | Не определён | — | — | Опционально |
-| INT-05 | Не определён | — | — | Опционально |
+| INT-01 | Not identified | — | — | Pending |
+| INT-02 | Full-Stack Developer, 2 years of commercial experience (anonymised) | 2026-12-09 (written confirmation; the date of the live interview is not stated) | Written answers prepared in advance and confirmed by the participant; not a verbatim transcript (see the record below) | Received, partial: the date of the live interview and the follow-up consent are not stated |
+| INT-03 | Not identified | — | — | Pending |
+| INT-04 | Not identified | — | — | Optional |
+| INT-05 | Not identified | — | — | Optional |
 
-## Запись INT-02
+## Record INT-02
 
-### Метаданные
+### Metadata
 
-| Поле | Значение |
+| Field | Value |
 |---|---|
 | ID | INT-02 |
-| Дата подтверждения письменных ответов участником | 2026-12-09 |
-| Дата живого интервью | **Не указана.** Дата не восстанавливалась и не придумывалась; 2026-12-09 не является датой живого разговора |
-| Роль и стаж | Full-Stack Developer; 2 года коммерческого опыта |
-| Тип системы | Backend с интеграцией внешнего API; подробности не указаны |
-| Согласие на обезличенную документацию | Получено |
-| Согласие на повторную проверку (follow-up) | **Не указано** |
-| Способ контакта | Хранится приватно, в Git не публикуется. Имя участника не публикуется |
-| Запись разговора | Не упоминалась; в Git не хранится |
+| Date the participant confirmed the written answers | 2026-12-09 |
+| Date of the live interview | **Not stated.** The date was not reconstructed or invented; 2026-12-09 is not the date of the live conversation |
+| Role and experience | Full-Stack Developer; 2 years of commercial experience |
+| System type | Backend integrated with an external API; no further details |
+| Consent to anonymised documentation | Given |
+| Consent to a follow-up | **Not stated** |
+| Contact method | Kept privately, not published in Git. The participant's name is not published |
+| Recording of the conversation | Not mentioned; not stored in Git |
 
-### Методология
+### Method
 
-Ответы на вопросы 1–10 были подготовлены заранее в письменном виде; участник просмотрел их и подтвердил 2026-12-09. Это не дословная стенограмма живого интервью: формулировки обработаны при подготовке и приведены ниже без цитат. Показ макета или демонстрация ReproService, а также usability-тест **не проводились** (не подтверждены). Ответ 10 — предварительная реакция на описание идеи, а не результат работы с прототипом.
+The answers to questions 1–10 were prepared in advance in writing; the participant reviewed and confirmed them on 2026-12-09. This is not a verbatim transcript of a live interview: the wording was edited during preparation and is given below without quotes. Showing the mockup or a demonstration of ReproService, and a usability test, **were not done** (not confirmed). Answer 10 is a preliminary reaction to a description of the idea, not the result of working with the prototype.
 
-### Ответы участника (подтверждены участником)
+### The participant's answers (confirmed by the participant)
 
-1. **Последний межсервисный сбой.** При интеграции backend с внешним API возникала проблема с обработкой запросов. Внешний сервис периодически не возвращал ответ вовремя, поэтому пользователь получал ошибку, хотя операция могла быть выполнена успешно. Проблему обнаружили после анализа логов backend и проверки данных в базе.
-2. **Воспроизведение ошибки.** Пытались повторять запросы через Postman и запускать приложение локально. Ошибка возникала не при каждом запросе, поэтому простое повторение запросов не давало стабильного результата.
-3. **Продолжительность расследования.** Ориентировочно 2–3 часа, включая анализ логов, проверку API и попытки воспроизведения. Участник указал, что это приблизительная оценка.
-4. **Используемые инструменты.** Postman, Docker, серверные логи и Chrome DevTools. Не хватало возможности автоматически воспроизвести конкретные сетевые условия, при которых возникала ошибка.
-5. **Ограничения локального воспроизведения.** Различия между локальным и рабочим окружением, состояние базы данных, конфигурация сервисов, доступность внешних API и время обработки запросов.
-6. **Определение исходной ошибки.** Проверяют не только HTTP-статус, но и содержимое ответа, логи и состояние данных после операции. Важно убедиться, что причина ошибки и её последствия совпадают с исходной проблемой.
-7. **Подтверждение исправления.** Повторяют действия, которые ранее приводили к ошибке, проверяют результат через API и интерфейс приложения. Если возможно, добавляют автоматизированный регрессионный тест.
-8. **Ограничения внедрения.** Docker удобно использовать для локальной разработки и тестирования. Подключение дополнительных инструментов к production требует согласования. Нельзя передавать сторонним сервисам конфиденциальные данные, токены авторизации и данные пользователей.
-9. **Принятие решения и пилот.** Решение обсуждается с командой разработки и техническим руководителем. Для пилота необходимы понятная документация, простой запуск и возможность проверить инструмент на небольшом тестовом проекте без изменения основной архитектуры.
-10. **Предварительная обратная связь по ReproService.** Полезной выглядит возможность сохранять сценарий ошибки и повторно запускать его после исправления; также полезно видеть последовательность запросов и результаты проверок. Настройка сценария должна быть достаточно простой и не требовать глубокого изучения внутренней архитектуры инструмента. Подробные технические данные лучше показывать отдельно, чтобы не перегружать основной интерфейс.
+1. **Last inter-service failure.** While integrating a backend with an external API there was a problem with request handling. The external service sometimes did not return a response in time, so the user got an error although the operation might have been completed successfully. The problem was found by analysing the backend logs and checking the data in the database.
+2. **Reproducing the failure.** They tried repeating the requests in Postman and running the application locally. The failure did not occur on every request, so simply repeating the requests did not give a stable result.
+3. **Duration of the investigation.** About 2–3 hours, including log analysis, checking the API and attempts to reproduce. The participant said this is a rough estimate.
+4. **Tools used.** Postman, Docker, server logs and Chrome DevTools. What was missing was a way to reproduce automatically the specific network conditions under which the failure occurred.
+5. **Limits of local reproduction.** Differences between the local and the production environment, the database state, the service configuration, the availability of external APIs and the request processing time.
+6. **Identifying the original failure.** They check not only the HTTP status but also the response body, the logs and the state of the data after the operation. It matters to make sure that the cause of the failure and its consequences match the original problem.
+7. **Confirming a fix.** They repeat the actions that used to cause the failure and check the result through the API and the application UI. Where possible they add an automated regression test.
+8. **Adoption constraints.** Docker is convenient for local development and testing. Connecting additional tools to production requires approval. Confidential data, authorisation tokens and user data must not be passed to third-party services.
+9. **Decision and pilot.** The decision is discussed with the development team and the technical lead. A pilot needs clear documentation, a simple start and a way to try the tool on a small test project without changing the main architecture.
+10. **Preliminary feedback on ReproService.** Saving a failure scenario and running it again after a fix looks useful; so does seeing the sequence of requests and the results of the checks. Setting up a scenario should be simple enough and should not require studying the tool's internal architecture in depth. Detailed technical data is better shown separately so as not to overload the main interface.
 
-### Сводка по группам правила принятия решений
+### Summary by the groups of the decision rule
 
-Все пункты ниже — **сообщено участником**, если не помечено иначе.
+Every item below is **reported by the participant** unless marked otherwise.
 
-| Группа | Сообщено участником |
+| Group | Reported by the participant |
 |---|---|
-| Воспроизведение | Сбой был нестабильным (не при каждом запросе); повтор через Postman и локальный запуск не дал стабильного результата; мешают различия окружений, состояние БД, конфигурация, доступность внешних API и тайминги (ответы 1, 2, 5) |
-| Стоимость разбора | Ориентировочно 2–3 часа (приблизительная оценка одного случая); не хватало автоматического воспроизведения сетевых условий (ответы 3, 4) |
-| Ограничения внедрения | Подключение инструментов к production требует согласования; конфиденциальные данные, токены и данные пользователей нельзя передавать сторонним сервисам; Docker локально приемлем; решение — команда и технический руководитель; пилот — документация, простой запуск, небольшой тестовый проект без смены архитектуры (ответы 8, 9) |
-| Проверка исходной ошибки и исправления | Статус, тело ответа, логи, состояние данных; повтор действий, проверка через API и UI, по возможности регрессионный тест (ответы 6, 7) |
-| Предварительная обратная связь | Полезны сохранение и повторный запуск сценария, последовательность запросов и результаты проверок; простая настройка; детали отдельно от основного интерфейса (ответ 10) |
+| Reproduction | The failure was intermittent (not on every request); repeating in Postman and a local run did not give a stable result; differences of environments, DB state, configuration, availability of external APIs and timings get in the way (answers 1, 2, 5) |
+| Investigation cost | About 2–3 hours (a rough estimate of one case); automatic reproduction of network conditions was missing (answers 3, 4) |
+| Adoption constraints | Connecting tools to production requires approval; confidential data, tokens and user data must not be passed to third-party services; Docker locally is acceptable; the decision is made by the team and the technical lead; a pilot needs documentation, a simple start, a small test project without changing the architecture (answers 8, 9) |
+| Checking the original failure and the fix | Status, response body, logs, data state; repeating the actions, checking through the API and UI, a regression test where possible (answers 6, 7) |
+| Preliminary feedback | Saving and re-running a scenario, the request sequence and the check results are useful; simple setup; details separate from the main interface (answer 10) |
 
-### Интерпретации команды (не факты, сообщённые участником)
+### The team's interpretations (not facts reported by the participant)
 
-- Описанный случай (ответ не пришёл вовремя, но операция могла завершиться) близок к классу сбоя «потерянный успешный ответ» (FR05) и к задержкам (FR04). Участник не называл этот класс и не говорил, что он повторяется регулярно.
-- Проверка «статус + тело + логи + данные» согласуется с идеей инварианта по API/SQL (FR06). Это согласованность подхода, а не подтверждение, что участник будет им пользоваться.
-- Требование не передавать токены и данные пользователей сторонним сервисам согласуется с маскированием секретов (NFR02) и локальной изоляцией (NFR01). Участник не обсуждал конкретную реализацию.
-- Ответ 10 — реакция на описание идеи; макет не показывался, поэтому он не заменяет проверку NFR05.
+- The case described (the response did not come in time, but the operation may have completed) is close to the "lost successful response" failure class (FR05) and to delays (FR04). The participant did not name this class and did not say it recurs regularly.
+- The check "status + body + logs + data" agrees with the idea of an invariant over API/SQL (FR06). This is agreement of approach, not confirmation that the participant would use it.
+- The requirement not to pass tokens and user data to third-party services agrees with secret masking (NFR02) and local isolation (NFR01). The participant did not discuss a specific implementation.
+- Answer 10 is a reaction to a description of the idea; the mockup was not shown, so it does not replace the NFR05 check.
 
-### Сопоставление с требованиями
+### Mapping to requirements
 
-Идентификаторы проверены по `docs/06-requirements.md`. «Связь» означает тематическое соответствие, а не подтверждение требования.
+The identifiers were checked against `docs/06-requirements.md`. "Link" means a topical match, not a confirmation of the requirement.
 
-| Наблюдение (ответ) | Требование | Связь |
+| Observation (answer) | Requirement | Link |
 |---|---|---|
-| Сбой из-за таймаута внешнего API (1, 2, 4) | FR04 «Внедрить задержку и HTTP-ошибку» | Воспроизведение сетевых условий |
-| Пользователь видит ошибку, операция могла завершиться (1) | FR05 «Потерять успешный ответ» | Интерпретация команды |
-| Проверка статуса, ответа, логов и данных (6) | FR06 «Проверить инвариант» | Подход согласуется |
-| Нестабильность, повтор после исправления (2, 7) | FR07 «Повторить сохранённый сценарий»; NFR03 «Воспроизводимость» | Нужен повторяемый запуск |
-| Состояние БД и окружения (5) | FR02 «Сбросить стенд» | Фактор нестабильности |
-| Повтор после исправления (7, 10) | FR11 «Сравнить версии» | Сравнение до/после |
-| Регрессионный тест (7) | FR14 «Запускать из CI» (Could) | Опциональная связь |
-| Последовательность запросов и результаты проверок (10) | FR10 «Показать историю и таймлайн» | Предварительная обратная связь |
-| Простая настройка сценария (9, 10) | FR01 «Импортировать сценарий»; NFR05 «Удобство» | Не проверено на пользователе |
-| Подробности отдельно от основного интерфейса (10) | FR10 | Пожелание по подаче |
-| Docker локально, согласование для production, запрет передачи данных (8) | NFR01 «Изоляция»; NFR02 «Конфиденциальность» | Ограничение внедрения |
+| Failure caused by an external API timeout (1, 2, 4) | FR04 "Inject a delay and an HTTP error" | Reproducing network conditions |
+| The user sees an error, the operation may have completed (1) | FR05 "Lose a successful response" | Team interpretation |
+| Checking the status, response, logs and data (6) | FR06 "Check an invariant" | The approach agrees |
+| Intermittency, repeating after a fix (2, 7) | FR07 "Replay a saved scenario"; NFR03 "Reproducibility" | A repeatable run is needed |
+| DB and environment state (5) | FR02 "Reset the stand" | A source of instability |
+| Repeating after a fix (7, 10) | FR11 "Compare versions" | Before/after comparison |
+| Regression test (7) | FR14 "Run from CI" (Could) | Optional link |
+| Request sequence and check results (10) | FR10 "Show the history and the timeline" | Preliminary feedback |
+| Simple scenario setup (9, 10) | FR01 "Import a scenario"; NFR05 "Usability" | Not checked with a user |
+| Details separate from the main interface (10) | FR10 | A wish about presentation |
+| Docker locally, approval for production, no data transfer (8) | NFR01 "Isolation"; NFR02 "Confidentiality" | Adoption constraint |
 
-### Ограничения и пробелы
+### Limitations and gaps
 
-- Один участник, одна команда: это пилотный кейс, а не подтверждённый рыночный спрос. Он не подтверждает готовность установить прокси (вопрос 8 касался Docker и передачи данных; ответ о прокси не зафиксирован) и не меняет scope без дополнительных INT-ID.
-- Дата живого интервью не указана; известна только дата письменного подтверждения ответов (2026-12-09).
-- Согласие на повторную проверку не указано.
-- Тип системы и стек не уточнены; оценка 2–3 часа приблизительна и относится к одному случаю.
-- Живая демонстрация и usability-тест не проводились.
-- Ответы подготовлены заранее и подтверждены участником; это не стенограмма.
+- One participant, one team: this is a pilot case, not confirmed market demand. It does not confirm readiness to install a proxy (question 8 was about Docker and data transfer; no answer about the proxy was recorded) and does not change the scope without additional INT-IDs.
+- The date of the live interview is not stated; only the date of the written confirmation of the answers is known (2026-12-09).
+- Consent to a follow-up is not stated.
+- The system type and stack are not specified; the 2–3 hour estimate is approximate and refers to one case.
+- No live demonstration or usability test was done.
+- The answers were prepared in advance and confirmed by the participant; this is not a transcript.

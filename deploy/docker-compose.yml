@@ -1,4 +1,4 @@
-# Local Docker Compose test stand (docs/07-architecture.md "Границы системы").
+# Local Docker Compose test stand (docs/07-architecture.md "System boundary").
 # Only the controller API and the static web UI are published, and only on 127.0.0.1 (NFR01).
 # Everything else is reachable only inside the internal "repro-net" network, which
 # has no route out; the controller and the static web UI join "repro-edge" for their ports.

@@ -1,28 +1,28 @@
-# Задачи команды
+# Team tasks (October 2026 plan)
 
-Это план, не реальные серверные issue IDs.
+This is the plan for the first pre-defense, not server issue IDs. The real tasks after it are the YouTrack issues DEMO-* (https://nalrematvonesah.youtrack.cloud, project DEMO); their status and evidence are in VERIFICATION.md.
 
-| ID | Задача | Владелец | Срок | Приёмка |
+| ID | Task | Owner | Due | Acceptance |
 |---|---|---|---|---|
-| PLAN-01 | Утвердить scope и точные названия | Tamerlan | 2026-10-15 | Сверены RU/EN/KZ, ограничения и цель; зафиксирован review. |
-| PLAN-02 | Создать Git и правила review | Tamerlan | 2026-10-15 | Участники приглашены; main защищена; README содержит реальный URL. |
-| PLAN-03 | Создать YouTrack и назначить задачи | Aldiyar | 2026-10-15 | Реальные IDs, владельцы, сроки и статусы проверены. |
-| PLAN-04 | Найти 3–5 собеседников | Askhat | 2026-10-16 | Получены согласия; контакты хранятся приватно. |
-| PLAN-05 | Провести интервью 1 | Tamerlan | 2026-10-17 | Обезличенная запись INT-01 и связанные требования. |
-| PLAN-06 | Провести интервью 2 | Aldiyar | 2026-10-17 | Обезличенная запись INT-02 и связанные требования. |
-| PLAN-07 | Провести интервью 3 | Askhat | 2026-10-18 | Обезличенная запись INT-03 и связанные требования. |
-| PLAN-08 | Прочитать S01/S02/S05 | Tamerlan | 2026-10-18 | Заметки с конкретными разделами и ограничениями методов. |
-| PLAN-09 | Прочитать S03/S04/S09 | Aldiyar | 2026-10-18 | Проверены алгоритмы сокращения и допустимые утверждения. |
-| PLAN-10 | Прочитать S06/S07/S08 | Askhat | 2026-10-18 | Проверены применимость и существующие визуализации. |
-| PLAN-11 | Проверить матрицу аналогов | Tamerlan | 2026-10-19 | 5×10 критериев с источниками; НП не заменено на Нет без проверки. |
-| PLAN-12 | Синтезировать интервью и требования | Aldiyar | 2026-10-19 | Изменения FR/NFR связаны с INT-ID, противоречия сохранены. |
-| PLAN-13 | Проверить архитектуру и selectors | Tamerlan | 2026-10-20 | Все 3 схемы совпадают с контрактом; неоднозначность обработана. |
-| PLAN-14 | Проверить oracle и бюджет reducer | Aldiyar | 2026-10-20 | OTHER_FAILURE не принимается; подтверждения входят в бюджет. |
-| PLAN-15 | Провести UX-review макета | Askhat | 2026-10-20 | Записаны действия, ошибки и изменения; данные не выдуманы. |
-| PLAN-16 | Согласовать 4 технологических решения | Tamerlan | 2026-10-20 | У каждого ADR есть альтернатива, причина и последствия. |
-| PLAN-17 | Обсудить проект с руководителем | Tamerlan | 2026-10-21 | Реальные замечания и решения записаны с датой. |
-| PLAN-18 | Исправить исследовательскую часть | Aldiyar | 2026-10-22 | Замечания связаны с PR и подтверждены reviewer. |
-| PLAN-19 | Исправить UX и презентацию | Askhat | 2026-10-22 | Слайды соответствуют актуальному scope и честному статусу. |
-| PLAN-20 | Проверить пакет и ссылки | Aldiyar | 2026-10-23 | validate_package.py проходит; файлы и внешние ссылки открываются. |
-| PLAN-21 | Провести репетицию | Askhat | 2026-10-23 | Каждый объясняет свой вклад; вопросы и ответы зафиксированы. |
-| PLAN-22 | Зафиксировать первую предзащиту | Tamerlan | 2026-10-24 | Review закрыт; согласованный commit отмечен pre-defense-1. |
+| PLAN-01 | Approve the scope and the exact titles | Tamerlan | 2026-10-15 | RU/EN/KZ titles, limits and goal checked; review recorded. |
+| PLAN-02 | Create the Git repository and review rules | Tamerlan | 2026-10-15 | Members invited; main protected; README contains the real URL. |
+| PLAN-03 | Create YouTrack and assign the tasks | Aldiyar | 2026-10-15 | Real IDs, owners, deadlines and states checked. |
+| PLAN-04 | Find 3–5 interviewees | Askhat | 2026-10-16 | Consents received; contacts kept privately. |
+| PLAN-05 | Conduct interview 1 | Tamerlan | 2026-10-17 | An anonymised record INT-01 and the linked requirements. |
+| PLAN-06 | Conduct interview 2 | Aldiyar | 2026-10-17 | An anonymised record INT-02 and the linked requirements. |
+| PLAN-07 | Conduct interview 3 | Askhat | 2026-10-18 | An anonymised record INT-03 and the linked requirements. |
+| PLAN-08 | Read S01/S02/S05 | Tamerlan | 2026-10-18 | Notes with specific sections and the limits of the methods. |
+| PLAN-09 | Read S03/S04/S09 | Aldiyar | 2026-10-18 | Reduction algorithms and admissible claims checked. |
+| PLAN-10 | Read S06/S07/S08 | Askhat | 2026-10-18 | Applicability and existing visualisations checked. |
+| PLAN-11 | Check the analogue matrix | Tamerlan | 2026-10-19 | 5×10 criteria with sources; N/A not replaced with No without a check. |
+| PLAN-12 | Synthesise the interviews and the requirements | Aldiyar | 2026-10-19 | FR/NFR changes linked to INT-IDs, contradictions kept. |
+| PLAN-13 | Check the architecture and the selectors | Tamerlan | 2026-10-20 | All 3 diagrams match the contract; ambiguity handled. |
+| PLAN-14 | Check the oracle and the reducer budget | Aldiyar | 2026-10-20 | OTHER_FAILURE is not accepted; confirmations count towards the budget. |
+| PLAN-15 | Run a UX review of the mockup | Askhat | 2026-10-20 | Actions, errors and changes recorded; no invented data. |
+| PLAN-16 | Agree on 4 technology decisions | Tamerlan | 2026-10-20 | Each ADR has an alternative, a reason and consequences. |
+| PLAN-17 | Discuss the project with the supervisor | Tamerlan | 2026-10-21 | Real remarks and decisions recorded with a date. |
+| PLAN-18 | Fix the research part | Aldiyar | 2026-10-22 | Remarks linked to PRs and confirmed by a reviewer. |
+| PLAN-19 | Fix the UX and the presentation | Askhat | 2026-10-22 | Slides match the current scope and the honest status. |
+| PLAN-20 | Check the package and the links | Aldiyar | 2026-10-23 | validate_package.py passes; files and external links open. |
+| PLAN-21 | Hold a rehearsal | Askhat | 2026-10-23 | Everyone explains their contribution; questions and answers recorded. |
+| PLAN-22 | Record the first pre-defense | Tamerlan | 2026-10-24 | Review closed; the agreed commit tagged pre-defense-1. |

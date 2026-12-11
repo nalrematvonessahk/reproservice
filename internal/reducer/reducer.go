@@ -1,5 +1,5 @@
 // Package reducer implements the intervention-shrinking algorithms described in
-// docs/07-architecture.md "Сокращение" and ADR-003/ADR-005: a baseline ddmin, a
+// docs/07-architecture.md "Reduction" and ADR-003/ADR-005: a baseline ddmin, a
 // sequential (one-at-a-time) removal baseline, and a dependency-aware variant that
 // only changes candidate *ordering*, never acceptance criteria -- per ADR-005, a
 // candidate is never rejected solely because of an observed dependency link.

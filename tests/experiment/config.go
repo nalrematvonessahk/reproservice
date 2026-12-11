@@ -29,7 +29,7 @@ const (
 const DebugScenarioKind = "experiment-debug"
 
 // Replay policies. Which one the official experiment uses is a pending team decision
-// (tests/EVALUATION.md "30 повторов лучшего сценария"), so there is no default.
+// (tests/EVALUATION.md "30 replays of the best scenario"), so there is no default.
 const (
 	ReplayNone           = "none"
 	ReplayPerTrial       = "per_trial"

@@ -1,24 +1,24 @@
-# Сравнение существующих систем
+# Comparison of existing systems
 
-Срез документации: 14 октября 2026 года. Все пять систем сравниваются по одинаковым десяти критериям. **НП** означает, что возможность не подтверждена изученными материалами; это не утверждение об её отсутствии. Фактическое развёртывание аналогов не выполнено. Наша колонка описывает целевой MVP, а не готовые возможности. Источники: S01/S02/S08 и D01–D05.
+Documentation snapshot: 14 October 2026. All five systems are compared on the same ten criteria. **N/A** means that the capability is not confirmed by the materials studied; it is not a claim that it is absent. The analogues were not actually deployed. Our column describes the target MVP, not finished capabilities. Sources: S01/S02/S08 and D01–D05.
 
-| Критерий | Reynard | Filibuster | Antithesis | Chaos Mesh | Keploy | Наш MVP |
+| Criterion | Reynard | Filibuster | Antithesis | Chaos Mesh | Keploy | Our MVP |
 |---|---|---|---|---|---|---|
-| 1 Основная задача | Поиск комбинаций частичных отказов | Отказные варианты функциональных тестов | Исследование поведения всей системы | Chaos-эксперименты | Запись и повтор API | Повтор и сокращение конкретного сбоя |
-| 2 Уровень управления | Сетевые прокси | Вызовы сервисов/клиентов | Детерминированный гипервизор | Инфраструктура/сеть | Трафик и зависимости | Выбранные HTTP-события |
-| 3 Развёртывание | Локальный/тестовый стенд | Среда разработки и CI | Среда Antithesis; условия on-prem НП | Kubernetes | Локально/CI | Docker Compose |
-| 4 Интеграция | Прокси, trace context, JUnit | Инструментация и тесты | Передача окружения и свойств | Установка в кластер | CLI и захват трафика | Прокси, идентификаторы, seed данных |
-| 5 Внедрение отказов | До отправки upstream в модели §3.1 S01 | Ошибки удалённых вызовов | Fault injection | Сетевые и инфраструктурные сбои | Не основной сценарий обзора | До вызова и потеря ответа после успешного upstream |
-| 6 Полный детерминизм | Нет общей гарантии | НП | Заявлен разработчиком | НП | НП | Не заявляется |
-| 7 Повтор сценария | Повторяемые тесты | Replay найденного контрпримера, §3.1.4 S02 | Детерминированный replay | Повтор конфигурации | Record/replay API | Повтор вмешательств и начального состояния |
-| 8 Сокращение найденного сбоя | Отдельный reducer НП | Снижение пространства поиска; reducer НП | Анализ причин; наш формат reducer НП | Автоматический reducer НП | Автоматический reducer НП | Бюджетное сокращение вмешательств |
-| 9 Проверка корректности | Утверждения теста | Утверждения теста | Инварианты/свойства | Проверки эксперимента | Сравнение ответов, проверки | API/SQL-инварианты |
-| 10 Представление результата | Тесты и трассы, опционально Jaeger | Результаты тестов, IDE-визуализация | Трассы и анализ причин | Dashboard | Отчёты тестов | Таймлайн, сценарий, сравнение версий |
+| 1 Main task | Search for combinations of partial failures | Fault variants of functional tests | Exploring the behaviour of the whole system | Chaos experiments | API record and replay | Replay and reduction of a specific failure |
+| 2 Level of control | Network proxies | Service/client calls | Deterministic hypervisor | Infrastructure/network | Traffic and dependencies | Selected HTTP events |
+| 3 Deployment | Local/test stand | Development environment and CI | Antithesis environment; on-prem terms N/A | Kubernetes | Local/CI | Docker Compose |
+| 4 Integration | Proxy, trace context, JUnit | Instrumentation and tests | Handing over the environment and properties | Installation into a cluster | CLI and traffic capture | Proxy, identifiers, data seed |
+| 5 Fault injection | Before sending upstream in the model of §3.1 of S01 | Errors of remote calls | Fault injection | Network and infrastructure faults | Not the main scenario of the review | Before the call and a lost response after a successful upstream call |
+| 6 Full determinism | No general guarantee | N/A | Claimed by the vendor | N/A | N/A | Not claimed |
+| 7 Scenario replay | Repeatable tests | Replay of a found counterexample, §3.1.4 of S02 | Deterministic replay | Repeating a configuration | API record/replay | Replay of interventions and of the initial state |
+| 8 Reduction of a found failure | Separate reducer N/A | Reducing the search space; reducer N/A | Cause analysis; a reducer in our format N/A | Automatic reducer N/A | Automatic reducer N/A | Budgeted reduction of interventions |
+| 9 Correctness check | Test assertions | Test assertions | Invariants/properties | Experiment checks | Response comparison, checks | API/SQL invariants |
+| 10 Presentation of the result | Tests and traces, optionally Jaeger | Test results, IDE visualisation | Traces and cause analysis | Dashboard | Test reports | Timeline, scenario, comparison of versions |
 
-## Вывод для проекта
+## Conclusion for the project
 
-Ближайшие аналоги — Reynard и Filibuster. Локальный запуск, прокси, Docker и тесты сами по себе преимуществом не являются. Antithesis предоставляет существенно более глубокий контроль исполнения. Нельзя на основании этой таблицы утверждать, что ни у одного продукта нет сокращателя: пометка НП требует дальнейшей проверки.
+The closest analogues are Reynard and Filibuster. A local run, a proxy, Docker and tests are not advantages by themselves. Antithesis gives much deeper control of execution. This table does not allow us to claim that no product has a reducer: an N/A mark needs further checking.
 
-Проверяемая гипотеза полезности продукта — единый локальный процесс сохранения, сокращения и проверки одного бизнес-сбоя. Измеримое алгоритмическое сравнение проводится с обычным ddmin на том же стенде; с Reynard — только на совпадающих поддерживаемых сценариях. До пилота запрещено утверждать, что решение быстрее, дешевле или точнее всех аналогов.
+The testable hypothesis of the product's usefulness is one local process for saving, reducing and checking one business failure. The measurable algorithmic comparison is made against ordinary ddmin on the same stand; against Reynard only on matching supported scenarios. Before a pilot it is not allowed to claim that the solution is faster, cheaper or more accurate than all analogues.
 
-Конкретное целевое отличие относительно модели §3.1 статьи S01 — вмешательство после успешного выполнения upstream. Оно проверяется отдельным PRE/POST-экспериментом; актуальная реализация аналога практически не проверена.
+A specific target difference relative to the model of §3.1 of S01 is an intervention after the upstream call has completed successfully. It is checked by a separate PRE/POST experiment; the current implementation of the analogue has hardly been checked in practice.
