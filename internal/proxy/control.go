@@ -12,6 +12,7 @@ import (
 
 	"reproservice/internal/control"
 	controlv1 "reproservice/internal/gen/reproservice/control/v1"
+	"reproservice/internal/schema"
 )
 
 // maxControlWait caps the waits a caller may request through the control API.
@@ -21,6 +22,8 @@ const maxControlWait = 60 * time.Second
 type controlServer struct {
 	controlv1.UnimplementedProxyControlServiceServer
 	run *activeRun
+	// httpTargets are the HTTP routes; DescribeRoutes reports them.
+	httpTargets map[string]*url.URL
 	// grpcTargets are the gRPC routes (FR15); interventions are checked against them.
 	grpcTargets map[string]*url.URL
 }
@@ -113,4 +116,20 @@ func (c *controlServer) AbortActive(_ context.Context, req *controlv1.AbortActiv
 	}
 	ended, pending := c.run.abortActive(wait)
 	return &controlv1.AbortActiveResponse{AbortedRunId: ended, Pending: int32(pending)}, nil
+}
+
+// DescribeRoutes lists every target this proxy carries and its protocol.
+func (s *controlServer) DescribeRoutes(context.Context, *controlv1.DescribeRoutesRequest) (*controlv1.DescribeRoutesResponse, error) {
+	routes := make(map[string]schema.Protocol, len(s.httpTargets)+len(s.grpcTargets))
+	for n := range s.httpTargets {
+		routes[n] = schema.ProtocolHTTP
+	}
+	for n := range s.grpcTargets {
+		routes[n] = schema.ProtocolGRPC
+	}
+	pb, err := control.RoutesToPB(routes)
+	if err != nil {
+		return nil, err
+	}
+	return &controlv1.DescribeRoutesResponse{Routes: pb}, nil
 }

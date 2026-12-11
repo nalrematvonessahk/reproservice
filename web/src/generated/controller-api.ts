@@ -233,6 +233,11 @@ export interface components {
             version_id: string;
             scenario_id: string;
             environment: components["schemas"]["Environment"];
+            /**
+             * @description Whether each action was checked against its target's protocol (FR15). When the proxy could not be asked, the scenario is stored anyway and the same check runs when a run starts.
+             * @enum {string}
+             */
+            protocol_check?: "checked" | "skipped_proxy_unavailable";
         };
         CreateRunRequest: {
             version_id: string;
@@ -366,7 +371,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             409: components["responses"]["EnvironmentMismatch"];
-            /** @description INVALID_SCENARIO or UNKNOWN_INVARIANT. */
+            /** @description INVALID_SCENARIO, UNKNOWN_INVARIANT, or PROTOCOL_MISMATCH (an action that cannot apply to its target's protocol, FR15; `field` names the intervention). */
             422: {
                 headers: {
                     [name: string]: unknown;

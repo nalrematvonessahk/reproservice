@@ -51,7 +51,7 @@ Design: [docs/17-architecture-v2.md](../../docs/17-architecture-v2.md) (ADR-006,
   (`Config`, `LoadConfig`, `Run`), `routes.go`.
 - **The JSON admin API is gone.** `POST/DELETE /admin/runs/{id}/activate`, `POST .../settle` and
   `POST /admin/abort-active` are replaced by `reproservice.control.v1.ProxyControlService`
-  (`Activate`, `Settle`, `Finish`, `AbortActive`) on `CONTROL_ADDR` (default `:9001`). Semantics,
+  (`Activate`, `Settle`, `Finish`, `AbortActive`, and `DescribeRoutes`, which lists the targets and their protocols for the controller's import-time check) on `CONTROL_ADDR` (default `:9001`). Semantics,
   bounds (waits ≤ 60 s) and counts are unchanged; refusals carry a `google.rpc.ErrorInfo` reason:
   `STAND_BUSY`, `RUN_ENDED`, `NOT_ACTIVE_RUN` (FAILED_PRECONDITION), `INVALID_WAIT`,
   `INVALID_RUN_ID`, `INVALID_INTERVENTION` (INVALID_ARGUMENT). Interventions received over the

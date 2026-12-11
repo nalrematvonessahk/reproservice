@@ -1,7 +1,9 @@
 package controller
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -19,6 +21,13 @@ type API struct {
 	orch       *Orchestrator
 	stand      StandEnvironment
 	invariants invariantCatalog
+	routes     routeSource
+}
+
+// routeSource is what scenario import needs from the proxy: its targets and their
+// protocols (FR15). nil skips the check.
+type routeSource interface {
+	DescribeRoutes(ctx context.Context) (map[string]schema.Protocol, error)
 }
 
 // invariantCatalog is what scenario import needs from the oracle's catalog.
@@ -26,8 +35,8 @@ type invariantCatalog interface {
 	Known(invariantID string) bool
 }
 
-func NewAPI(st *store.Store, orch *Orchestrator, stand StandEnvironment, inv invariantCatalog) *API {
-	return &API{store: st, orch: orch, stand: stand, invariants: inv}
+func NewAPI(st *store.Store, orch *Orchestrator, stand StandEnvironment, inv invariantCatalog, routes routeSource) *API {
+	return &API{store: st, orch: orch, stand: stand, invariants: inv, routes: routes}
 }
 
 // environmentMatches blocks execution (a run or a reduction's candidate runs) of a
@@ -98,6 +107,15 @@ func (a *API) createScenario(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 422, "UNKNOWN_INVARIANT", "invariant_id "+strconv.Quote(sc.InvariantID)+" is not registered in this stand's oracle catalog", corrID())
 		return
 	}
+	// FR15: an action that cannot apply to its target's protocol (http_error on a gRPC
+	// target, grpc_error on an HTTP one) is refused now, by the same rule the proxy
+	// applies when a run starts. If the proxy cannot be asked, the scenario is stored
+	// and the response says the check was skipped; the run-start check still holds.
+	protocolCheck, field, msg := a.checkProtocols(r.Context(), sc)
+	if field != "" {
+		httpx.WriteJSON(w, 422, schema.APIError{Code: "PROTOCOL_MISMATCH", Message: msg, Field: field, CorrelationID: corrID()})
+		return
+	}
 	// FR07: the stored version records the environment it will be replayed in.
 	// Explicit values that differ from this stand are refused unless the caller
 	// explicitly asks for a new version pinned to this stand (?repin=true).
@@ -115,7 +133,7 @@ func (a *API) createScenario(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 500, "DB_ERROR", err.Error(), corrID())
 		return
 	}
-	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "version_id": versionID, "scenario_id": sc.ID, "environment": sc.Environment})
+	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "version_id": versionID, "scenario_id": sc.ID, "environment": sc.Environment, "protocol_check": protocolCheck})
 }
 
 type createRunRequest struct {
@@ -369,4 +387,39 @@ func (a *API) getVersion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "version_id": id, "scenario_id": sc.ID, "scenario": sc})
+}
+
+// describeRoutesTimeout bounds the import-time question to the proxy.
+const describeRoutesTimeout = 2 * time.Second
+
+// Values of protocol_check in POST /api/scenarios' answer.
+const (
+	protocolChecked = "checked"
+	protocolSkipped = "skipped_proxy_unavailable"
+)
+
+// checkProtocols applies schema.Intervention.CheckProtocol to every intervention whose
+// target the proxy carries. Targets the proxy does not carry are left alone: their
+// selector never matches, which the run reports as INAPPLICABLE (FR03). It returns
+// the field and message of the first mismatch, or "" and the check's status.
+func (a *API) checkProtocols(ctx context.Context, sc *schema.Scenario) (status, field, msg string) {
+	if a.routes == nil {
+		return protocolSkipped, "", ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, describeRoutesTimeout)
+	defer cancel()
+	routes, err := a.routes.DescribeRoutes(ctx)
+	if err != nil {
+		return protocolSkipped, "", ""
+	}
+	for i, iv := range sc.Interventions {
+		p, ok := routes[iv.Selector.Target]
+		if !ok {
+			continue
+		}
+		if err := iv.CheckProtocol(p); err != nil {
+			return protocolChecked, fmt.Sprintf("interventions[%d].action.type", i), err.Error()
+		}
+	}
+	return protocolChecked, "", ""
 }

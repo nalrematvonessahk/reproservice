@@ -307,12 +307,12 @@ func (s *server) grpcServer(target string, log *slog.Logger) *http.Server {
 // would be a guess (FR15).
 func checkProtocols(ivs []schema.Intervention, grpcTargets map[string]*url.URL) error {
 	for _, iv := range ivs {
-		_, isGRPC := grpcTargets[iv.Selector.Target]
-		switch {
-		case iv.Action.Type == schema.ActionGRPCError && !isGRPC:
-			return fmt.Errorf("intervention %s: grpc_error needs a gRPC target, %q is not one", iv.ID, iv.Selector.Target)
-		case iv.Action.Type == schema.ActionHTTPError && isGRPC:
-			return fmt.Errorf("intervention %s: http_error cannot apply to gRPC target %q; use grpc_error", iv.ID, iv.Selector.Target)
+		p := schema.ProtocolHTTP
+		if _, isGRPC := grpcTargets[iv.Selector.Target]; isGRPC {
+			p = schema.ProtocolGRPC
+		}
+		if err := iv.CheckProtocol(p); err != nil {
+			return err
 		}
 	}
 	return nil

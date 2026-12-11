@@ -17,6 +17,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
+	"reproservice/internal/control"
+	controlv1 "reproservice/internal/gen/reproservice/control/v1"
 	"reproservice/internal/schema"
 )
 
@@ -335,5 +337,36 @@ func TestControl_ActivateRejectsProtocolMismatch(t *testing.T) {
 	if err := activateRPC(t, c, g.runID, schema.Intervention{ID: "f", Selector: ledgerSelector(),
 		Action: schema.Action{Type: schema.ActionGRPCError, GRPCCode: 14}}); err != nil {
 		t.Fatalf("grpc_error on the gRPC target was refused: %v", err)
+	}
+}
+
+// DescribeRoutes reports every HTTP and gRPC target with its protocol, so the
+// controller can apply the same rule as Activate when a scenario is imported.
+func TestControl_DescribeRoutesListsBothProtocols(t *testing.T) {
+	g := newGRPCHarness(t)
+	c := controlClient(t, g.harness)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	resp, err := c.DescribeRoutes(ctx, &controlv1.DescribeRoutesRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := control.RoutesFromPB(resp.GetRoutes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["ledger"] != schema.ProtocolGRPC {
+		t.Fatalf("ledger = %q, want grpc (routes %v)", got["ledger"], got)
+	}
+	if len(g.s.routes) == 0 {
+		t.Fatal("harness has no HTTP routes; the test would not cover them")
+	}
+	for name := range g.s.routes {
+		if got[name] != schema.ProtocolHTTP {
+			t.Fatalf("%s = %q, want http (routes %v)", name, got[name], got)
+		}
+	}
+	if len(got) != len(g.s.routes)+len(g.s.grpcRoutes) {
+		t.Fatalf("routes = %v, want exactly the HTTP and gRPC targets", got)
 	}
 }

@@ -48,7 +48,7 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/EnvironmentMismatch' }
         '422':
-          description: INVALID_SCENARIO or UNKNOWN_INVARIANT.
+          description: INVALID_SCENARIO, UNKNOWN_INVARIANT, or PROTOCOL_MISMATCH (an action that cannot apply to its target's protocol, FR15; `field` names the intervention).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorBody' }
@@ -391,6 +391,10 @@ components:
         version_id: { type: string }
         scenario_id: { type: string }
         environment: { $ref: '#/components/schemas/Environment' }
+        protocol_check:
+          type: string
+          enum: [checked, skipped_proxy_unavailable]
+          description: Whether each action was checked against its target's protocol (FR15). When the proxy could not be asked, the scenario is stored anyway and the same check runs when a run starts.
     CreateRunRequest:
       type: object
       required: [version_id, idempotency_key]

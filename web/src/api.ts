@@ -127,6 +127,8 @@ export interface CreateScenarioResponse {
   version_id: string;
   scenario_id: string;
   environment?: Environment;
+  // "checked", or "skipped_proxy_unavailable" when the run-start check is the only one.
+  protocol_check?: "checked" | "skipped_proxy_unavailable";
 }
 
 export function createScenario(scenarioJson: unknown, opts: { repin?: boolean } = {}): Promise<CreateScenarioResponse> {

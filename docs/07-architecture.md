@@ -76,7 +76,7 @@ Three demo systems use the platform without any change to it; the stand is selec
 | Boundary | Protocol | Source of truth | Compatibility check |
 |---|---|---|---|
 | UI, CLI, CI → controller | REST/JSON, `schema_version=1` | `api/openapi/controller.v1.yaml` | test that the route table matches OpenAPI; UI types generated from the file; CI fails on drift |
-| controller → proxy | gRPC `reproservice.control.v1.ProxyControl` | `proto/reproservice/control/v1` | `buf lint`, `buf breaking` against `main` |
+| controller → proxy | gRPC `reproservice.control.v1.ProxyControl` (`Activate`, `Settle`, `Finish`, `AbortActive`, `DescribeRoutes`) | `proto/reproservice/control/v1` | `buf lint`, `buf breaking` against `main` |
 | proxy → controller | gRPC `reproservice.control.v1.EventIngest` | same | same |
 | service ↔ service (under test) | HTTP, or unary gRPC through a per-target listener | the system's own API (`proto/demo/ledger/v1` for the ledger demo) | none: the system's API is not ours to change, and the proxy is transparent when no fault matches |
 | scenario and run documents | JSON | `internal/schema` | `schema.Validate`, shared by every Go component |
@@ -166,8 +166,12 @@ Faults (ADR-001):
 - `drop_response_after_success` performs the upstream call and, only if it succeeded, does not
   deliver the response. For gRPC, the HTTP/2 stream is reset after `grpc-status: 0`.
 
-An action that does not fit the target's protocol is rejected when the run starts, with
-INFRA_ERROR, before any traffic reaches the system under test.
+An action that does not fit the target's protocol is refused when the scenario is imported
+(422 `PROTOCOL_MISMATCH`): the controller asks the proxy for its routes (`DescribeRoutes`) and
+applies the rule in `schema.Intervention.CheckProtocol`. The proxy applies the same rule again
+when a run starts (INFRA_ERROR, before any traffic reaches the system under test), which covers
+a scenario imported while the proxy could not be asked (`protocol_check:
+"skipped_proxy_unavailable"`).
 
 ## Reduction
 

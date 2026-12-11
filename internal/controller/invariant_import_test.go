@@ -20,7 +20,7 @@ func TestCreateScenario_UnknownInvariantRejectedBeforeStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := strings.Replace(string(b), `"payment_exactly_once"`, `"stock_not_negative"`, 1)
-	api := NewAPI(nil, nil, StandEnvironment{}, oracle.DefaultCatalog())
+	api := NewAPI(nil, nil, StandEnvironment{}, oracle.DefaultCatalog(), nil)
 
 	rec := httptest.NewRecorder()
 	api.createScenario(rec, httptest.NewRequest(http.MethodPost, "/api/scenarios", strings.NewReader(body)))

@@ -95,7 +95,7 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	if len(stand.ImageDigests) == 0 {
 		log.Warn("image digests unknown: started without STAND_IMAGE_DIGESTS; FR07 digest check disabled")
 	}
-	api := NewAPI(st, orch, stand, catalog)
+	api := NewAPI(st, orch, stand, catalog, px)
 
 	mux := http.NewServeMux()
 	mux.Handle("/", api.Routes())

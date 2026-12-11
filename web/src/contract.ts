@@ -5,7 +5,7 @@
 //   - everything the controller sends must fit the type the UI reads it as;
 //   - everything the UI sends must fit what the controller accepts.
 import type { components, operations } from "./generated/controller-api";
-import type { ListRunsResponse, VersionResponse } from "./api";
+import type { CreateScenarioResponse, ListRunsResponse, VersionResponse } from "./api";
 import type {
   ApiErrorBody,
   ExportPayload,
@@ -33,9 +33,10 @@ type Ok<Op extends keyof operations> = operations[Op] extends { responses: { 200
 type Found<T> = [T] extends [never] ? never : true;
 const runListFound: Found<Ok<"listRuns">> = true;
 const versionFound: Found<Ok<"getVersion">> = true;
+const imported: Fits<Schemas["ScenarioVersion"], CreateScenarioResponse> = true;
 const runList: Fits<Ok<"listRuns">, ListRunsResponse> = true;
 const version: Fits<Ok<"getVersion">, VersionResponse> = true;
 // UI -> controller.
 const scenario: Fits<Scenario, Schemas["Scenario"]> = true;
 
-export const contractChecks = { run, runList, runListFound, version, versionFound, event, reduction, exported, error, envMismatch, scenario } as const;
+export const contractChecks = { run, imported, runList, runListFound, version, versionFound, event, reduction, exported, error, envMismatch, scenario } as const;

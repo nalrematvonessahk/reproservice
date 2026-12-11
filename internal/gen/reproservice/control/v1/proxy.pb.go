@@ -22,6 +22,57 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type Protocol int32
+
+const (
+	Protocol_PROTOCOL_UNSPECIFIED Protocol = 0
+	// Plain HTTP through the proxy's data listener.
+	Protocol_PROTOCOL_HTTP Protocol = 1
+	// Unary gRPC through the target's own h2c listener (ADR-008).
+	Protocol_PROTOCOL_GRPC Protocol = 2
+)
+
+// Enum value maps for Protocol.
+var (
+	Protocol_name = map[int32]string{
+		0: "PROTOCOL_UNSPECIFIED",
+		1: "PROTOCOL_HTTP",
+		2: "PROTOCOL_GRPC",
+	}
+	Protocol_value = map[string]int32{
+		"PROTOCOL_UNSPECIFIED": 0,
+		"PROTOCOL_HTTP":        1,
+		"PROTOCOL_GRPC":        2,
+	}
+)
+
+func (x Protocol) Enum() *Protocol {
+	p := new(Protocol)
+	*p = x
+	return p
+}
+
+func (x Protocol) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Protocol) Descriptor() protoreflect.EnumDescriptor {
+	return file_reproservice_control_v1_proxy_proto_enumTypes[0].Descriptor()
+}
+
+func (Protocol) Type() protoreflect.EnumType {
+	return &file_reproservice_control_v1_proxy_proto_enumTypes[0]
+}
+
+func (x Protocol) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Protocol.Descriptor instead.
+func (Protocol) EnumDescriptor() ([]byte, []int) {
+	return file_reproservice_control_v1_proxy_proto_rawDescGZIP(), []int{0}
+}
+
 type ActivateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -503,6 +554,140 @@ func (x *AbortActiveResponse) GetPending() int32 {
 	return 0
 }
 
+type DescribeRoutesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DescribeRoutesRequest) Reset() {
+	*x = DescribeRoutesRequest{}
+	mi := &file_reproservice_control_v1_proxy_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeRoutesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeRoutesRequest) ProtoMessage() {}
+
+func (x *DescribeRoutesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_reproservice_control_v1_proxy_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeRoutesRequest.ProtoReflect.Descriptor instead.
+func (*DescribeRoutesRequest) Descriptor() ([]byte, []int) {
+	return file_reproservice_control_v1_proxy_proto_rawDescGZIP(), []int{9}
+}
+
+type DescribeRoutesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One entry per target, sorted by target.
+	Routes        []*Route `protobuf:"bytes,1,rep,name=routes,proto3" json:"routes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DescribeRoutesResponse) Reset() {
+	*x = DescribeRoutesResponse{}
+	mi := &file_reproservice_control_v1_proxy_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeRoutesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeRoutesResponse) ProtoMessage() {}
+
+func (x *DescribeRoutesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_reproservice_control_v1_proxy_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeRoutesResponse.ProtoReflect.Descriptor instead.
+func (*DescribeRoutesResponse) Descriptor() ([]byte, []int) {
+	return file_reproservice_control_v1_proxy_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *DescribeRoutesResponse) GetRoutes() []*Route {
+	if x != nil {
+		return x.Routes
+	}
+	return nil
+}
+
+// Route is one target of the proxy and the protocol its traffic uses.
+type Route struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Protocol      Protocol               `protobuf:"varint,2,opt,name=protocol,proto3,enum=reproservice.control.v1.Protocol" json:"protocol,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Route) Reset() {
+	*x = Route{}
+	mi := &file_reproservice_control_v1_proxy_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Route) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Route) ProtoMessage() {}
+
+func (x *Route) ProtoReflect() protoreflect.Message {
+	mi := &file_reproservice_control_v1_proxy_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Route.ProtoReflect.Descriptor instead.
+func (*Route) Descriptor() ([]byte, []int) {
+	return file_reproservice_control_v1_proxy_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *Route) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *Route) GetProtocol() Protocol {
+	if x != nil {
+		return x.Protocol
+	}
+	return Protocol_PROTOCOL_UNSPECIFIED
+}
+
 var File_reproservice_control_v1_proxy_proto protoreflect.FileDescriptor
 
 const file_reproservice_control_v1_proxy_proto_rawDesc = "" +
@@ -541,12 +726,23 @@ const file_reproservice_control_v1_proxy_proto_rawDesc = "" +
 	"\x04wait\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x04wait\"U\n" +
 	"\x13AbortActiveResponse\x12$\n" +
 	"\x0eaborted_run_id\x18\x01 \x01(\tR\fabortedRunId\x12\x18\n" +
-	"\apending\x18\x02 \x01(\x05R\apending2\x96\x03\n" +
+	"\apending\x18\x02 \x01(\x05R\apending\"\x17\n" +
+	"\x15DescribeRoutesRequest\"P\n" +
+	"\x16DescribeRoutesResponse\x126\n" +
+	"\x06routes\x18\x01 \x03(\v2\x1e.reproservice.control.v1.RouteR\x06routes\"^\n" +
+	"\x05Route\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12=\n" +
+	"\bprotocol\x18\x02 \x01(\x0e2!.reproservice.control.v1.ProtocolR\bprotocol*J\n" +
+	"\bProtocol\x12\x18\n" +
+	"\x14PROTOCOL_UNSPECIFIED\x10\x00\x12\x11\n" +
+	"\rPROTOCOL_HTTP\x10\x01\x12\x11\n" +
+	"\rPROTOCOL_GRPC\x10\x022\x89\x04\n" +
 	"\x13ProxyControlService\x12_\n" +
 	"\bActivate\x12(.reproservice.control.v1.ActivateRequest\x1a).reproservice.control.v1.ActivateResponse\x12Y\n" +
 	"\x06Settle\x12&.reproservice.control.v1.SettleRequest\x1a'.reproservice.control.v1.SettleResponse\x12Y\n" +
 	"\x06Finish\x12&.reproservice.control.v1.FinishRequest\x1a'.reproservice.control.v1.FinishResponse\x12h\n" +
-	"\vAbortActive\x12+.reproservice.control.v1.AbortActiveRequest\x1a,.reproservice.control.v1.AbortActiveResponseB\xe4\x01\n" +
+	"\vAbortActive\x12+.reproservice.control.v1.AbortActiveRequest\x1a,.reproservice.control.v1.AbortActiveResponse\x12q\n" +
+	"\x0eDescribeRoutes\x12..reproservice.control.v1.DescribeRoutesRequest\x1a/.reproservice.control.v1.DescribeRoutesResponseB\xe4\x01\n" +
 	"\x1bcom.reproservice.control.v1B\n" +
 	"ProxyProtoP\x01Z;reproservice/internal/gen/reproservice/control/v1;controlv1\xa2\x02\x03RCX\xaa\x02\x17Reproservice.Control.V1\xca\x02\x17Reproservice\\Control\\V1\xe2\x02#Reproservice\\Control\\V1\\GPBMetadata\xea\x02\x19Reproservice::Control::V1b\x06proto3"
 
@@ -562,44 +758,53 @@ func file_reproservice_control_v1_proxy_proto_rawDescGZIP() []byte {
 	return file_reproservice_control_v1_proxy_proto_rawDescData
 }
 
-var file_reproservice_control_v1_proxy_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_reproservice_control_v1_proxy_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_reproservice_control_v1_proxy_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_reproservice_control_v1_proxy_proto_goTypes = []any{
-	(*ActivateRequest)(nil),     // 0: reproservice.control.v1.ActivateRequest
-	(*ActivateResponse)(nil),    // 1: reproservice.control.v1.ActivateResponse
-	(*SettleRequest)(nil),       // 2: reproservice.control.v1.SettleRequest
-	(*LifecycleReport)(nil),     // 3: reproservice.control.v1.LifecycleReport
-	(*SettleResponse)(nil),      // 4: reproservice.control.v1.SettleResponse
-	(*FinishRequest)(nil),       // 5: reproservice.control.v1.FinishRequest
-	(*FinishResponse)(nil),      // 6: reproservice.control.v1.FinishResponse
-	(*AbortActiveRequest)(nil),  // 7: reproservice.control.v1.AbortActiveRequest
-	(*AbortActiveResponse)(nil), // 8: reproservice.control.v1.AbortActiveResponse
-	nil,                         // 9: reproservice.control.v1.FinishResponse.FiredEntry
-	nil,                         // 10: reproservice.control.v1.FinishResponse.BlockedEntry
-	(*Intervention)(nil),        // 11: reproservice.control.v1.Intervention
-	(*durationpb.Duration)(nil), // 12: google.protobuf.Duration
+	(Protocol)(0),                  // 0: reproservice.control.v1.Protocol
+	(*ActivateRequest)(nil),        // 1: reproservice.control.v1.ActivateRequest
+	(*ActivateResponse)(nil),       // 2: reproservice.control.v1.ActivateResponse
+	(*SettleRequest)(nil),          // 3: reproservice.control.v1.SettleRequest
+	(*LifecycleReport)(nil),        // 4: reproservice.control.v1.LifecycleReport
+	(*SettleResponse)(nil),         // 5: reproservice.control.v1.SettleResponse
+	(*FinishRequest)(nil),          // 6: reproservice.control.v1.FinishRequest
+	(*FinishResponse)(nil),         // 7: reproservice.control.v1.FinishResponse
+	(*AbortActiveRequest)(nil),     // 8: reproservice.control.v1.AbortActiveRequest
+	(*AbortActiveResponse)(nil),    // 9: reproservice.control.v1.AbortActiveResponse
+	(*DescribeRoutesRequest)(nil),  // 10: reproservice.control.v1.DescribeRoutesRequest
+	(*DescribeRoutesResponse)(nil), // 11: reproservice.control.v1.DescribeRoutesResponse
+	(*Route)(nil),                  // 12: reproservice.control.v1.Route
+	nil,                            // 13: reproservice.control.v1.FinishResponse.FiredEntry
+	nil,                            // 14: reproservice.control.v1.FinishResponse.BlockedEntry
+	(*Intervention)(nil),           // 15: reproservice.control.v1.Intervention
+	(*durationpb.Duration)(nil),    // 16: google.protobuf.Duration
 }
 var file_reproservice_control_v1_proxy_proto_depIdxs = []int32{
-	11, // 0: reproservice.control.v1.ActivateRequest.interventions:type_name -> reproservice.control.v1.Intervention
-	12, // 1: reproservice.control.v1.SettleRequest.timeout:type_name -> google.protobuf.Duration
-	3,  // 2: reproservice.control.v1.SettleResponse.report:type_name -> reproservice.control.v1.LifecycleReport
-	12, // 3: reproservice.control.v1.FinishRequest.wait:type_name -> google.protobuf.Duration
-	9,  // 4: reproservice.control.v1.FinishResponse.fired:type_name -> reproservice.control.v1.FinishResponse.FiredEntry
-	10, // 5: reproservice.control.v1.FinishResponse.blocked:type_name -> reproservice.control.v1.FinishResponse.BlockedEntry
-	3,  // 6: reproservice.control.v1.FinishResponse.report:type_name -> reproservice.control.v1.LifecycleReport
-	12, // 7: reproservice.control.v1.AbortActiveRequest.wait:type_name -> google.protobuf.Duration
-	0,  // 8: reproservice.control.v1.ProxyControlService.Activate:input_type -> reproservice.control.v1.ActivateRequest
-	2,  // 9: reproservice.control.v1.ProxyControlService.Settle:input_type -> reproservice.control.v1.SettleRequest
-	5,  // 10: reproservice.control.v1.ProxyControlService.Finish:input_type -> reproservice.control.v1.FinishRequest
-	7,  // 11: reproservice.control.v1.ProxyControlService.AbortActive:input_type -> reproservice.control.v1.AbortActiveRequest
-	1,  // 12: reproservice.control.v1.ProxyControlService.Activate:output_type -> reproservice.control.v1.ActivateResponse
-	4,  // 13: reproservice.control.v1.ProxyControlService.Settle:output_type -> reproservice.control.v1.SettleResponse
-	6,  // 14: reproservice.control.v1.ProxyControlService.Finish:output_type -> reproservice.control.v1.FinishResponse
-	8,  // 15: reproservice.control.v1.ProxyControlService.AbortActive:output_type -> reproservice.control.v1.AbortActiveResponse
-	12, // [12:16] is the sub-list for method output_type
-	8,  // [8:12] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	15, // 0: reproservice.control.v1.ActivateRequest.interventions:type_name -> reproservice.control.v1.Intervention
+	16, // 1: reproservice.control.v1.SettleRequest.timeout:type_name -> google.protobuf.Duration
+	4,  // 2: reproservice.control.v1.SettleResponse.report:type_name -> reproservice.control.v1.LifecycleReport
+	16, // 3: reproservice.control.v1.FinishRequest.wait:type_name -> google.protobuf.Duration
+	13, // 4: reproservice.control.v1.FinishResponse.fired:type_name -> reproservice.control.v1.FinishResponse.FiredEntry
+	14, // 5: reproservice.control.v1.FinishResponse.blocked:type_name -> reproservice.control.v1.FinishResponse.BlockedEntry
+	4,  // 6: reproservice.control.v1.FinishResponse.report:type_name -> reproservice.control.v1.LifecycleReport
+	16, // 7: reproservice.control.v1.AbortActiveRequest.wait:type_name -> google.protobuf.Duration
+	12, // 8: reproservice.control.v1.DescribeRoutesResponse.routes:type_name -> reproservice.control.v1.Route
+	0,  // 9: reproservice.control.v1.Route.protocol:type_name -> reproservice.control.v1.Protocol
+	1,  // 10: reproservice.control.v1.ProxyControlService.Activate:input_type -> reproservice.control.v1.ActivateRequest
+	3,  // 11: reproservice.control.v1.ProxyControlService.Settle:input_type -> reproservice.control.v1.SettleRequest
+	6,  // 12: reproservice.control.v1.ProxyControlService.Finish:input_type -> reproservice.control.v1.FinishRequest
+	8,  // 13: reproservice.control.v1.ProxyControlService.AbortActive:input_type -> reproservice.control.v1.AbortActiveRequest
+	10, // 14: reproservice.control.v1.ProxyControlService.DescribeRoutes:input_type -> reproservice.control.v1.DescribeRoutesRequest
+	2,  // 15: reproservice.control.v1.ProxyControlService.Activate:output_type -> reproservice.control.v1.ActivateResponse
+	5,  // 16: reproservice.control.v1.ProxyControlService.Settle:output_type -> reproservice.control.v1.SettleResponse
+	7,  // 17: reproservice.control.v1.ProxyControlService.Finish:output_type -> reproservice.control.v1.FinishResponse
+	9,  // 18: reproservice.control.v1.ProxyControlService.AbortActive:output_type -> reproservice.control.v1.AbortActiveResponse
+	11, // 19: reproservice.control.v1.ProxyControlService.DescribeRoutes:output_type -> reproservice.control.v1.DescribeRoutesResponse
+	15, // [15:20] is the sub-list for method output_type
+	10, // [10:15] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_reproservice_control_v1_proxy_proto_init() }
@@ -613,13 +818,14 @@ func file_reproservice_control_v1_proxy_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_reproservice_control_v1_proxy_proto_rawDesc), len(file_reproservice_control_v1_proxy_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   11,
+			NumEnums:      1,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_reproservice_control_v1_proxy_proto_goTypes,
 		DependencyIndexes: file_reproservice_control_v1_proxy_proto_depIdxs,
+		EnumInfos:         file_reproservice_control_v1_proxy_proto_enumTypes,
 		MessageInfos:      file_reproservice_control_v1_proxy_proto_msgTypes,
 	}.Build()
 	File_reproservice_control_v1_proxy_proto = out.File
