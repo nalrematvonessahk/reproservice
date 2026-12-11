@@ -1,5 +1,7 @@
 # Updates the contents field of docs/ReproService_Report_EN.docx and exports the PDF with Microsoft Word.
 # Run from the repository root after scripts/build_report.py.
+# -Author sets the document's "last modified by" field; Word's own user name is restored afterwards.
+param([string]$Author = 'Tamerlan Khassenov')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 [string]$docx = Join-Path $root 'docs\ReproService_Report_EN.docx'
@@ -13,6 +15,8 @@ if (Test-Path -LiteralPath $lock) {
 $word = New-Object -ComObject Word.Application
 $word.Visible = $false
 $word.DisplayAlerts = 0
+$userName = $word.UserName
+$word.UserName = $Author
 try {
     $doc = $word.Documents.Open($docx, $false, $false, $false)
     foreach ($toc in $doc.TablesOfContents) { $toc.Update() }
@@ -22,6 +26,7 @@ try {
     $doc.SaveAs2([ref]$tmp, [ref]16)
     $doc.Close($false)
 } finally {
+    $word.UserName = $userName
     $word.Quit()
 }
 Move-Item -Force $tmp $docx
