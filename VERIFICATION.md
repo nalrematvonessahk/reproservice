@@ -1050,7 +1050,7 @@ Pull request #42 started the first run of `.github/workflows/ci.yml`.
 
 ## Update: 11 December 2026 — FR15 (fault injection into unary gRPC calls)
 
-Branch `grpc-faults`, based on `arch-contracts` at `cc0b27a` (PR #42, not merged yet). The proxy now faults unary gRPC calls: one h2c listener per gRPC target (`GRPC_ROUTES`), the same selector with method `POST` and the gRPC method path, a new `grpc_error` action, and `drop_response_after_success` as a stream reset after `grpc-status: 0`. Events carry `grpc_status`. A third demo system (`transfer` → `ledger` over gRPC, `deploy/docker-compose.ledger.yml`) was added. Design: `docs/18-grpc-fault-injection.md` (ADR-008). FR15 was added to `docs/06-requirements.md` as "Should"; neither the team nor the supervisor has reviewed it.
+Branch `grpc-faults`, based on `cc0b27a`, the head of PR #42, which has since been merged into `main` as `0f92515`. The proxy now faults unary gRPC calls: one h2c listener per gRPC target (`GRPC_ROUTES`), the same selector with method `POST` and the gRPC method path, a new `grpc_error` action, and `drop_response_after_success` as a stream reset after `grpc-status: 0`. Events carry `grpc_status`. A third demo system (`transfer` → `ledger` over gRPC, `deploy/docker-compose.ledger.yml`) was added. Design: `docs/18-grpc-fault-injection.md` (ADR-008). FR15 was added to `docs/06-requirements.md` as "Should"; neither the team nor the supervisor has reviewed it.
 
 ### Environment
 Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container, Node 22.22.0, buf 1.76.0. Three stands were built from `1a5f901`: main on `127.0.0.1:7000`, booking on `127.0.0.1:7200`, ledger on `127.0.0.1:7400`. The UI commit `b1d9aea` came after that build and changes only `web/`.
