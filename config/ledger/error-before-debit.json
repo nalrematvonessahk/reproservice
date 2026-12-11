@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "ledger-error-before-debit",
+  "environment": {
+    "compose_profile": "ledger-demo",
+    "image_digests": {},
+    "seed_id": "ledger-seed-001",
+    "seed_hash": "TO_BE_COMPUTED"
+  },
+  "invariant_id": "debit_exactly_once",
+  "budget": {
+    "runs": 100,
+    "seconds": 600
+  },
+  "interventions": [
+    {
+      "id": "unavailable-before-debit",
+      "selector": {
+        "logical_operation": "transfer-001",
+        "source": "transfer",
+        "target": "ledger",
+        "method": "POST",
+        "normalized_path": "/demo.ledger.v1.LedgerService/Debit",
+        "attempt": 1
+      },
+      "action": { "type": "grpc_error", "grpc_code": 14 },
+      "depends_on": []
+    }
+  ]
+}

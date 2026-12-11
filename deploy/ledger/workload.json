@@ -1,0 +1,11 @@
+{
+  "method": "POST",
+  "url": "http://transfer:8094/transfer",
+  "body": {
+    "transfer_id": "{{run_id}}",
+    "logical_operation": "{{logical_operation}}",
+    "run_id": "{{run_id}}",
+    "account": "acc-001",
+    "amount_cents": 2500
+  }
+}
