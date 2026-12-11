@@ -1,0 +1,6 @@
+{
+  "tables": [
+    { "name": "transfers", "run_column": "transfer_id" },
+    { "name": "debits", "run_column": "transfer_id" }
+  ]
+}

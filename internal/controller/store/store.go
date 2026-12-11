@@ -150,13 +150,13 @@ func (s *Store) SetInfraError(ctx context.Context, runID, reason string) error {
 func (s *Store) InsertEvent(ctx context.Context, ev schema.Event) error {
 	tag, err := s.pool.Exec(ctx, `
 		INSERT INTO events (event_id, run_id, logical_operation, source, target, method, normalized_path,
-			attempt, parent_event_id, monotonic_offset_ms, action_id, phase, result, status_code)
-		SELECT $1,$2,$3,$4,$5,$6,$7,$8,nullif($9,''),$10,nullif($11,''),$12,$13,nullif($14,0)
+			attempt, parent_event_id, monotonic_offset_ms, action_id, phase, result, status_code, grpc_status)
+		SELECT $1,$2,$3,$4,$5,$6,$7,$8,nullif($9,''),$10,nullif($11,''),$12,$13,nullif($14,0),$18
 		WHERE EXISTS (SELECT 1 FROM runs WHERE run_id = $2 AND state NOT IN ($15,$16,$17) FOR SHARE)
 		ON CONFLICT (event_id) DO NOTHING`,
 		ev.EventID, ev.RunID, ev.LogicalOperation, ev.Source, ev.Target, ev.Method, ev.NormalizedPath,
 		ev.Attempt, ev.ParentEventID, ev.MonotonicOffsetMs, ev.ActionID, ev.Phase, ev.Result, ev.StatusCode,
-		schema.StateCompleted, schema.StateCancelled, schema.StateInfraError)
+		schema.StateCompleted, schema.StateCancelled, schema.StateInfraError, ev.GRPCStatus)
 	if err != nil {
 		return err
 	}
@@ -204,7 +204,7 @@ func (s *Store) ListEvents(ctx context.Context, runID string, after time.Time, l
 	rows, err := s.pool.Query(ctx, `
 		SELECT event_id, run_id, logical_operation, source, target, method, normalized_path, attempt,
 			coalesce(parent_event_id,''), monotonic_offset_ms, coalesce(action_id,''), phase, result,
-			coalesce(status_code,0), created_at
+			coalesce(status_code,0), grpc_status, created_at
 		FROM events WHERE run_id=$1 AND created_at > $2 ORDER BY created_at ASC LIMIT $3`, runID, after, limit)
 	if err != nil {
 		return nil, err
@@ -214,7 +214,7 @@ func (s *Store) ListEvents(ctx context.Context, runID string, after time.Time, l
 	for rows.Next() {
 		var e schema.Event
 		if err := rows.Scan(&e.EventID, &e.RunID, &e.LogicalOperation, &e.Source, &e.Target, &e.Method, &e.NormalizedPath,
-			&e.Attempt, &e.ParentEventID, &e.MonotonicOffsetMs, &e.ActionID, &e.Phase, &e.Result, &e.StatusCode, &e.CreatedAt); err != nil {
+			&e.Attempt, &e.ParentEventID, &e.MonotonicOffsetMs, &e.ActionID, &e.Phase, &e.Result, &e.StatusCode, &e.GRPCStatus, &e.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, e)
@@ -254,9 +254,17 @@ CREATE TABLE IF NOT EXISTS reductions (
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 )`
 
+// eventsGRPCStatusDDL adds the FR15 column to an events table created before it
+// existed; metadata_schema.sql has it for fresh volumes.
+const eventsGRPCStatusDDL = `ALTER TABLE events ADD COLUMN IF NOT EXISTS grpc_status INTEGER`
+
 func (s *Store) EnsureSchema(ctx context.Context) error {
-	_, err := s.pool.Exec(ctx, reductionsDDL)
-	return err
+	for _, ddl := range []string{reductionsDDL, eventsGRPCStatusDDL} {
+		if _, err := s.pool.Exec(ctx, ddl); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // SaveReduction upserts the reduction record (RUNNING at start, COMPLETED at the end).

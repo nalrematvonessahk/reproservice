@@ -1,0 +1,2 @@
+-- Seed of the ledger stand (FR15). Intentionally empty: every run starts with no
+-- transfers and no debits; the accounts reference data comes from schema.sql.

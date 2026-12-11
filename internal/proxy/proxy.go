@@ -2,12 +2,14 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	controlv1 "reproservice/internal/gen/reproservice/control/v1"
@@ -24,6 +26,7 @@ type Config struct {
 	// "controller:7001"). Empty means events are discarded (proxy used alone).
 	EventsAddr      string
 	Routes          map[string]*url.URL // ROUTES_FILE or ROUTES, see routes.go
+	GRPCRoutes      []grpcRoute         // GRPC_ROUTES, see grpc.go (FR15)
 	DependencyHold  time.Duration       // DEPENDENCY_HOLD_MS; default 2000 ms (FR13)
 	UpstreamTimeout time.Duration       // UPSTREAM_TIMEOUT_MS; default 10000 ms
 }
@@ -32,6 +35,14 @@ type Config struct {
 // that names the variable.
 func LoadConfig(getenv func(string) string) (Config, error) {
 	routes, err := loadRoutes(getenv)
+	grpcSpec := strings.TrimSpace(getenv("GRPC_ROUTES"))
+	if errors.Is(err, errNoRoutes) && grpcSpec != "" {
+		routes, err = map[string]*url.URL{}, nil // a gRPC-only stand
+	}
+	if err != nil {
+		return Config{}, err
+	}
+	grpcRoutes, err := parseGRPCRoutes(grpcSpec, routes)
 	if err != nil {
 		return Config{}, err
 	}
@@ -43,14 +54,21 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	return Config{
+	cfg := Config{
 		ListenAddr:      orDefault(getenv("LISTEN_ADDR"), ":9000"),
 		ControlAddr:     orDefault(getenv("CONTROL_ADDR"), ":9001"),
 		EventsAddr:      getenv("CONTROLLER_EVENTS_ADDR"),
 		Routes:          routes,
+		GRPCRoutes:      grpcRoutes,
 		DependencyHold:  hold,
 		UpstreamTimeout: upstream,
-	}, nil
+	}
+	for _, g := range cfg.GRPCRoutes {
+		if g.Listen == cfg.ListenAddr || g.Listen == cfg.ControlAddr {
+			return Config{}, fmt.Errorf("GRPC_ROUTES: %s listens on %s, which LISTEN_ADDR or CONTROL_ADDR already uses", g.Target, g.Listen)
+		}
+	}
+	return cfg, nil
 }
 
 func millis(getenv func(string) string, key string, def int, zeroOK bool) (time.Duration, error) {
@@ -92,8 +110,13 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	}
 
 	run := &activeRun{}
+	grpcRoutes := make(map[string]*url.URL, len(cfg.GRPCRoutes))
+	for _, g := range cfg.GRPCRoutes {
+		grpcRoutes[g.Target] = g.Upstream
+	}
 	s := &server{
 		routes:          cfg.Routes,
+		grpcRoutes:      grpcRoutes,
 		run:             run,
 		sink:            sink,
 		log:             log,
@@ -118,7 +141,7 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	}
 
 	gs := grpcx.NewServer(log)
-	controlv1.RegisterProxyControlServiceServer(gs, &controlServer{run: run})
+	controlv1.RegisterProxyControlServiceServer(gs, &controlServer{run: run, grpcTargets: grpcRoutes})
 
 	dataLis, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
@@ -129,9 +152,19 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 		dataLis.Close()
 		return fmt.Errorf("listen control plane: %w", err)
 	}
+	servers := []lifecycle.Server{lifecycle.HTTP("data", data, dataLis), lifecycle.GRPC("control", gs, ctlLis)}
+	grpcNames := make([]string, 0, len(cfg.GRPCRoutes))
+	for _, g := range cfg.GRPCRoutes {
+		lis, err := net.Listen("tcp", g.Listen)
+		if err != nil {
+			dataLis.Close()
+			ctlLis.Close()
+			return fmt.Errorf("listen gRPC route %s: %w", g.Target, err)
+		}
+		servers = append(servers, lifecycle.HTTP("grpc-"+g.Target, s.grpcServer(g.Target, log), lis))
+		grpcNames = append(grpcNames, g.Target+"@"+g.Listen)
+	}
 	log.Info("proxy starting", "data_addr", cfg.ListenAddr, "control_addr", cfg.ControlAddr,
-		"routes", routesKeys(cfg.Routes), "events_addr", cfg.EventsAddr)
-	return lifecycle.Run(ctx, log,
-		lifecycle.HTTP("data", data, dataLis),
-		lifecycle.GRPC("control", gs, ctlLis))
+		"routes", routesKeys(cfg.Routes), "grpc_routes", grpcNames, "events_addr", cfg.EventsAddr)
+	return lifecycle.Run(ctx, log, servers...)
 }

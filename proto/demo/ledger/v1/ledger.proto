@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+// Package demo.ledger.v1 is the gRPC API of the third demo system under test (FR15):
+// transfer calls ledger over gRPC, through the ReproService proxy. It belongs to the
+// demo, not to the platform; the platform never imports it.
+package demo.ledger.v1;
+
+// LedgerService keeps account balances and records debits.
+service LedgerService {
+  // GetBalance is read-only.
+  rpc GetBalance(GetBalanceRequest) returns (GetBalanceResponse);
+  // Debit records one debit. It does NOT deduplicate on transfer_id: a debit whose
+  // response is lost and retried by the caller is recorded twice. That is the bug the
+  // double-debit scenario reproduces.
+  rpc Debit(DebitRequest) returns (DebitResponse);
+}
+
+message GetBalanceRequest {
+  string account = 1;
+}
+
+message GetBalanceResponse {
+  string account = 1;
+  int64 balance_cents = 2;
+}
+
+message DebitRequest {
+  string transfer_id = 1;
+  string account = 2;
+  int64 amount_cents = 3;
+}
+
+message DebitResponse {
+  string debit_id = 1;
+}

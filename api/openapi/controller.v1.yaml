@@ -266,7 +266,7 @@ components:
         attempt: { type: integer, minimum: 1 }
     ActionType:
       type: string
-      enum: [delay, http_error, drop_response_after_success]
+      enum: [delay, http_error, drop_response_after_success, grpc_error]
     Action:
       type: object
       required: [type]
@@ -274,6 +274,11 @@ components:
         type: { $ref: '#/components/schemas/ActionType' }
         delay_ms: { type: integer, minimum: 1 }
         status_code: { type: integer, minimum: 400, maximum: 599 }
+        grpc_code:
+          description: gRPC status code of a grpc_error action (FR15).
+          type: integer
+          minimum: 1
+          maximum: 16
     Intervention:
       type: object
       required: [id, selector, action, depends_on]
@@ -381,6 +386,9 @@ components:
         phase: { $ref: '#/components/schemas/EventPhase' }
         result: { $ref: '#/components/schemas/EventResult' }
         status_code: { type: integer }
+        grpc_status:
+          description: gRPC status of a call on a gRPC route (FR15); absent for HTTP routes.
+          type: integer
         created_at: { type: string, format: date-time }
     ReduceAlgorithm:
       type: string

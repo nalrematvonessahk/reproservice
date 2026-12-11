@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "ledger-double-debit",
+  "environment": {
+    "compose_profile": "ledger-demo",
+    "image_digests": {},
+    "seed_id": "ledger-seed-001",
+    "seed_hash": "TO_BE_COMPUTED"
+  },
+  "invariant_id": "debit_exactly_once",
+  "budget": {
+    "runs": 100,
+    "seconds": 600
+  },
+  "interventions": [
+    {
+      "id": "drop-debit",
+      "selector": {
+        "logical_operation": "transfer-001",
+        "source": "transfer",
+        "target": "ledger",
+        "method": "POST",
+        "normalized_path": "/demo.ledger.v1.LedgerService/Debit",
+        "attempt": 1
+      },
+      "action": { "type": "drop_response_after_success" },
+      "depends_on": []
+    },
+    {
+      "id": "unavailable-balance-decoy",
+      "selector": {
+        "logical_operation": "transfer-001",
+        "source": "transfer",
+        "target": "ledger",
+        "method": "POST",
+        "normalized_path": "/demo.ledger.v1.LedgerService/GetBalance",
+        "attempt": 1
+      },
+      "action": { "type": "grpc_error", "grpc_code": 14 },
+      "depends_on": []
+    }
+  ]
+}

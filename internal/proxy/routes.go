@@ -3,6 +3,7 @@ package proxy
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -32,6 +33,10 @@ type routeFile struct {
 	Routes []routeEntry `json:"routes"`
 }
 
+// errNoRoutes: neither ROUTES_FILE nor ROUTES is set. A stand with only gRPC routes
+// (GRPC_ROUTES, FR15) needs no HTTP routes; see LoadConfig.
+var errNoRoutes = errors.New("no routes configured: set ROUTES_FILE (JSON route profile) or ROUTES (target=url,...)")
+
 var (
 	targetPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
 	reservedTarget = map[string]bool{"admin": true, "healthz": true}
@@ -56,7 +61,7 @@ func loadRoutes(getenv func(string) string) (map[string]*url.URL, error) {
 	case list != "":
 		return parseRoutes(list)
 	default:
-		return nil, fmt.Errorf("no routes configured: set ROUTES_FILE (JSON route profile) or ROUTES (target=url,...)")
+		return nil, errNoRoutes
 	}
 }
 

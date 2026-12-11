@@ -3,6 +3,7 @@ import type { RunEvent, Scenario } from "../types";
 import { NO_FILTER, distinct, filterEvents } from "../events";
 import type { EventFilter } from "../events";
 import { runStart } from "../lanes";
+import { statusText } from "../grpc";
 
 interface Props {
   events: RunEvent[];
@@ -122,7 +123,7 @@ export default function EventTimeline({ events, scenario, selectedId, onSelect }
                   <td>{ev.phase}</td>
                   <td>
                     <span className={`res res-${ev.result}`}>{ev.phase === "fault" ? `fault: ${ev.result}` : ev.result}</span>
-                    {ev.status_code ? <span className="path"> {ev.status_code}</span> : null}
+                    {statusText(ev) ? <span className="path"> {statusText(ev)}</span> : null}
                     {ev.action_id && ev.result !== "held" && <span className="mark chip"> {ev.action_id}</span>}
                     {ev.action_id && ev.result === "held" && <span className="attempt"> {ev.action_id} not applied</span>}
                     {delayed && <span className="attempt"> delayed {iv?.action.delay_ms ?? 0}ms</span>}

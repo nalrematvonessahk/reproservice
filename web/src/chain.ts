@@ -1,6 +1,7 @@
 import type { Intervention, Run, RunEvent } from "./types";
 import { isTerminalState } from "./types";
 import { runStart } from "./lanes";
+import { grpcCodeName, statusText } from "./grpc";
 
 export type ChainKind = "fault" | "response" | "retry" | "outcome";
 
@@ -21,6 +22,8 @@ export function actionLabel(iv: Intervention | undefined): string {
       return `Return HTTP ${iv.action.status_code ?? "error"}`;
     case "drop_response_after_success":
       return "Drop response after success";
+    case "grpc_error":
+      return `Return gRPC ${grpcCodeName(iv.action.grpc_code)}`;
     default:
       return String(iv.action.type);
   }
@@ -75,7 +78,7 @@ export function buildCauseChain(
 
   const parent = fault.parent_event_id ? events.find((e) => e.event_id === fault.parent_event_id) : undefined;
   if (parent) {
-    const status = parent.status_code ? `${parent.status_code} ` : "";
+    const status = statusText(parent) ? `${statusText(parent)} ` : "";
     steps.push({
       kind: "response",
       title:

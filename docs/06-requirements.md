@@ -18,6 +18,7 @@
 | FR12 | Must | Экспортировать результат | JSON содержит schema_version, конфигурацию, outcome и ссылки на события; секретные заголовки отсутствуют. | Askhat |
 | FR13 | Should | Управлять порядком запросов | Зависимости образуют DAG; цикл отклоняется; release разрешён только после выполнения предшественника. | Tamerlan |
 | FR14 | Could | Запускать из CI | CLI возвращает различные exit codes для PASS, нарушения и инфраструктурной ошибки. | Aldiyar |
+| FR15 | Should | Inject faults into unary gRPC calls | A unary gRPC call between services is matched by the same selector (method `POST`, path `/package.Service/Method`); delay, `grpc_error` (a non-OK gRPC code, synthesized before upstream) and `drop_response_after_success` (the stream is reset after a call that returned OK) are applied and journaled with the gRPC status; an HTTP-only action on a gRPC target, or the reverse, is refused before the run reaches the system. Added 11 Dec 2026, not yet reviewed by the team or the supervisor. | unassigned |
 | NFR01 | Must | Изоляция | API слушает localhost; тестовая сеть отделена; произвольный compose/SQL из интерфейса не исполняется. | Tamerlan |
 | NFR02 | Must | Конфиденциальность | Authorization/Cookie/Set-Cookie заменены маской; контрольный секрет отсутствует в JSON и логах. | Tamerlan |
 | NFR03 | Must | Воспроизводимость | Цель: ≥27 из 30 повторов поддерживаемого сценария дают исходный invariant ID; доля и доверительный интервал публикуются. | Aldiyar |

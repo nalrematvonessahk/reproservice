@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { Run, RunEvent, Scenario } from "../types";
 import { buildCauseChain } from "../chain";
+import { statusText } from "../grpc";
 import { runStart } from "../lanes";
 
 interface Props {
@@ -71,7 +72,7 @@ export default function DetailPane({ event, events, scenario, run, onSelect, she
             <dt>phase / result</dt>
             <dd>
               {event.phase} / {event.result}
-              {event.status_code ? ` (status ${event.status_code})` : ""}
+              {statusText(event) ? ` (status ${statusText(event)})` : ""}
             </dd>
             {event.action_id && (
               <>
@@ -118,7 +119,7 @@ export default function DetailPane({ event, events, scenario, run, onSelect, she
               <h3 className="sub">Parent event</h3>
               <p>
                 The response this fault acted on: {parent.phase}/{parent.result} for {parent.source} &rarr; {parent.target} {parent.method}{" "}
-                {parent.normalized_path} (status {parent.status_code ?? "n/a"}) at {parent.monotonic_offset_ms - runStart(events)}ms
+                {parent.normalized_path} (status {statusText(parent) || "n/a"}) at {parent.monotonic_offset_ms - runStart(events)}ms
               </p>
             </div>
           )}

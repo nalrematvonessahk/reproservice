@@ -1,0 +1,18 @@
+{
+  "invariants": [
+    {
+      "id": "debit_exactly_once",
+      "description": "A transfer debits its account exactly once. Two or more debits is the double debit the ledger demo reproduces over gRPC; zero is a different failure.",
+      "query": "SELECT count(*) FROM debits WHERE transfer_id = $1",
+      "expected": 1,
+      "original_failure": "above"
+    },
+    {
+      "id": "completed_transfer_is_debited",
+      "description": "A completed transfer has at least one debit.",
+      "query": "SELECT count(*) FROM transfers t WHERE t.transfer_id = $1 AND t.status = 'completed' AND NOT EXISTS (SELECT 1 FROM debits d WHERE d.transfer_id = t.transfer_id)",
+      "expected": 0,
+      "original_failure": "above"
+    }
+  ]
+}

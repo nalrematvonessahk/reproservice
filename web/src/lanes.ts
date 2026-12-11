@@ -1,4 +1,5 @@
 import type { Intervention, Outcome, RunEvent } from "./types";
+import { statusText } from "./grpc";
 
 export const LANE_WIDTH = 760;
 export const LANE_LEFT = 96;
@@ -169,8 +170,8 @@ export function buildLaneModel(events: RunEvent[], interventions: Intervention[]
     const dropped = e.phase === "fault" && e.result === "dropped";
     if (kind === "fault") {
       const parent = e.parent_event_id ? byId.get(e.parent_event_id) : undefined;
-      const status = parent?.status_code ?? e.status_code;
-      text = dropped ? `${status ?? ""} dropped`.trim() : status ? String(status) : e.result;
+      const status = statusText(parent ?? e) || statusText(e);
+      text = dropped ? `${status} dropped`.trim() : status || e.result;
     }
 
     marks.push({

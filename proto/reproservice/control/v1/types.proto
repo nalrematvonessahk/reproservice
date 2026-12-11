@@ -8,7 +8,7 @@ package reproservice.control.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// Selector is the stable replay key of one HTTP interaction (ADR-002). A random trace id
+// Selector is the stable replay key of one HTTP or unary gRPC interaction (ADR-002). A random trace id
 // is intentionally not part of it.
 message Selector {
   string logical_operation = 1;
@@ -29,12 +29,16 @@ enum ActionType {
   ACTION_TYPE_HTTP_ERROR = 2;
   // Complete the upstream call, record it, then close the caller's connection (FR05).
   ACTION_TYPE_DROP_RESPONSE_AFTER_SUCCESS = 3;
+  // Answer a unary gRPC call with grpc_code without calling upstream (FR15).
+  ACTION_TYPE_GRPC_ERROR = 4;
 }
 
 message Action {
   ActionType type = 1;
   int32 delay_ms = 2;
   int32 status_code = 3;
+  // gRPC status code (1..16) of ACTION_TYPE_GRPC_ERROR.
+  int32 grpc_code = 4;
 }
 
 // Intervention is one fault bound to one selector, optionally ordered after others (FR13).
@@ -80,4 +84,6 @@ message Event {
   EventResult result = 13;
   int32 status_code = 14;
   google.protobuf.Timestamp created_at = 15;
+  // gRPC status of a call on a gRPC route (FR15); unset for HTTP routes.
+  optional int32 grpc_status = 16;
 }

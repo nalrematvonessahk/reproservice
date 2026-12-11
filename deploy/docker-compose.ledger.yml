@@ -1,0 +1,136 @@
+# Third demo stand (FR15): a small ledger system whose services talk gRPC, in front of
+# the same ReproService core. transfer calls ledger's LedgerService through the proxy's
+# gRPC route for ledger (GRPC_ROUTES); nothing else in the core is specific to it:
+#   reset profile  deploy/ledger/reset-profile.json  (owned tables, run column)
+#   seed           deploy/ledger/seed.sql
+#   workload       deploy/ledger/workload.json       (the run's request)
+#   invariants     deploy/ledger/oracle-catalog.json
+#   proxy routes   GRPC_ROUTES (ledger, gRPC on :9100)
+#
+#   docker compose -f deploy/docker-compose.ledger.yml up -d --build
+#
+# A separate Compose project with its own networks and databases, so it can run next to
+# the other demo stands. NFR01 as there: only the controller is published, on
+# 127.0.0.1, by default on port 7400 (REPRO_LEDGER_PORT).
+name: reproservice-ledger
+
+networks:
+  ledger-net:
+    driver: bridge
+    internal: true # NFR01: no route out of the test network
+  ledger-edge:
+    driver: bridge
+
+services:
+  postgres-meta:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: reproservice_meta
+      POSTGRES_USER: reproservice
+      POSTGRES_PASSWORD: reproservice
+    volumes:
+      - ./sql/metadata_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks: [ledger-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reproservice -d reproservice_meta"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  postgres-testapp:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ledger
+      POSTGRES_USER: reproservice
+      POSTGRES_PASSWORD: reproservice
+    volumes:
+      - ./ledger/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks: [ledger-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reproservice -d ledger"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  ledger:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.go-service
+      args:
+        SERVICE_PATH: demo/services/ledger
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
+    environment:
+      TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/ledger?sslmode=disable
+      GRPC_ADDR: ":9200"
+      LISTEN_ADDR: ":8093"
+    depends_on:
+      postgres-testapp:
+        condition: service_healthy
+    networks: [ledger-net]
+
+  transfer:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.go-service
+      args:
+        SERVICE_PATH: demo/services/transfer
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
+    environment:
+      TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/ledger?sslmode=disable
+      LEDGER_GRPC_ADDR: "proxy:9100" # through the proxy's gRPC route, not ledger directly
+      LISTEN_ADDR: ":8094"
+    depends_on:
+      postgres-testapp:
+        condition: service_healthy
+    networks: [ledger-net]
+
+  proxy:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.go-service
+      args:
+        SERVICE_PATH: cmd/proxy
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
+    environment:
+      GRPC_ROUTES: "ledger@:9100=ledger:9200"
+      CONTROLLER_EVENTS_ADDR: "controller:7001"
+      CONTROL_ADDR: ":9001"
+      LISTEN_ADDR: ":9000"
+    depends_on: [ledger]
+    networks: [ledger-net]
+
+  controller:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.go-service
+      args:
+        SERVICE_PATH: cmd/controller
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
+    environment:
+      METADATA_DATABASE_URL: postgres://reproservice:reproservice@postgres-meta:5432/reproservice_meta?sslmode=disable
+      TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/ledger?sslmode=disable
+      HEALTH_URLS: "http://transfer:8094/healthz,http://ledger:8093/healthz,http://proxy:9000/healthz"
+      SEED_SQL_PATH: "/stand/seed.sql"
+      RESET_PROFILE: "/stand/reset-profile.json"
+      WORKLOAD_PROFILE: "/stand/workload.json"
+      ORACLE_CATALOG: "/stand/oracle-catalog.json"
+      PROXY_CONTROL_ADDR: "proxy:9001"
+      EVENTS_ADDR: ":7001"
+      LISTEN_ADDR: ":7000"
+      STAND_PROFILE: "ledger-demo"
+      STAND_IMAGE_DIGESTS: ${STAND_IMAGE_DIGESTS:-}
+    volumes:
+      - ./ledger/seed.sql:/stand/seed.sql:ro
+      - ./ledger/reset-profile.json:/stand/reset-profile.json:ro
+      - ./ledger/workload.json:/stand/workload.json:ro
+      - ./ledger/oracle-catalog.json:/stand/oracle-catalog.json:ro
+    depends_on:
+      postgres-meta:
+        condition: service_healthy
+      proxy:
+        condition: service_started
+      transfer:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${REPRO_LEDGER_PORT:-7400}:7000" # NFR01: localhost only
+    networks: [ledger-net, ledger-edge]

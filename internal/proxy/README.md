@@ -65,3 +65,17 @@ Design: [docs/17-architecture-v2.md](../../docs/17-architecture-v2.md) (ADR-006,
 - **Tests:** the handler harness sends events through the real gRPC sink to an in-memory fake
   controller; `control_test.go` covers the full cycle, every error reason and caller
   cancellation over gRPC (replacing the two HTTP admin tests). `go test -race` passes.
+
+## gRPC routes (FR15, 11 December 2026)
+
+Design: [docs/18-grpc-fault-injection.md](../../docs/18-grpc-fault-injection.md) (ADR-008).
+
+- `GRPC_ROUTES="target@listen=host:port,..."` (e.g. `ledger@:9100=ledger:9200`) gives each gRPC
+  target its own h2c listener (`grpc.go`). A stand may have only gRPC routes.
+- The run logic is shared with HTTP (`handler.go`, `serve`). The gRPC-specific parts are: the
+  `grpc_error` action (trailers-only answer, never forwarded), `drop_response_after_success` as a
+  stream reset after `grpc-status: 0`, proxy refusals answered as gRPC `UNAVAILABLE`/`INTERNAL`,
+  and `grpc_status` on every journal event of a gRPC route.
+- `Activate` refuses `grpc_error` on an HTTP target and `http_error` on a gRPC target
+  (`INVALID_INTERVENTION`).
+- Unary calls only; request and response are buffered (1 MiB cap each).

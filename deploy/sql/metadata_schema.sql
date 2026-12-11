@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS events (
     phase               TEXT NOT NULL,
     result              TEXT NOT NULL,
     status_code         INTEGER,
+    grpc_status         INTEGER, -- FR15: gRPC status on gRPC routes, NULL for HTTP
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

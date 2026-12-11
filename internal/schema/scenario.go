@@ -46,12 +46,18 @@ const (
 	ActionDelay                    ActionType = "delay"
 	ActionHTTPError                ActionType = "http_error"
 	ActionDropResponseAfterSuccess ActionType = "drop_response_after_success"
+	// ActionGRPCError answers a unary gRPC call with a gRPC status instead of forwarding
+	// it (FR15). It applies only to targets the proxy serves as gRPC routes.
+	ActionGRPCError ActionType = "grpc_error"
 )
 
 type Action struct {
 	Type       ActionType `json:"type"`
 	DelayMs    int        `json:"delay_ms,omitempty"`
 	StatusCode int        `json:"status_code,omitempty"`
+	// GRPCCode is the gRPC status code of a grpc_error action (1..16; 0 is OK and
+	// would not be a fault).
+	GRPCCode int `json:"grpc_code,omitempty"`
 }
 
 func (a Action) Validate() error {
@@ -66,6 +72,10 @@ func (a Action) Validate() error {
 		}
 	case ActionDropResponseAfterSuccess:
 		// no extra fields required
+	case ActionGRPCError:
+		if a.GRPCCode < 1 || a.GRPCCode > 16 {
+			return fmt.Errorf("grpc_error action requires grpc_code in [1,16]")
+		}
 	default:
 		return fmt.Errorf("unknown action type %q", a.Type)
 	}
