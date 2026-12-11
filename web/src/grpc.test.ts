@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { grpcCodeName, statusText } from "./grpc";
 import { actionLabel } from "./chain";
+import { buildLaneModel } from "./lanes";
+import { ev } from "./fixtures";
 
 describe("gRPC statuses (FR15)", () => {
   it("names the codes and keeps unknown ones readable", () => {
@@ -25,5 +27,18 @@ describe("gRPC statuses (FR15)", () => {
       depends_on: [],
     };
     expect(actionLabel(iv)).toBe("Return gRPC UNAVAILABLE");
+  });
+});
+
+describe("gRPC statuses in the lanes (FR15)", () => {
+  it("labels a dropped gRPC response with its gRPC status, not the HTTP/2 200", () => {
+    const events = [
+      ev("g1", { target: "ledger", phase: "response", status_code: 200, grpc_status: 0, monotonic_offset_ms: 10 }),
+      ev("g2", { target: "ledger", phase: "fault", result: "dropped", action_id: "drop-debit", parent_event_id: "g1", status_code: 200, grpc_status: 0, monotonic_offset_ms: 11 }),
+      ev("g3", { target: "ledger", phase: "fault", result: "faulted", action_id: "decoy", status_code: 200, grpc_status: 14, monotonic_offset_ms: 12 }),
+    ];
+    const m = buildLaneModel(events, []);
+    expect(m.marks.find((x) => x.eventId === "g2")!.text).toBe("gRPC OK dropped");
+    expect(m.marks.find((x) => x.eventId === "g3")!.text).toBe("gRPC UNAVAILABLE");
   });
 });

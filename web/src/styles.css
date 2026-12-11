@@ -2299,6 +2299,12 @@ h3.sub {
   color: var(--fg);
 }
 
+/* A gRPC method path (/package.Service/Method) has no spaces; let it wrap so it does not
+   push the Result column out of the table. */
+.events .path {
+  overflow-wrap: anywhere;
+}
+
 .events .route {
   color: var(--fg-2);
   white-space: nowrap;

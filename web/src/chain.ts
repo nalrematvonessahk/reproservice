@@ -1,7 +1,7 @@
 import type { Intervention, Run, RunEvent } from "./types";
 import { isTerminalState } from "./types";
 import { runStart } from "./lanes";
-import { grpcCodeName } from "./grpc";
+import { grpcCodeName, statusText } from "./grpc";
 
 export type ChainKind = "fault" | "response" | "retry" | "outcome";
 
@@ -78,7 +78,7 @@ export function buildCauseChain(
 
   const parent = fault.parent_event_id ? events.find((e) => e.event_id === fault.parent_event_id) : undefined;
   if (parent) {
-    const status = parent.status_code ? `${parent.status_code} ` : "";
+    const status = statusText(parent) ? `${statusText(parent)} ` : "";
     steps.push({
       kind: "response",
       title:

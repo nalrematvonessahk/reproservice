@@ -119,7 +119,7 @@ export default function DetailPane({ event, events, scenario, run, onSelect, she
               <h3 className="sub">Parent event</h3>
               <p>
                 The response this fault acted on: {parent.phase}/{parent.result} for {parent.source} &rarr; {parent.target} {parent.method}{" "}
-                {parent.normalized_path} (status {parent.status_code ?? "n/a"}) at {parent.monotonic_offset_ms - runStart(events)}ms
+                {parent.normalized_path} (status {statusText(parent) || "n/a"}) at {parent.monotonic_offset_ms - runStart(events)}ms
               </p>
             </div>
           )}
