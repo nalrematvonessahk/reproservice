@@ -171,7 +171,7 @@ func countTables(ctx context.Context, q queryer, p Profile) (map[string]int, err
 }
 
 // verifyHealth is the post-reset check required before a run may leave RESETTING for
-// READY (docs/07-architecture.md: "После reset сверяются хеш seed и health checks").
+// READY (docs/07-architecture.md: after reset the seed hash and the health checks are compared).
 func (r *Runner) verifyHealth(ctx context.Context) error {
 	for _, url := range r.healthURLs {
 		req, err := http.NewRequestWithContext(ctx, "GET", url, nil)

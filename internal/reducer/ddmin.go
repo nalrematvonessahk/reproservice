@@ -81,8 +81,8 @@ func (s *session) ddmin(all []string) *halt {
 
 // sequential tries removing one intervention at a time, left to right, keeping the
 // removal permanently whenever the remainder still reproduces the failure (confirmed
-// 3/3). It repeats full passes until a pass removes nothing (ADR-005: "с повторным
-// проходом после принятого удаления"), so the result is 1-minimal; removal of the last
+// 3/3). It repeats full passes until a pass removes nothing (ADR-005: with a repeated
+// pass after an accepted removal), so the result is 1-minimal; removal of the last
 // element (the empty set) is tried too.
 func (s *session) sequential(all []string) *halt {
 	active := append([]string{}, all...)

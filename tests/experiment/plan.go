@@ -32,7 +32,7 @@ func planFor(id CampaignIdentity, scenarioIDs []string) ([]PlanEntry, error) {
 // BuildPlan lays trials out as blocks: block k runs every scenario once with every
 // algorithm. Within block k the scenario order is rotated by k-1 and the algorithm order
 // alternates (as configured on odd k, reversed on even k), as tests/EVALUATION.md asks
-// ("Порядок baseline/variant чередовать"), so slow drift of the machine is spread over
+// ("alternate the baseline/variant order"), so slow drift of the machine is spread over
 // all cells instead of hitting one algorithm or scenario.
 func BuildPlan(campaign string, scenarioIDs, algorithms []string, trials int) ([]PlanEntry, error) {
 	var plan []PlanEntry

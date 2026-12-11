@@ -251,7 +251,7 @@ func (e shellEnv) DockerInfo() map[string]string {
 }
 
 // EnvFingerprint is the environment that every trial of a campaign must share
-// (tests/EVALUATION.md "Одинаковые image digests, seed ...").
+// (tests/EVALUATION.md "The same image digests, seed ...").
 type EnvFingerprint struct {
 	Commit       string            `json:"commit"`
 	Dirty        bool              `json:"dirty"`

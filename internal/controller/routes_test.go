@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// TestAPIRoutes_ExactAllowList pins NFR01's "произвольный compose/SQL из интерфейса не
-// исполняется": the API exposes exactly these endpoints and nothing that runs compose,
+// TestAPIRoutes_ExactAllowList pins NFR01's "arbitrary compose/SQL from the UI is not
+// executed": the API exposes exactly these endpoints and nothing that runs compose,
 // SQL or shell commands. Adding an endpoint means updating this list on purpose.
 func TestAPIRoutes_ExactAllowList(t *testing.T) {
 	want := []string{

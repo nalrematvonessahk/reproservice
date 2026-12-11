@@ -1,7 +1,7 @@
 import type { Outcome, Run } from "./types";
 
 // Minimum number of repeated executions before the UI will draw any conclusion about a
-// candidate set (FR11: "нет вывода «исправлено» без повторов").
+// candidate set (FR11: "no 'fixed' conclusion without replays").
 export const MIN_REPEATS_FOR_CONCLUSION = 3;
 
 export interface RepeatSummary {

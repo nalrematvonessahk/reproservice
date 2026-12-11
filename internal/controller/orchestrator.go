@@ -298,8 +298,8 @@ func (o *Orchestrator) runRegistered(ctx context.Context, unregister func(), run
 // executeOnce performs exactly one reset+run+assert cycle for the given intervention
 // subset and returns the resulting Outcome (plus a human-readable detail for
 // non-obvious outcomes). It is reused both for the top-level run and for every
-// reduction candidate (docs/07-architecture.md step 4: "выполнить reset, сценарий и
-// oracle" for each candidate).
+// reduction candidate (docs/07-architecture.md "Reduction": reset, the scenario and
+// the oracle for each candidate).
 //
 // Any returned error is an infrastructure/cancellation problem and must never be
 // interpreted as a verdict about the bug under test.

@@ -37,7 +37,7 @@ func canReachInternet(network string) bool {
 	return err == nil
 }
 
-// TestIsolation_TestNetworkHasNoExternalRoute covers NFR01 ("тестовая сеть отделена"):
+// TestIsolation_TestNetworkHasNoExternalRoute covers NFR01 ("the test network is separated"):
 // a container on the stand's network cannot reach the outside world.
 func TestIsolation_TestNetworkHasNoExternalRoute(t *testing.T) {
 	if _, err := exec.LookPath("docker"); err != nil {
