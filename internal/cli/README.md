@@ -7,7 +7,7 @@ scenario is validated with the same `internal/schema` code the controller uses, 
 verdict is the controller's own outcome. Nothing is re-decided here.
 
 Requirement: docs/06-requirements.md FR14. Run states and outcomes:
-docs/07-architecture.md ("Последовательность", "Черновой API").
+docs/07-architecture.md ("Run lifecycle", "REST API").
 
 ## Build and run
 

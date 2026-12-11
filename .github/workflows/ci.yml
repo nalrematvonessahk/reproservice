@@ -1,5 +1,5 @@
 # Checks every pull request and every push to main (docs/17-architecture-v2.md §10).
-# Integration tests need the Docker Compose stand and run locally (tests/integration).
+# The integration job brings up the three demo stands and runs tests/integration against them.
 name: ci
 
 on:
@@ -82,3 +82,55 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # Stand-level tests (tests/integration) on the three demo stands: orders (7000), booking
+  # (7200) and ledger over gRPC (7400), including the disruptive tests. Go is on the
+  # runner, so the CLI tests also exercise the `go build` path, and the POSIX-signal
+  # test (CLI exit code 130) runs here, which it cannot on Windows.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - name: start the stands
+        run: |
+          export SOURCE_REVISION=$(git rev-parse --short HEAD)
+          docker compose -f deploy/docker-compose.yml up -d --build
+          docker compose -f deploy/docker-compose.booking.yml up -d --build
+          docker compose -f deploy/docker-compose.ledger.yml up -d --build
+      - name: wait until the controllers are healthy
+        run: |
+          for port in 7000 7200 7400; do
+            for i in $(seq 1 90); do
+              if curl -sf "http://127.0.0.1:${port}/healthz" >/dev/null; then echo "${port} healthy"; break; fi
+              if [ "$i" = 90 ]; then echo "controller on ${port} not healthy after 180 s"; exit 1; fi
+              sleep 2
+            done
+          done
+      - name: integration tests
+        env:
+          REPRO_BOOKING_CONTROLLER_URL: http://127.0.0.1:7200
+          REPRO_LEDGER_CONTROLLER_URL: http://127.0.0.1:7400
+          REPRO_DISRUPTIVE: "1"
+          REPRO_CLI_DISRUPTIVE: "1"
+        shell: bash # -o pipefail: the step fails when go test fails, not only tee
+        run: go test -tags=integration -count=1 -timeout 40m -v ./tests/integration/... 2>&1 | tee integration.log
+      - name: summary
+        if: always()
+        run: |
+          [ -f integration.log ] || exit 0
+          echo "top-level: PASS $(grep -cE '^--- PASS' integration.log), FAIL $(grep -cE '^--- FAIL' integration.log), SKIP $(grep -cE '^--- SKIP' integration.log)"
+          echo "subtests:  PASS $(grep -cE '^\s+--- PASS' integration.log), FAIL $(grep -cE '^\s+--- FAIL' integration.log), SKIP $(grep -cE '^\s+--- SKIP' integration.log)"
+          grep -E '^\s*--- (FAIL|SKIP)' integration.log || true
+      - name: stand logs on failure
+        if: failure()
+        run: |
+          for f in docker-compose.yml docker-compose.booking.yml docker-compose.ledger.yml; do
+            echo "::group::${f}"
+            docker compose -f "deploy/${f}" ps
+            docker compose -f "deploy/${f}" logs --no-color --tail 200
+            echo "::endgroup::"
+          done

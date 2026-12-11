@@ -149,8 +149,10 @@ internal/
   platform/            logging (slog setup) and graceful server lifecycle
   gen/                 generated protobuf/gRPC code (committed, `buf generate`)
 proto/reproservice/control/v1/   *.proto (source of truth for the control plane)
+proto/demo/ledger/v1/            API of the gRPC demo system (FR15, docs/18)
 api/openapi/controller.v1.yaml   source of truth for the public REST API
-demo/services/{orders,payments,inventory,hotel,booking}   system under test
+demo/services/{orders,payments,inventory,hotel,booking,transfer,ledger}   systems under test
+tests/architecture/    package dependency rules, checked by go test (docs/07, "Package rules")
 web/                   React UI (moved from src/web)
 ```
 

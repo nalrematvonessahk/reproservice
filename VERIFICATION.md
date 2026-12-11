@@ -1091,3 +1091,57 @@ Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container, Node 22.2
 4. The UI was checked at about 1536 px only. The browser window could not be resized, so 1024 and 390 px were not checked.
 5. The ledger images are not in `images.yml`, so they are not published. CI does not run the integration suite.
 6. FR15 was added without a team or supervisor decision, and its owner is "unassigned".
+
+## Update: 11 December 2026 — integration suite in CI, architecture tests, architecture docs
+
+Branch `arch-quality`, from `main` after PR #43 was merged.
+
+### 1. Integration suite in CI
+- **What changed.** `.github/workflows/ci.yml` has a new `integration` job on `ubuntu-latest`. It:
+  1. builds and starts the orders, booking and ledger stands;
+  2. waits for the three controllers' `/healthz`;
+  3. runs `go test -tags=integration ./tests/integration/...` with `REPRO_DISRUPTIVE=1` and `REPRO_CLI_DISRUPTIVE=1`;
+  4. prints the PASS/FAIL/SKIP counts, and the stand logs if it fails.
+- **First run.** Actions run 48690802475, job `integration`, commit `65f9fd3`: success in 5 min 23 s (stands 2 min 22 s, tests 2 min 42 s). From the job's summary step:
+  - top level: PASS 33, FAIL 0, SKIP 0;
+  - subtests: PASS 24, FAIL 0, SKIP 0.
+- **Signal test now runs.** The CLI test that needs POSIX signals (exit code 130 on interrupt) is always skipped on Windows. On the Linux runner it passed. This closes the gap noted in the FR15 entry and in the architecture v2 follow-up.
+- **Not shown.** The job has not yet been seen to fail on a real regression; only its failure path (`set -o pipefail` through `shell: bash`) was reasoned about.
+
+### 2. Architecture tests
+- **What it checks.** `tests/architecture/architecture_test.go` reads the module's import graph from source with `go/build`; `_test.go` files are not included. It checks ten dependency rules, listed in `docs/07-architecture.md`, "Package rules". Examples:
+  - the proxy and the controller do not depend on each other, not even transitively;
+  - the reducer has no I/O and no module imports;
+  - the demo systems are isolated from the platform;
+  - only the control-plane ends use the generated control API;
+  - the CLI is a REST client only.
+- **When it runs.** It is part of `go test ./...`, so the `go` CI job runs it on every PR.
+- **Result.** `go test -count=1 ./tests/architecture/` → ok (1.4 s). gofmt and vet are clean.
+- **The checker itself is tested.** `TestArchitecture_CheckerCatchesViolations` feeds a synthetic graph that breaks every rule except one, including an indirect proxy → controller dependency, and expects each violation to be found. A rule that matches no package also fails the test, so a renamed directory cannot silently switch a rule off.
+- **Regression check.** I added `import _ "net/http"` to `internal/reducer`. The test then failed with `rule "the reducer is dependency-free" is broken: reproservice/internal/reducer -> net/http`. I removed the file afterwards.
+
+### 3. Architecture documentation
+- **`docs/07-architecture.md`** is translated into English and brought up to date:
+  - container view: Mermaid, plus a table of containers and stands;
+  - contracts per boundary, with their compatibility checks;
+  - the package rules and the ADR index (001, 005–008);
+  - gRPC in the selector and fault sections;
+  - the REST route table, checked against `internal/controller/api.go` and the OpenAPI file.
+  The behavioural contracts (lifecycle, reset, fence, matching, reduction) were translated without changing their meaning. The reset text now says "the tables listed in the stand's reset profile" instead of the three orders tables, which matches the code since the booking and ledger stands.
+- **`diagrams/{,en/}03-components.{drawio,svg}`** are regenerated from `scripts/diagram_components.mjs`, so the editable file and the image share one geometry. The PNG is the SVG rendered by headless Chrome, and I checked it visually. `diagrams/README.md` was rewritten in English.
+- **`docs/17-architecture-v2.md`** layout now lists the ledger demo and `tests/architecture`.
+- **`internal/cli/README.md`** points to the new section names.
+- **Package check.** `python scripts/validate_package.py` (run in `python:3.12-slim`) → OK, 3 diagram pairs.
+
+### Not done
+- The context and use-case diagrams (`01`, `02`) and the report chapters were not updated.
+- No one else has reviewed these changes.
+
+### Correction, same day: one architecture rule checked nothing
+- **What was wrong.** The rule "only the control-plane ends use the generated control API" forbade `internal/gen/control`. The real package path is `internal/gen/reproservice/control/v1`. I had read the import graph through a `sed` that removed every `reproservice/`, not just the module prefix. So the rule could never fail, and the "applies to no package" guard did not notice, because it checks only the importing side.
+- **Fix.** The rule now names the real path. A new guard fails the test when a rule forbids no existing package.
+- **Checks.**
+  - With the old path restored, the test fails with "forbids no package that exists".
+  - With the fix, `import _ "reproservice/internal/gen/reproservice/control/v1"` added to `internal/oracle` fails it with the rule and the import named. The file was removed afterwards.
+  - The clean tree passes.
+- **What this changes above.** The "Regression check" in section 2 of the entry above (the `net/http` import into `internal/reducer`) is unaffected. The claim that all ten rules were enforced was wrong for this one rule until this fix.
