@@ -38,6 +38,8 @@ const (
 	ActionType_ACTION_TYPE_HTTP_ERROR ActionType = 2
 	// Complete the upstream call, record it, then close the caller's connection (FR05).
 	ActionType_ACTION_TYPE_DROP_RESPONSE_AFTER_SUCCESS ActionType = 3
+	// Answer a unary gRPC call with grpc_code without calling upstream (FR15).
+	ActionType_ACTION_TYPE_GRPC_ERROR ActionType = 4
 )
 
 // Enum value maps for ActionType.
@@ -47,12 +49,14 @@ var (
 		1: "ACTION_TYPE_DELAY",
 		2: "ACTION_TYPE_HTTP_ERROR",
 		3: "ACTION_TYPE_DROP_RESPONSE_AFTER_SUCCESS",
+		4: "ACTION_TYPE_GRPC_ERROR",
 	}
 	ActionType_value = map[string]int32{
 		"ACTION_TYPE_UNSPECIFIED":                 0,
 		"ACTION_TYPE_DELAY":                       1,
 		"ACTION_TYPE_HTTP_ERROR":                  2,
 		"ACTION_TYPE_DROP_RESPONSE_AFTER_SUCCESS": 3,
+		"ACTION_TYPE_GRPC_ERROR":                  4,
 	}
 )
 
@@ -192,7 +196,7 @@ func (EventResult) EnumDescriptor() ([]byte, []int) {
 	return file_reproservice_control_v1_types_proto_rawDescGZIP(), []int{2}
 }
 
-// Selector is the stable replay key of one HTTP interaction (ADR-002). A random trace id
+// Selector is the stable replay key of one HTTP or unary gRPC interaction (ADR-002). A random trace id
 // is intentionally not part of it.
 type Selector struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
@@ -280,10 +284,12 @@ func (x *Selector) GetAttempt() int32 {
 }
 
 type Action struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Type          ActionType             `protobuf:"varint,1,opt,name=type,proto3,enum=reproservice.control.v1.ActionType" json:"type,omitempty"`
-	DelayMs       int32                  `protobuf:"varint,2,opt,name=delay_ms,json=delayMs,proto3" json:"delay_ms,omitempty"`
-	StatusCode    int32                  `protobuf:"varint,3,opt,name=status_code,json=statusCode,proto3" json:"status_code,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Type       ActionType             `protobuf:"varint,1,opt,name=type,proto3,enum=reproservice.control.v1.ActionType" json:"type,omitempty"`
+	DelayMs    int32                  `protobuf:"varint,2,opt,name=delay_ms,json=delayMs,proto3" json:"delay_ms,omitempty"`
+	StatusCode int32                  `protobuf:"varint,3,opt,name=status_code,json=statusCode,proto3" json:"status_code,omitempty"`
+	// gRPC status code (1..16) of ACTION_TYPE_GRPC_ERROR.
+	GrpcCode      int32 `protobuf:"varint,4,opt,name=grpc_code,json=grpcCode,proto3" json:"grpc_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -335,6 +341,13 @@ func (x *Action) GetDelayMs() int32 {
 func (x *Action) GetStatusCode() int32 {
 	if x != nil {
 		return x.StatusCode
+	}
+	return 0
+}
+
+func (x *Action) GetGrpcCode() int32 {
+	if x != nil {
+		return x.GrpcCode
 	}
 	return 0
 }
@@ -427,8 +440,10 @@ type Event struct {
 	Result            EventResult            `protobuf:"varint,13,opt,name=result,proto3,enum=reproservice.control.v1.EventResult" json:"result,omitempty"`
 	StatusCode        int32                  `protobuf:"varint,14,opt,name=status_code,json=statusCode,proto3" json:"status_code,omitempty"`
 	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// gRPC status of a call on a gRPC route (FR15); unset for HTTP routes.
+	GrpcStatus    *int32 `protobuf:"varint,16,opt,name=grpc_status,json=grpcStatus,proto3,oneof" json:"grpc_status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Event) Reset() {
@@ -566,6 +581,13 @@ func (x *Event) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Event) GetGrpcStatus() int32 {
+	if x != nil && x.GrpcStatus != nil {
+		return *x.GrpcStatus
+	}
+	return 0
+}
+
 var File_reproservice_control_v1_types_proto protoreflect.FileDescriptor
 
 const file_reproservice_control_v1_types_proto_rawDesc = "" +
@@ -577,18 +599,19 @@ const file_reproservice_control_v1_types_proto_rawDesc = "" +
 	"\x06target\x18\x03 \x01(\tR\x06target\x12\x16\n" +
 	"\x06method\x18\x04 \x01(\tR\x06method\x12'\n" +
 	"\x0fnormalized_path\x18\x05 \x01(\tR\x0enormalizedPath\x12\x18\n" +
-	"\aattempt\x18\x06 \x01(\x05R\aattempt\"}\n" +
+	"\aattempt\x18\x06 \x01(\x05R\aattempt\"\x9a\x01\n" +
 	"\x06Action\x127\n" +
 	"\x04type\x18\x01 \x01(\x0e2#.reproservice.control.v1.ActionTypeR\x04type\x12\x19\n" +
 	"\bdelay_ms\x18\x02 \x01(\x05R\adelayMs\x12\x1f\n" +
 	"\vstatus_code\x18\x03 \x01(\x05R\n" +
-	"statusCode\"\xb5\x01\n" +
+	"statusCode\x12\x1b\n" +
+	"\tgrpc_code\x18\x04 \x01(\x05R\bgrpcCode\"\xb5\x01\n" +
 	"\fIntervention\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12=\n" +
 	"\bselector\x18\x02 \x01(\v2!.reproservice.control.v1.SelectorR\bselector\x127\n" +
 	"\x06action\x18\x03 \x01(\v2\x1f.reproservice.control.v1.ActionR\x06action\x12\x1d\n" +
 	"\n" +
-	"depends_on\x18\x04 \x03(\tR\tdependsOn\"\xbb\x04\n" +
+	"depends_on\x18\x04 \x03(\tR\tdependsOn\"\xf1\x04\n" +
 	"\x05Event\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12+\n" +
@@ -607,13 +630,17 @@ const file_reproservice_control_v1_types_proto_rawDesc = "" +
 	"\vstatus_code\x18\x0e \x01(\x05R\n" +
 	"statusCode\x129\n" +
 	"\n" +
-	"created_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt*\x89\x01\n" +
+	"created_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12$\n" +
+	"\vgrpc_status\x18\x10 \x01(\x05H\x00R\n" +
+	"grpcStatus\x88\x01\x01B\x0e\n" +
+	"\f_grpc_status*\xa5\x01\n" +
 	"\n" +
 	"ActionType\x12\x1b\n" +
 	"\x17ACTION_TYPE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ACTION_TYPE_DELAY\x10\x01\x12\x1a\n" +
 	"\x16ACTION_TYPE_HTTP_ERROR\x10\x02\x12+\n" +
-	"'ACTION_TYPE_DROP_RESPONSE_AFTER_SUCCESS\x10\x03*s\n" +
+	"'ACTION_TYPE_DROP_RESPONSE_AFTER_SUCCESS\x10\x03\x12\x1a\n" +
+	"\x16ACTION_TYPE_GRPC_ERROR\x10\x04*s\n" +
 	"\n" +
 	"EventPhase\x12\x1b\n" +
 	"\x17EVENT_PHASE_UNSPECIFIED\x10\x00\x12\x17\n" +
@@ -672,6 +699,7 @@ func file_reproservice_control_v1_types_proto_init() {
 	if File_reproservice_control_v1_types_proto != nil {
 		return
 	}
+	file_reproservice_control_v1_types_proto_msgTypes[3].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

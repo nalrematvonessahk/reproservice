@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -20,6 +21,8 @@ const maxControlWait = 60 * time.Second
 type controlServer struct {
 	controlv1.UnimplementedProxyControlServiceServer
 	run *activeRun
+	// grpcTargets are the gRPC routes (FR15); interventions are checked against them.
+	grpcTargets map[string]*url.URL
 }
 
 // waitArg converts a requested wait, applying def when it is absent and refusing
@@ -57,6 +60,9 @@ func (c *controlServer) Activate(_ context.Context, req *controlv1.ActivateReque
 	}
 	ivs, err := control.InterventionsFromPB(req.GetInterventions())
 	if err != nil {
+		return nil, control.Error(codes.InvalidArgument, "INVALID_INTERVENTION", err.Error())
+	}
+	if err := checkProtocols(ivs, c.grpcTargets); err != nil {
 		return nil, control.Error(codes.InvalidArgument, "INVALID_INTERVENTION", err.Error())
 	}
 	switch err := c.run.activate(req.GetRunId(), ivs); {

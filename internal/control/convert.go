@@ -20,6 +20,7 @@ var actionToPB = map[schema.ActionType]controlv1.ActionType{
 	schema.ActionDelay:                    controlv1.ActionType_ACTION_TYPE_DELAY,
 	schema.ActionHTTPError:                controlv1.ActionType_ACTION_TYPE_HTTP_ERROR,
 	schema.ActionDropResponseAfterSuccess: controlv1.ActionType_ACTION_TYPE_DROP_RESPONSE_AFTER_SUCCESS,
+	schema.ActionGRPCError:                controlv1.ActionType_ACTION_TYPE_GRPC_ERROR,
 }
 
 var phaseToPB = map[schema.EventPhase]controlv1.EventPhase{
@@ -77,7 +78,8 @@ func InterventionsToPB(ivs []schema.Intervention) ([]*controlv1.Intervention, er
 		out = append(out, &controlv1.Intervention{
 			Id:        iv.ID,
 			Selector:  SelectorToPB(iv.Selector),
-			Action:    &controlv1.Action{Type: at, DelayMs: int32(iv.Action.DelayMs), StatusCode: int32(iv.Action.StatusCode)},
+			Action: &controlv1.Action{Type: at, DelayMs: int32(iv.Action.DelayMs), StatusCode: int32(iv.Action.StatusCode),
+				GrpcCode: int32(iv.Action.GRPCCode)},
 			DependsOn: append([]string(nil), iv.DependsOn...),
 		})
 	}
@@ -97,7 +99,7 @@ func InterventionsFromPB(ivs []*controlv1.Intervention) ([]schema.Intervention, 
 			ID:       p.GetId(),
 			Selector: SelectorFromPB(p.GetSelector()),
 			Action: schema.Action{Type: at, DelayMs: int(p.GetAction().GetDelayMs()),
-				StatusCode: int(p.GetAction().GetStatusCode())},
+				StatusCode: int(p.GetAction().GetStatusCode()), GRPCCode: int(p.GetAction().GetGrpcCode())},
 			DependsOn: append([]string(nil), p.GetDependsOn()...),
 		}
 		if err := iv.Validate(); err != nil {
@@ -116,6 +118,10 @@ func EventToPB(ev schema.Event) *controlv1.Event {
 		Attempt: int32(ev.Attempt), ParentEventId: ev.ParentEventID,
 		MonotonicOffsetMs: ev.MonotonicOffsetMs, ActionId: ev.ActionID,
 		Phase: phaseToPB[ev.Phase], Result: resultToPB[ev.Result], StatusCode: int32(ev.StatusCode),
+	}
+	if ev.GRPCStatus != nil {
+		code := int32(*ev.GRPCStatus)
+		p.GrpcStatus = &code
 	}
 	if !ev.CreatedAt.IsZero() {
 		p.CreatedAt = timestamppb.New(ev.CreatedAt)
@@ -147,6 +153,10 @@ func EventFromPB(p *controlv1.Event) (schema.Event, error) {
 		NormalizedPath: p.GetNormalizedPath(), Attempt: int(p.GetAttempt()),
 		ParentEventID: p.GetParentEventId(), MonotonicOffsetMs: p.GetMonotonicOffsetMs(),
 		ActionID: p.GetActionId(), Phase: phase, Result: result, StatusCode: int(p.GetStatusCode()),
+	}
+	if p.GrpcStatus != nil {
+		code := int(p.GetGrpcStatus())
+		ev.GRPCStatus = &code
 	}
 	if p.GetCreatedAt() != nil {
 		ev.CreatedAt = p.GetCreatedAt().AsTime()

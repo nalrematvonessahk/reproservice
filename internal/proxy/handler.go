@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"reproservice/internal/httpx"
@@ -33,6 +34,11 @@ type server struct {
 	// upstreamTimeout bounds one call to an upstream service. Zero means
 	// defaultUpstreamTimeout.
 	upstreamTimeout time.Duration
+
+	// grpcRoutes are the gRPC targets (FR15, grpc.go), each served on its own listener.
+	grpcRoutes map[string]*url.URL
+	grpcOnce   sync.Once
+	grpcHTTP   *http.Client
 }
 
 // defaultUpstreamTimeout bounds one upstream call. The demo services answer with one
@@ -63,15 +69,36 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 	if len(parts) == 2 {
 		rest = "/" + parts[1]
 	}
-	upstream, ok := s.routes[target]
-	if !ok {
+	if _, ok := s.routes[target]; !ok {
 		httpx.WriteError(w, 404, "UNKNOWN_TARGET", fmt.Sprintf("no upstream registered for %q", target), "target")
 		return
+	}
+	s.serve(w, r, target, rest, false)
+}
+
+// fail answers a request the proxy itself refuses or cannot complete: a JSON error for
+// an HTTP caller, a gRPC status for a gRPC caller (FR15).
+func (s *server) fail(w http.ResponseWriter, isGRPC bool, status int, code, msg string) {
+	if isGRPC {
+		writeGRPCStatus(w, grpcCodeForHTTP(status), code+": "+msg)
+		return
+	}
+	httpx.WriteError(w, status, code, msg, "")
+}
+
+// serve applies the active run to one request for target. isGRPC selects the gRPC
+// route behaviour (grpc.go); the run logic -- admission, FR13 holds, delays, the
+// journal -- is the same for both protocols.
+func (s *server) serve(w http.ResponseWriter, r *http.Request, target, rest string, isGRPC bool) {
+	upstream := s.routes[target]
+	if isGRPC {
+		upstream = s.grpcRoutes[target]
 	}
 
 	// NFR02: headers are forwarded to upstream untouched (masking them here broke the
 	// services' own auth). Secrets stay out of the journal by construction:
 	// schema.Event has no header fields, and the proxy never logs request headers.
+	// gRPC metadata arrives as the same (lower-case) HTTP/2 headers.
 	logicalOp := r.Header.Get("X-Logical-Operation")
 	source := r.Header.Get("X-Source")
 	runID := r.Header.Get("X-Run-Id")
@@ -88,12 +115,12 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 		NormalizedPath:   rest,
 		Attempt:          attempt,
 	}
-	event := func(eventID string, offset int64, actionID string, phase schema.EventPhase, result schema.EventResult, status int) schema.Event {
+	event := func(eventID string, offset int64, actionID string, phase schema.EventPhase, result schema.EventResult, status int, grpcCode *int) schema.Event {
 		return schema.Event{
 			EventID: eventID, RunID: runID, LogicalOperation: logicalOp, Source: source,
 			Target: target, Method: r.Method, NormalizedPath: rest, Attempt: attempt,
 			MonotonicOffsetMs: offset, ActionID: actionID, Phase: phase, Result: result,
-			StatusCode: status, CreatedAt: time.Now(),
+			StatusCode: status, GRPCStatus: grpcCode, CreatedAt: time.Now(),
 		}
 	}
 
@@ -103,14 +130,19 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 		// Never forwarded: a request of a run that is settling or has ended must not
 		// reach upstream (DEMO-74).
 		s.log.Info("request rejected", "run_id", runID, "method", r.Method, "target", target, "path", rest, "reason", adm.reason)
-		httpx.WriteError(w, 503, "RUN_NOT_ADMITTING", adm.reason, "")
+		s.fail(w, isGRPC, 503, "RUN_NOT_ADMITTING", adm.reason)
 		return
 	case admitPassThrough:
 		ctx, cancel := context.WithTimeout(r.Context(), s.upstreamBound())
 		defer cancel()
 		offset := time.Since(s.startedAt).Milliseconds()
+		if isGRPC {
+			status, code, _ := s.forwardGRPC(w, r.WithContext(ctx), upstream, rest, nil)
+			s.emit(event(newID(), offset, "", schema.PhaseResponse, schema.ResultForwarded, status, code))
+			return
+		}
 		status, _ := s.forward(w, r.WithContext(ctx), upstream, rest)
-		s.emit(event(newID(), offset, "", schema.PhaseResponse, schema.ResultForwarded, status))
+		s.emit(event(newID(), offset, "", schema.PhaseResponse, schema.ResultForwarded, status, nil))
 		return
 	}
 
@@ -126,7 +158,7 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 		// The request already counts as a selector match: its fault was not applied,
 		// so the run must not be judged as if it had been.
 		s.run.noteAmbiguous(sc)
-		httpx.WriteError(w, 400, "INVALID_BODY", "request body unreadable or larger than 1 MiB", "")
+		s.fail(w, isGRPC, 400, "INVALID_BODY", "request body unreadable or larger than 1 MiB")
 		return
 	}
 	r = r.WithContext(sc.ctx)
@@ -136,7 +168,16 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 		s.run.noteAborted(sc)
 		s.log.Info("run ended; request not forwarded", "run_id", runID, "stage", stage,
 			"method", r.Method, "target", target, "path", rest)
-		httpx.WriteError(w, 503, "RUN_ENDED", fmt.Sprintf("run %s ended before the request was forwarded", runID), "")
+		s.fail(w, isGRPC, 503, "RUN_ENDED", fmt.Sprintf("run %s ended before the request was forwarded", runID))
+	}
+	// forwardRun relays the run request in the route's protocol (sent=false: the run
+	// had already ended, nothing was forwarded).
+	forwardRun := func() (status int, code *int, sent bool) {
+		if isGRPC {
+			return s.forwardGRPCRun(w, r, sc, upstream, rest, body)
+		}
+		status, sent = s.forwardRun(w, r, sc, upstream, rest)
+		return status, nil, sent
 	}
 
 	// FR13: a request whose intervention depends on others is held until they have
@@ -150,12 +191,12 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 			return
 		case holdBlocked:
 			offset := time.Since(s.startedAt).Milliseconds()
-			status, sent := s.forwardRun(w, r, sc, upstream, rest)
+			status, code, sent := forwardRun()
 			if !sent {
 				abort("an FR13 hold")
 				return
 			}
-			s.emit(event(newID(), offset, iv.ID, schema.PhaseResponse, schema.ResultHeld, status))
+			s.emit(event(newID(), offset, iv.ID, schema.PhaseResponse, schema.ResultHeld, status, code))
 			return
 		}
 	}
@@ -168,8 +209,15 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 
 	if matched && iv.Action.Type == schema.ActionHTTPError {
 		// FR04: the error is synthesized before the request ever reaches upstream.
-		s.emit(event(eventID, offset, iv.ID, schema.PhaseFault, schema.ResultFaulted, iv.Action.StatusCode))
+		s.emit(event(eventID, offset, iv.ID, schema.PhaseFault, schema.ResultFaulted, iv.Action.StatusCode, nil))
 		httpx.WriteError(w, iv.Action.StatusCode, "INJECTED_FAULT", "synthesized upstream error", "")
+		return
+	}
+	if matched && iv.Action.Type == schema.ActionGRPCError {
+		// FR15: the gRPC status is synthesized before the call reaches upstream.
+		code := iv.Action.GRPCCode
+		s.emit(event(eventID, offset, iv.ID, schema.PhaseFault, schema.ResultFaulted, http.StatusOK, &code))
+		writeGRPCStatus(w, code, "injected fault")
 		return
 	}
 
@@ -190,17 +238,21 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if matched && iv.Action.Type == schema.ActionDropResponseAfterSuccess {
+		if isGRPC {
+			s.grpcCallAndMaybeDrop(w, r, sc, upstream, rest, body, event(eventID, offset, "", schema.PhaseResponse, schema.ResultForwarded, 0, nil), iv.ID)
+			return
+		}
 		s.proxyAndMaybeDrop(w, r, sc, upstream, rest, eventID, runID, logicalOp, source, target, attempt, offset, iv.ID)
 		return
 	}
 
 	// Plain forward (including the delay case, after the delay above).
-	status, sent := s.forwardRun(w, r, sc, upstream, rest)
+	status, code, sent := forwardRun()
 	if !sent {
 		abort("forwarding")
 		return
 	}
-	s.emit(event(eventID, offset, actionID, schema.PhaseResponse, result, status))
+	s.emit(event(eventID, offset, actionID, schema.PhaseResponse, result, status, code))
 }
 
 // upstreamCtx is the context of one upstream call of a run: it is NOT cancelled when

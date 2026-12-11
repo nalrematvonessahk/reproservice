@@ -17,6 +17,7 @@ func TestInterventions_RoundTripEveryActionType(t *testing.T) {
 		{ID: "d", Selector: sel(1), Action: schema.Action{Type: schema.ActionDelay, DelayMs: 20}},
 		{ID: "e", Selector: sel(2), Action: schema.Action{Type: schema.ActionHTTPError, StatusCode: 503}, DependsOn: []string{"d"}},
 		{ID: "x", Selector: sel(3), Action: schema.Action{Type: schema.ActionDropResponseAfterSuccess}},
+		{ID: "g", Selector: sel(4), Action: schema.Action{Type: schema.ActionGRPCError, GRPCCode: 14}},
 	}
 	pb, err := InterventionsToPB(in)
 	if err != nil {
@@ -111,3 +112,27 @@ func sel(attempt int) schema.Selector {
 }
 
 func schema2pb(s schema.Selector) *controlv1.Selector { return SelectorToPB(s) }
+
+// FR15: a gRPC status survives the wire, and OK (0) stays distinct from "not gRPC".
+func TestEvent_GRPCStatusRoundTrip(t *testing.T) {
+	for _, code := range []*int{nil, intPtr(0), intPtr(14)} {
+		ev := schema.Event{EventID: "e", RunID: "r", Phase: schema.PhaseResponse,
+			Result: schema.ResultForwarded, GRPCStatus: code, CreatedAt: time.UnixMilli(1).UTC()}
+		got, err := EventFromPB(EventToPB(ev))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(ev, got) {
+			t.Fatalf("grpc_status %v changed on the wire: got %v", fmtPtr(code), fmtPtr(got.GRPCStatus))
+		}
+	}
+}
+
+func intPtr(n int) *int { return &n }
+
+func fmtPtr(p *int) any {
+	if p == nil {
+		return "nil"
+	}
+	return *p
+}

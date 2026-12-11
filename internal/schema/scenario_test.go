@@ -70,3 +70,28 @@ func TestSelectorKey_Deterministic(t *testing.T) {
 		t.Fatal("different attempt must produce a different key")
 	}
 }
+
+// FR15: a grpc_error action must name a non-OK gRPC status code.
+func TestValidate_GRPCErrorCode(t *testing.T) {
+	cases := []struct {
+		name    string
+		code    int
+		wantErr bool
+	}{
+		{"missing code", 0, true},
+		{"UNAVAILABLE", 14, false},
+		{"UNAUTHENTICATED is the last code", 16, false},
+		{"beyond the code range", 17, true},
+		{"negative", -1, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sc := validScenario()
+			sc.Interventions[0].Action = Action{Type: ActionGRPCError, GRPCCode: tc.code}
+			err := sc.Validate()
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("Validate() error = %v, want error %v", err, tc.wantErr)
+			}
+		})
+	}
+}

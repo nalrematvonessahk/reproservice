@@ -141,3 +141,52 @@ func TestStoreDB_MarkInterruptedClosesOnlyUnfinishedWork(t *testing.T) {
 		t.Fatalf("second MarkInterrupted changed %d runs, %d reductions", runs, reds)
 	}
 }
+
+// FR15: the gRPC status of an event survives storage; OK (0) stays distinct from an
+// HTTP event's missing status.
+func TestStoreDB_EventGRPCStatus(t *testing.T) {
+	st := metaDB(t)
+	ctx := context.Background()
+	addRun(t, st, "r", schema.StateRunning)
+	ok, unavailable := 0, 14
+	in := map[string]*int{"e-http": nil, "e-ok": &ok, "e-unavailable": &unavailable}
+	for id, code := range in {
+		e := ev("r", id)
+		e.GRPCStatus = code
+		if err := st.InsertEvent(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	evs, err := st.ListEvents(ctx, "r", time.Time{}, 10)
+	if err != nil || len(evs) != 3 {
+		t.Fatalf("ListEvents: %d events, %v", len(evs), err)
+	}
+	for _, e := range evs {
+		want, got := in[e.EventID], e.GRPCStatus
+		if (want == nil) != (got == nil) || (want != nil && *want != *got) {
+			t.Fatalf("%s: grpc_status %v, want %v", e.EventID, got, want)
+		}
+	}
+}
+
+// A metadata volume created before FR15 has no grpc_status column; EnsureSchema adds it.
+func TestStoreDB_EnsureSchemaAddsGRPCStatusColumn(t *testing.T) {
+	st := metaDB(t)
+	ctx := context.Background()
+	if _, err := st.pool.Exec(ctx, `ALTER TABLE events DROP COLUMN grpc_status`); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.EnsureSchema(ctx); err != nil {
+		t.Fatalf("EnsureSchema: %v", err)
+	}
+	if err := st.EnsureSchema(ctx); err != nil {
+		t.Fatalf("EnsureSchema is not idempotent: %v", err)
+	}
+	addRun(t, st, "r", schema.StateRunning)
+	code := 14
+	e := ev("r", "e1")
+	e.GRPCStatus = &code
+	if err := st.InsertEvent(ctx, e); err != nil {
+		t.Fatalf("insert after migration: %v", err)
+	}
+}
