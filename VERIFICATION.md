@@ -1047,3 +1047,47 @@ Pull request #42 started the first run of `.github/workflows/ci.yml`.
 ### Limitations
 1. Code generated into `internal/gen` and `web/src/generated` must not be reformatted by hand or by `goimports`. The CI diff check now enforces this.
 2. `images.yml` has still not run with the new paths. It runs on a version tag.
+
+## Update: 11 December 2026 — FR15 (fault injection into unary gRPC calls)
+
+Branch `grpc-faults`, based on `arch-contracts` at `cc0b27a` (PR #42, not merged yet). The proxy now faults unary gRPC calls: one h2c listener per gRPC target (`GRPC_ROUTES`), the same selector with method `POST` and the gRPC method path, a new `grpc_error` action, and `drop_response_after_success` as a stream reset after `grpc-status: 0`. Events carry `grpc_status`. A third demo system (`transfer` → `ledger` over gRPC, `deploy/docker-compose.ledger.yml`) was added. Design: `docs/18-grpc-fault-injection.md` (ADR-008). FR15 was added to `docs/06-requirements.md` as "Should"; neither the team nor the supervisor has reviewed it.
+
+### Environment
+Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container, Node 22.22.0, buf 1.76.0. Three stands were built from `1a5f901`: main on `127.0.0.1:7000`, booking on `127.0.0.1:7200`, ledger on `127.0.0.1:7400`. The UI commit `b1d9aea` came after that build and changes only `web/`.
+
+### What was run
+- gofmt (CR-stripped) over all `.go` files. It flagged two files I had edited (`internal/control/convert.go`, `internal/schema/run.go`), which I formatted. `internal/gen` was not reformatted. `go vet ./...` and `go vet -tags=integration ./tests/...` → clean.
+- `go test -count=1 ./...` with `REPRO_TEST_PG_DSN` against a disposable `postgres:16-alpine` → all packages ok, 0 skipped tests. `go test -race` on `internal/proxy` and `internal/controller/...` → ok.
+- New unit tests:
+  - `internal/proxy/grpc_test.go` uses a real gRPC upstream (`grpc.health.v1.Health`) and a grpc-go client through the proxy's h2c listener. It covers forwarding with `grpc_status` 0, `grpc_error` 14 never reaching upstream, drop after success (upstream called once, client gets a transport error, the drop event's parent is the forwarded call), no drop after an upstream `NOT_FOUND`, delay of 150 ms, refusal answered as gRPC `UNAVAILABLE`, rejection of HTTP/1, `GRPC_ROUTES` parsing, the gRPC-only config, and `Activate` refusing a protocol mismatch over gRPC.
+  - Elsewhere: the `grpc_code` range in `internal/schema`, the `grpc_status` round trip (nil, 0, 14) in `internal/control`, Postgres storage of `grpc_status` plus the `EnsureSchema` migration of an old table in `internal/controller/store`, the demo retry policy in `demo/services/transfer`, and gRPC status names, labels and lane text in the web tests.
+- Regression check: I removed the stream reset (the response is relayed instead), and separately replaced the injected code with OK. `TestGRPC_DropResponseAfterSuccess` and `TestGRPC_ErrorInjectedBeforeUpstream` then failed, and both passed again once the code was restored.
+- `buf lint` → clean. `buf generate` → no diff. `buf breaking` against `arch-contracts` → no breaking change. `redocly lint` → valid. `npm run gen:api` → no diff. `web`: typecheck ok, `npm test` 207 passed, 4 skipped, build ok. `python scripts/validate_package.py` → OK.
+- Integration suite with `REPRO_CLI_BINARY`, `REPRO_BOOKING_CONTROLLER_URL`, `REPRO_LEDGER_CONTROLLER_URL=http://127.0.0.1:7400`, `REPRO_DISRUPTIVE=1` and `REPRO_CLI_DISRUPTIVE=1` → 33 top-level PASS, 0 FAIL, 0 SKIP. Subtests: 23 PASS, 1 SKIP (`interrupt_exits_130_and_cancels_the_run`, which needs POSIX signals). All HTTP-stand tests from the architecture v2 entry still pass with the reworked proxy handler.
+
+### Live check (TC-FR15, ledger stand)
+| Case | Expected | Observed |
+|---|---|---|
+| No interventions | PASS | PASS |
+| `unavailable-balance-decoy` only (`grpc_error` 14 on GetBalance attempt 1) | PASS: the retry succeeds | PASS |
+| `drop-debit` + decoy | ORIGINAL_FAILURE | `debit_exactly_once violated: expected 1, actual 2` |
+| Journal of that run | Faulted GetBalance with `grpc_status` 14; Debit attempt 1 forwarded with 0; a drop whose parent is that call; Debit attempt 2 forwarded with 0 | As expected (5 events) |
+| ddmin / dependency_aware / sequential | `["drop-debit"]`, `minimal` | `["drop-debit"]`, `minimal` for all three. Earlier ddmin by hand: 9 runs, confirmed |
+| `error-before-debit.json` (`grpc_error` 14 on Debit attempt 1) | PASS: nothing was debited before the retry | PASS; Debit attempt 1 faulted with 14, attempt 2 forwarded with 0 |
+| `http_error` on the gRPC target | Refused, nothing reaches the system | `INFRA_ERROR`, "http_error cannot apply to gRPC target", 0 events |
+| Web UI (Vite dev server on `VITE_API_BASE=http://127.0.0.1:7400`, Chrome, ~1536 px wide) | gRPC statuses readable | Fault card "Return gRPC UNAVAILABLE"; table "gRPC OK" / "gRPC UNAVAILABLE"; detail "status gRPC OK"; cause chain "gRPC OK response from ledger never reached transfer" |
+
+### Found and fixed during the check
+| Severity | Finding | Fix and regression test |
+|---|---|---|
+| Medium | The lanes and the parent-event text showed the HTTP/2 status "200" / "200 dropped" for gRPC events. | `statusText` used in `lanes.ts`, `chain.ts` and `DetailPane.tsx`. The test "labels a dropped gRPC response with its gRPC status" expects "gRPC OK dropped"; the old code produced "200 dropped" (seen on the stand before the fix). |
+| Low | Long gRPC method paths did not wrap, so the events table overflowed and cut off the Result column. | `.events .path { overflow-wrap: anywhere; }`. Checked by screenshot at ~1536 px only. |
+| Low | A `perl` edit to `web/src/chain.ts` silently did not apply, because the file has CRLF endings. | Found by the new web test (label was `grpc_error`); edit redone. The other edits were re-checked with `grep`. |
+
+### Limitations
+1. Unary calls only; no TLS on gRPC routes.
+2. A protocol mismatch is found when the run starts (`INFRA_ERROR`), not when the scenario is imported, because the controller does not know the proxy's routes.
+3. The proxy overhead on the gRPC path (NFR04) has not been measured.
+4. The UI was checked at about 1536 px only. The browser window could not be resized, so 1024 and 390 px were not checked.
+5. The ledger images are not in `images.yml`, so they are not published. CI does not run the integration suite.
+6. FR15 was added without a team or supervisor decision, and its owner is "unassigned".
