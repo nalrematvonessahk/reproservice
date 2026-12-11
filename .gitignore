@@ -9,6 +9,6 @@ __pycache__/
 runs/
 private/
 .DS_Store
-# Experiment harness debug output (pilot/official outputs are kept)
-tests/experiment/out/debug/
+# Experiment harness output; the evidence of official campaigns is copied to tests/experiment/evidence/
+tests/experiment/out/
 tests/integration/*.test.exe
