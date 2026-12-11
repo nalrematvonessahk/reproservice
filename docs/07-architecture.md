@@ -91,7 +91,7 @@ Package dependencies follow the container boundaries above. `tests/architecture`
 every `go test ./...` run:
 
 - The proxy and the controller share only the control-plane contract (`internal/control`,
-  `internal/gen/control`). Neither imports the other's code, even indirectly.
+  `internal/gen/reproservice/control/v1`). Neither imports the other's code, even indirectly.
 - `internal/reducer` imports nothing from the module and no I/O package.
 - `internal/schema` is the leaf domain package. `internal/platform` knows nothing about the domain.
 - The demo systems use only `internal/httpx` and their own generated API. Nothing in the platform

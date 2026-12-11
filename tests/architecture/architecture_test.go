@@ -149,8 +149,8 @@ var rules = []rule{
 	{
 		name:      "only the control-plane ends use the generated control API",
 		why:       "ADR-007: internal/control converts between proto and domain for both ends",
-		from:      and(isModule, not(under("internal/control", "internal/proxy", "internal/controller", "internal/gen/control"))),
-		forbidden: under("internal/gen/control"),
+		from:      and(isModule, not(under("internal/control", "internal/proxy", "internal/controller", "internal/gen/reproservice"))),
+		forbidden: under("internal/gen/reproservice"),
 	},
 	{
 		name: "the CLI is a REST client only",
@@ -211,6 +211,22 @@ func closure(g graph, pkg string) []string {
 	return out
 }
 
+// forbiddenExists reports whether the rule's forbidden set matches any package of the
+// module or any package the module imports.
+func forbiddenExists(g graph, r rule) bool {
+	for pkg, imps := range g {
+		if r.forbidden(pkg) {
+			return true
+		}
+		for _, imp := range imps {
+			if r.forbidden(imp) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func TestArchitecture_DependencyRules(t *testing.T) {
 	g := loadGraph(t, filepath.Join("..", ".."))
 	v := violations(g, rules)
@@ -223,6 +239,11 @@ func TestArchitecture_DependencyRules(t *testing.T) {
 		}
 		if matched == 0 {
 			t.Errorf("rule %q applies to no package: the layout changed, update the rule", r.name)
+		}
+		// A forbidden set that names no existing package (a typo, a moved directory)
+		// would make the rule pass forever.
+		if !forbiddenExists(g, r) {
+			t.Errorf("rule %q forbids no package that exists: the layout changed, update the rule", r.name)
 		}
 		if len(v[r.name]) > 0 {
 			t.Errorf("rule %q is broken (%s):\n  %s", r.name, r.why, strings.Join(v[r.name], "\n  "))
@@ -242,7 +263,7 @@ func TestArchitecture_CheckerCatchesViolations(t *testing.T) {
 		module + "/internal/runner":           {module + "/internal/gen/demo/ledger/v1"},
 		module + "/internal/cli":              {module + "/internal/controller"},
 		module + "/cmd/proxy":                 {module + "/internal/schema"},
-		module + "/internal/oracle":           {module + "/internal/gen/control/v1"},
+		module + "/internal/oracle":           {module + "/internal/gen/reproservice/control/v1"},
 		module + "/internal/platform/logging": {module + "/internal/schema"},
 	}
 	v := violations(g, rules)

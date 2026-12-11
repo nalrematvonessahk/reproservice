@@ -1136,3 +1136,12 @@ Branch `arch-quality`, from `main` after PR #43 was merged.
 ### Not done
 - The context and use-case diagrams (`01`, `02`) and the report chapters were not updated.
 - No one else has reviewed these changes.
+
+### Correction, same day: one architecture rule checked nothing
+- **What was wrong.** The rule "only the control-plane ends use the generated control API" forbade `internal/gen/control`. The real package path is `internal/gen/reproservice/control/v1`. I had read the import graph through a `sed` that removed every `reproservice/`, not just the module prefix. So the rule could never fail, and the "applies to no package" guard did not notice, because it checks only the importing side.
+- **Fix.** The rule now names the real path. A new guard fails the test when a rule forbids no existing package.
+- **Checks.**
+  - With the old path restored, the test fails with "forbids no package that exists".
+  - With the fix, `import _ "reproservice/internal/gen/reproservice/control/v1"` added to `internal/oracle` fails it with the rule and the import named. The file was removed afterwards.
+  - The clean tree passes.
+- **What this changes above.** The "Regression check" in section 2 of the entry above (the `net/http` import into `internal/reducer`) is unaffected. The claim that all ten rules were enforced was wrong for this one rule until this fix.
