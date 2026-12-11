@@ -15,7 +15,7 @@ Supervisor: Arailym Orazova, Senior-Lecturer.
 - [docs/QUICKSTART.md](docs/QUICKSTART.md): run the stand and watch a double charge being reproduced and reduced.
 - [START_HERE.html](START_HERE.html): an overview of the project materials that opens without installing anything.
 - [VERIFICATION.md](VERIFICATION.md): what was checked, how, and with which limitations.
-- Report: [Word](docs/ReproService_Report_EN.docx) · [PDF](docs/ReproService_Report_EN.pdf) · [Markdown](docs/ReproService_Report_EN.md).
+- Report (status as of 11 December 2026): [Word](docs/ReproService_Report_EN.docx) · [PDF](docs/ReproService_Report_EN.pdf) · [Markdown](docs/ReproService_Report_EN.md). The Markdown is the source; `scripts/build_report.py` builds the DOCX and `scripts/export_report.ps1` updates its contents and exports the PDF with Word.
 
 ## Summary
 

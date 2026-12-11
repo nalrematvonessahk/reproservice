@@ -16,7 +16,7 @@ Updated 11 December 2026. The first version of this checklist was written for th
 | Git and YouTrack | GitHub repository, YouTrack project DEMO | In use | — |
 | Team review | VERIFICATION.md, "team review" | Done on 11 December 2026 | — |
 | Supervisor feedback | 10-supervisor-review.md | Pending | Get the feedback and act on the remarks |
-| Report | docs/ReproService_Report_EN.* | Snapshot of 3 December | Refresh with the campaign, NFR03, v2 and FR15 (docs/REPORT_REFRESH.md) |
+| Report | docs/ReproService_Report_EN.* | Updated to 11 December 2026 (campaign, NFR03, NFR04, v2, FR15) | Supervisor's review; update after new results |
 | Presentation | presentation/Predefense_1.pptx, presentation/DEFENSE_NOTES.md | First pre-defense deck | Final defense deck and rehearsal |
 
 Honest status: the platform and the measurements are done and reviewed by the team; the external confirmations (interviews, supervisor, usability pilot) are still open.

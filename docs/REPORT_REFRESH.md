@@ -1,34 +1,30 @@
-# Report refresh checklist
+# Report refresh
 
-Status of the report artifacts on 9 December 2026 (DEMO-67). Nothing here regenerates a binary report.
+The report `docs/ReproService_Report_EN.*` was brought up to date on 11 December 2026. The first version (14 October 2026, first pre-defense) and the Russian report are kept under the git tag `pre-defense-1`.
 
-## Which document describes what
+## How the report is built
 
-| Artifact | Reflects | Notes |
-|---|---|---|
-| `docs/ReproService_Report_EN.docx` / `.pdf`, `docs/ReproService_Report_EN.md` | **Historical snapshot, 14 Oct 2026** (first pre-defense, control date 24 Oct) | Protocol and plan stage. Section 9 says "This protocol precedes implementation. The results.csv file contains no measurements" and the post-commit experiment is "designed but not yet executed". No mention of NFR03, the `compare-s1-s6` campaign, DEMO-74 or DEMO-76. DOCX created/modified 2026-10-14 in metadata; the PDFs (18 Nov) are older than the DOCX files (8 Dec) and were not checked for being in sync. On 11 December 2026 the Russian report was removed from the working tree (it stays under the tag `pre-defense-1`), and the EN PDF was re-exported from the DOCX. |
-| `docs/01`–`docs/13`, `docs/16` | Same snapshot, partly updated | Planning documents; `docs/15-reducer-decision.md` is "proposed, awaiting review". |
-| `START_HERE.html`, `README.md`, `VERIFICATION.md`, `tests/EVALUATION.md` (status line), `tests/experiment/evidence/*/README.md` | **Current** (9 Dec 2026) | Source of truth for implementation and experiment status. |
-| `tests/experiment/evidence/nfr03-s1/`, `.../compare-s1-s6/`, `tests/results.csv` | Recorded experiments | Original evidence; do not edit. `results.csv` is a projection (`scripts/results_from_campaign.py`). |
+- Source: `docs/ReproService_Report_EN.md`. Edit only this file.
+- `python scripts/build_report.py --date "<status date>"` (needs `python-docx`) builds `docs/ReproService_Report_EN.docx`. It uses the existing DOCX as the style template (styles, page setup, footer), writes the title page and a contents field, and renders the Markdown: headings, paragraphs, lists, tables and figures from `diagrams/en/*.png`.
+- `scripts/export_report.ps1` (Windows, Microsoft Word) updates the contents field, exports `docs/ReproService_Report_EN.pdf` and saves the DOCX. Run it from a PowerShell window. Close the report in Word first: if Word left a lock file (`docs/~$proService_Report_EN.docx`), the script stops and says so, because Word would otherwise wait on a hidden dialog.
 
-`START_HERE.html` embeds copies of `docs/01`–`docs/13` as of 14 Oct; those sections are the same snapshot.
+## What changed on 11 December 2026
 
-## Link inspection (local tools only)
+- [x] Which report is submitted: this version, status as of 11 December 2026; named in `START_HERE.html` and `README.md`.
+- [x] Generation workflow: the two scripts above; figures, tables and the 13-section structure are kept.
+- [x] Section 9: the protocol stays as written in October; results are added in separate subsections.
+- [x] NFR03: S1, 30/30 ORIGINAL_FAILURE, Wilson 95% 0.886–1.000, threshold 27/30 met, commit `1ba464b`, limited to S1 and the tested stand.
+- [x] Campaign `compare-s1-s6`: 180/180, results per scenario, ddmin = dependency_aware, sequential worse on S2–S5 and better on S6; H1 not tested because ADR-005 ordering is not implemented; H2 consistent, no formal test. The original hypotheses and protocol were not rewritten.
+- [x] Campaign limits: one Windows host, one stand, deterministic SUT, no fixed versions, the interruption after trial 19; protocol choices accepted by the team on 11 December 2026.
+- [x] NFR04: HTTP (3 and 11 December) and unary gRPC (11 December) results.
+- [x] Implementation: Section 6 has a status table for FR01–FR15 and NFR01–NFR06 with references to VERIFICATION.md; Section 7 describes the implemented architecture (v2, gRPC control plane, API, run fence); Section 5 adds ADR-006 to ADR-008; Section 8 describes the implemented web UI; the PRE/POST experiment is marked as not run.
+- [x] Interviews (INT-02 added), supervisor feedback (still pending), Git and YouTrack (real URLs): only real facts.
+- [x] Document properties (title, author, modified, revision) are set by the build script; `START_HERE.html` no longer quotes page counts. The report has 34 pages.
+- [x] There is no Russian version to keep in sync any more.
+- [x] `python scripts/validate_package.py` passes. Reference URLs checked on 11 December 2026: 22 of 24 answered 200; research.tudelft.nl and microsoft.com answered 403 to a script, as on 9 December, and were not verified as broken.
 
-- DOCX (RU, EN): no hyperlink relationships and no internal anchors. 23 URLs appear as plain text in each (the source list); all were also checked in the tracked docs (24 of 26 distinct external URLs returned 200; tudelft.nl and microsoft.com returned 403 to a script, not verified as broken).
-- PDF (RU, EN): no `/URI` link annotations found by byte search. No PDF tool (pdftotext, pypdf, mutool) is installed, so text and any compressed annotations were not inspected.
-- No generator for the DOCX/PDF files is in the repository (no `docx`, `pandoc` or build script). Find out how they were produced before regenerating.
+## Not covered by the report yet
 
-## Before the next report version
-
-- [ ] Decide which report is submitted (14 Oct snapshot, or a new version) and name it in `START_HERE.html`.
-- [ ] Locate or agree on the generation workflow (source of the DOCX, how the PDF was exported); keep figures, tables and structure.
-- [ ] Section 9 (EN) / the matching Russian section: replace "protocol precedes implementation, results.csv contains no measurements" with the recorded campaign, or keep it explicitly dated.
-- [ ] Add NFR03: S1, 30/30 ORIGINAL_FAILURE, 100%, Wilson 95% 0.886–1.000, threshold 27/30 met, 0 infrastructure errors, commit `1ba464b11ed000364fba89b58d47906aa29d9da9`, `tests/experiment/evidence/nfr03-s1/`. State that it covers S1 and the tested stand only.
-- [ ] Add the `compare-s1-s6` campaign: 180/180 completed, three algorithms, six scenarios, 10 trials, 10 replays per accepted set. ddmin = dependency_aware in all six scenarios; sequential costs more on S2–S5; H1 no observed advantage, ADR-005 mechanism not implemented or evaluated; H2 consistent with observation, no formal statistical confirmation. Do not rewrite the original hypotheses or protocol retrospectively.
-- [ ] State campaign limits: one host (Windows 11), one stand, deterministic SUT (10 trials per cell are identical), no fixed version per scenario; the protocol choices were reviewed and accepted by the team on 11 December 2026.
-- [ ] Refresh the implementation description: Go backend, CLI, web UI, FR02 (empty seed baseline, run fence, DEMO-74), FR06 (live TIMEOUT), FR07 (environment pinning), FR09, FR14 exit codes; the post-commit experiment status (`tests/POST_COMMIT_EXPERIMENT.md`).
-- [ ] Interviews, supervisor feedback and the Git/YouTrack URLs are still marked pending in the snapshot: update only with real facts.
-- [ ] Update document properties (`modified`, revision) and page counts quoted in `START_HERE.html` (34 RU / 26 EN pages).
-- [ ] Keep the RU and EN versions consistent; there is no Russian Markdown source.
-- [ ] Re-run `python3 scripts/validate_package.py` and the link check after the update.
+- Figures 1 and 2 are the October diagrams; the report says so. Figure 3 matches architecture v2.
+- No new references were added. gRPC, Protocol Buffers and OpenAPI are named without a citation.
+- The supervisor has not read the report.
