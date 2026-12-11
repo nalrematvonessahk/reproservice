@@ -303,3 +303,36 @@ func TestStoreDB_EnsureSchemaBackfillsCandidateRuns(t *testing.T) {
 		t.Fatalf("backfilled candidate run = %+v, %v", c, err)
 	}
 }
+
+func TestStoreDB_CountRunsExcludesCandidateRuns(t *testing.T) {
+	st := metaDB(t)
+	ctx := context.Background()
+	t0 := time.Now()
+	listRun(t, st, "a", "sc1", "", t0)
+	listRun(t, st, "b", "sc1", "", t0)
+	listRun(t, st, "a-red-c1", "sc1", "red", t0)
+	if err := st.SetOutcome(ctx, "b", schema.OutcomePass, ""); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.CountRuns(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var total int64
+	for _, c := range got {
+		total += c.N
+	}
+	if total != 2 {
+		t.Fatalf("counts = %+v, want 2 runs (the candidate run excluded)", got)
+	}
+	if err := st.SaveReduction(ctx, schema.Reduction{ReductionID: "red", RunID: "a", State: "RUNNING"}); err != nil {
+		t.Fatal(err)
+	}
+	reds, err := st.CountReductions(ctx)
+	if err != nil || len(reds) != 1 || reds[0].State != "RUNNING" || reds[0].N != 1 {
+		t.Fatalf("reductions = %+v, %v", reds, err)
+	}
+	if err := st.Ping(ctx); err != nil {
+		t.Fatal(err)
+	}
+}

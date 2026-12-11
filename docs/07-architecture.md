@@ -213,6 +213,28 @@ The full contract is `api/openapi/controller.v1.yaml`. Routes:
 
 The UI lists runs from `GET /api/runs`. Its browser history only adds what the controller does not store (the invariant, the faults offered, the reduction result), and it falls back to that history when the controller cannot be reached.
 
+## Operations
+
+Outside the versioned API, not in the OpenAPI file:
+
+| Endpoint | Where | What |
+|---|---|---|
+| `GET /healthz` | controller :7000, proxy :9000 | Liveness: the process serves HTTP. It never touches a dependency. Compose healthchecks, CI and `reprocli` use it. |
+| `GET /readyz` | controller :7000 | Readiness: the metadata database, the test-app database and the proxy's control API each answer within 2 s. 503 lists every check with its error, for example `{"status":"not_ready","checks":{"proxy":"...","metadata_db":"ok",...}}`. |
+| `GET /metrics` | controller :7000 (127.0.0.1), proxy :9000 (stand network only) | Prometheus text format, written by `internal/platform/metrics` (standard library only). |
+
+Series:
+
+- **Controller.**
+  - `reproservice_api_requests_total{route,code}` and `reproservice_api_request_seconds{route}`, labelled by route pattern, never by concrete path.
+  - `reproservice_runs{state,outcome}` and `reproservice_reductions{state}`, counted from the metadata database at each scrape, so they survive restarts and cannot drift from the record. Candidate runs of reductions are excluded.
+- **Proxy.**
+  - `reproservice_proxy_events_total{target,phase,result}`, one per journal event.
+  - `reproservice_proxy_refused_total{code}` for requests the proxy answered itself.
+  - `reproservice_proxy_request_seconds{target,protocol}`, from receiving a request to answering it. This includes the upstream call and any injected delay, so it is not the proxy's own overhead; NFR04 measures that separately (`tests/overhead`).
+
+No dashboards or alerting are shipped.
+
 ## What is not promised
 
 - No full determinism of the OS, threads or clocks.

@@ -387,3 +387,41 @@ func (s *Store) SetCandidateDecision(ctx context.Context, reductionID string, in
 		reductionID, ids, accepted, confirmations)
 	return err
 }
+
+// StateCount is how many rows share a state (and, for runs, an outcome).
+type StateCount struct {
+	State   string
+	Outcome string
+	N       int64
+}
+
+// CountRuns counts the runs an engineer started (not a reduction's candidate runs) by
+// state and outcome, for the metrics endpoint.
+func (s *Store) CountRuns(ctx context.Context) ([]StateCount, error) {
+	return s.countBy(ctx, `SELECT state, coalesce(outcome,''), count(*) FROM runs WHERE reduction_id IS NULL GROUP BY 1, 2`)
+}
+
+// CountReductions counts reductions by state, for the metrics endpoint.
+func (s *Store) CountReductions(ctx context.Context) ([]StateCount, error) {
+	return s.countBy(ctx, `SELECT state, '', count(*) FROM reductions GROUP BY 1`)
+}
+
+func (s *Store) countBy(ctx context.Context, q string) ([]StateCount, error) {
+	rows, err := s.pool.Query(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []StateCount
+	for rows.Next() {
+		var c StateCount
+		if err := rows.Scan(&c.State, &c.Outcome, &c.N); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// Ping checks that the metadata database answers (readiness).
+func (s *Store) Ping(ctx context.Context) error { return s.pool.Ping(ctx) }

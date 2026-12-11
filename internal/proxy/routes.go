@@ -39,7 +39,7 @@ var errNoRoutes = errors.New("no routes configured: set ROUTES_FILE (JSON route 
 
 var (
 	targetPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
-	reservedTarget = map[string]bool{"admin": true, "healthz": true}
+	reservedTarget = map[string]bool{"admin": true, "healthz": true, "metrics": true}
 )
 
 // loadRoutes reads the routes from the environment (see above).

@@ -22,6 +22,8 @@ type API struct {
 	stand      StandEnvironment
 	invariants invariantCatalog
 	routes     routeSource
+	// metrics, if set, counts requests per route pattern (ops.go).
+	metrics *apiMetrics
 }
 
 // routeSource is what scenario import needs from the proxy: its targets and their
@@ -83,7 +85,7 @@ var apiRoutes = []route{
 func (a *API) Routes() http.Handler {
 	mux := http.NewServeMux()
 	for _, r := range apiRoutes {
-		mux.HandleFunc(r.Pattern, r.Handler(a))
+		mux.Handle(r.Pattern, a.metrics.wrap(r.Pattern, r.Handler(a)))
 	}
 	return mux
 }

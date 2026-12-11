@@ -15,6 +15,7 @@ import (
 	controlv1 "reproservice/internal/gen/reproservice/control/v1"
 	"reproservice/internal/httpx"
 	"reproservice/internal/platform/grpcx"
+	"reproservice/internal/platform/metrics"
 	"reproservice/internal/platform/lifecycle"
 )
 
@@ -124,7 +125,11 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 		holdTimeout:     cfg.DependencyHold,
 		upstreamTimeout: cfg.UpstreamTimeout,
 	}
+	reg := metrics.NewRegistry()
+	s.metrics = newProxyMetrics(reg)
 	mux := http.NewServeMux()
+	// Inside the stand network only, like the data plane itself.
+	mux.Handle("GET /metrics", reg.Handler())
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
 	})
