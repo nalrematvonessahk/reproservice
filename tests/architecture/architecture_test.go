@@ -143,8 +143,8 @@ var rules = []rule{
 	},
 	{
 		name: "the platform never imports a system under test",
-		why:  "nothing in the core may be specific to a demo (DEMO-79, FR15)",
-		from: and(isModule, not(under("demo", "internal/gen/demo"))), forbidden: under("demo", "internal/gen/demo"),
+		why:  "nothing in the product (internal/, cmd/) may be specific to a demo (DEMO-79, FR15); harnesses under tests/ drive the demos on purpose",
+		from: and(under("internal", "cmd"), not(under("internal/gen/demo"))), forbidden: under("demo", "internal/gen/demo"),
 	},
 	{
 		name:      "only the control-plane ends use the generated control API",

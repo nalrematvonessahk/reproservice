@@ -16,6 +16,7 @@ import (
 	"reproservice/internal/httpx"
 	"reproservice/internal/platform/grpcx"
 	"reproservice/internal/platform/lifecycle"
+	"reproservice/internal/platform/metrics"
 )
 
 // Config is the proxy's configuration, read from the environment by LoadConfig.
@@ -124,7 +125,11 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 		holdTimeout:     cfg.DependencyHold,
 		upstreamTimeout: cfg.UpstreamTimeout,
 	}
+	reg := metrics.NewRegistry()
+	s.metrics = newProxyMetrics(reg)
 	mux := http.NewServeMux()
+	// Inside the stand network only, like the data plane itself.
+	mux.Handle("GET /metrics", reg.Handler())
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
 	})
@@ -141,7 +146,7 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	}
 
 	gs := grpcx.NewServer(log)
-	controlv1.RegisterProxyControlServiceServer(gs, &controlServer{run: run, grpcTargets: grpcRoutes})
+	controlv1.RegisterProxyControlServiceServer(gs, &controlServer{run: run, httpTargets: cfg.Routes, grpcTargets: grpcRoutes})
 
 	dataLis, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {

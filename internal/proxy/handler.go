@@ -39,6 +39,9 @@ type server struct {
 	grpcRoutes map[string]*url.URL
 	grpcOnce   sync.Once
 	grpcHTTP   *http.Client
+
+	// metrics is nil in tests that do not need it (metrics.go).
+	metrics *proxyMetrics
 }
 
 // defaultUpstreamTimeout bounds one upstream call. The demo services answer with one
@@ -79,6 +82,7 @@ func (s *server) handleProxy(w http.ResponseWriter, r *http.Request) {
 // fail answers a request the proxy itself refuses or cannot complete: a JSON error for
 // an HTTP caller, a gRPC status for a gRPC caller (FR15).
 func (s *server) fail(w http.ResponseWriter, isGRPC bool, status int, code, msg string) {
+	s.metrics.refuse(code)
 	if isGRPC {
 		writeGRPCStatus(w, grpcCodeForHTTP(status), code+": "+msg)
 		return
@@ -90,6 +94,7 @@ func (s *server) fail(w http.ResponseWriter, isGRPC bool, status int, code, msg 
 // route behaviour (grpc.go); the run logic -- admission, FR13 holds, delays, the
 // journal -- is the same for both protocols.
 func (s *server) serve(w http.ResponseWriter, r *http.Request, target, rest string, isGRPC bool) {
+	defer s.metrics.observe(target, isGRPC, time.Now())
 	upstream := s.routes[target]
 	if isGRPC {
 		upstream = s.grpcRoutes[target]
@@ -381,5 +386,6 @@ func (r *statusRecorder) WriteHeader(code int) {
 // emit records one journal event. It deliberately ignores the request's and the run's
 // context: the journal must record what happened even after the run has ended.
 func (s *server) emit(ev schema.Event) {
+	s.metrics.event(ev)
 	s.sink.Emit(context.Background(), ev)
 }

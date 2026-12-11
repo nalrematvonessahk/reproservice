@@ -24,12 +24,12 @@ import { recordRun, useHistory } from "./history";
 import type { HistoryEntry } from "./history";
 import { useControllerHealth } from "./health";
 import { runDurationSeconds } from "./verdict";
-import { cancelRun, createRun, createScenario, describeError, isExistingRun, reduceRun } from "./api";
+import { cancelRun, createRun, createScenario, describeError, getVersion, isExistingRun, reduceRun } from "./api";
 import type { ErrorView } from "./api";
 import { useEventPolling, useRunPolling } from "./hooks";
 import { normalizeScenario } from "./scenario";
 import { isTerminalState } from "./types";
-import type { ReduceAlgorithm, ReduceResult, Scenario } from "./types";
+import type { ReduceAlgorithm, ReduceResult, Run, Scenario } from "./types";
 
 function newIdempotencyKey(): string {
   return `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -323,6 +323,29 @@ export default function App() {
     navigate(PATHS.workbench);
   }
 
+  // A run from the controller's list that this browser has no record of: fetch the
+  // scenario version it replays, then open it like a recorded run.
+  async function openServerRun(r: Run) {
+    if (standHeld) return;
+    try {
+      const v = await getVersion(r.version_id);
+      openRun({
+        run_id: r.run_id,
+        version_id: r.version_id,
+        scenario_id: r.scenario_id,
+        invariant_id: v.scenario.invariant_id,
+        state: r.state,
+        outcome: r.outcome,
+        started_at: r.created_at,
+        faults_total: v.scenario.interventions.length,
+        active_ids: r.active_intervention_ids,
+        scenario: v.scenario,
+      });
+    } catch (e) {
+      showToast("error", "Could not open the run", describeError(e).message);
+    }
+  }
+
   function openScenario(e: HistoryEntry) {
     if (standHeld) return;
     handleScenarioLoaded(e.scenario, e.version_id);
@@ -383,7 +406,7 @@ export default function App() {
         <main id="main" tabIndex={-1} className={workbench ? `ws${showDetail ? "" : " no-detail"}` : "content"}>
           {route === "overview" && <Overview history={history} health={health} onOpenRun={openRun} onLoad={goLoad} onAllRuns={() => navigate(PATHS.runs)} />}
           {route === "scenarios" && <Scenarios history={history} onLoad={goLoad} onOpenScenario={openScenario} />}
-          {route === "runs" && <Runs history={history} onOpenRun={openRun} onLoad={() => goLoad()} />}
+          {route === "runs" && <Runs history={history} onOpenRun={openRun} onOpenServerRun={openServerRun} onLoad={() => goLoad()} />}
           {route === "load" && <ScenarioPanel key={pendingExample ?? "default"} initialKey={pendingExample} onLoaded={handleScenarioLoaded} disabled={standHeld} />}
           {route === "workbench" && !workbench && (
             <div className="page">

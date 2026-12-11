@@ -17,6 +17,7 @@ import (
 	"reproservice/internal/oracle"
 	"reproservice/internal/platform/grpcx"
 	"reproservice/internal/platform/lifecycle"
+	"reproservice/internal/platform/metrics"
 	"reproservice/internal/runner"
 )
 
@@ -95,11 +96,24 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	if len(stand.ImageDigests) == 0 {
 		log.Warn("image digests unknown: started without STAND_IMAGE_DIGESTS; FR07 digest check disabled")
 	}
-	api := NewAPI(st, orch, stand, catalog)
+	api := NewAPI(st, orch, stand, catalog, px)
+	reg := metrics.NewRegistry()
+	api.metrics = newAPIMetrics(reg)
+	registerStoreGauges(reg, st)
 
 	mux := http.NewServeMux()
 	mux.Handle("/", api.Routes())
+	// Operations (ops.go): liveness, readiness and metrics, outside the versioned API.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
+	mux.Handle("GET /readyz", readiness(map[string]func(context.Context) error{
+		"metadata_db": st.Ping,
+		"testapp_db":  testAppPool.Ping,
+		"proxy": func(ctx context.Context) error {
+			_, err := px.DescribeRoutes(ctx)
+			return err
+		},
+	}))
+	mux.Handle("GET /metrics", reg.Handler())
 	rest := &http.Server{
 		Handler:           withLocalCORS(mux),
 		ReadHeaderTimeout: 10 * time.Second,

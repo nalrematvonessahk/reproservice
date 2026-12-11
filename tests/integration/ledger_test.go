@@ -182,16 +182,25 @@ func TestLedger_ErrorBeforeDebitIsNotTheFailure(t *testing.T) {
 // the run is an infrastructure error and nothing reaches the system under test.
 func TestLedger_HTTPActionOnGRPCTargetRefused(t *testing.T) {
 	base := ledgerBase(t)
-	v := ledgerScenario(t, base, "error-before-debit.json", func(doc map[string]any) {
-		doc["id"] = "ledger-http-error-on-grpc"
-		iv := doc["interventions"].([]any)[0].(map[string]any)
-		iv["action"] = map[string]any{"type": "http_error", "status_code": 503}
-	})
-	run := ledgerRun(t, base, v, nil)
-	if run["state"] != "INFRA_ERROR" || !strings.Contains(fmt.Sprint(run["stop_reason"]), "http_error cannot apply to gRPC target") {
-		t.Fatalf("http_error on ledger: %v (%v), want INFRA_ERROR naming the protocol mismatch", run["state"], run["stop_reason"])
+	var doc map[string]any
+	if err := json.Unmarshal(loadScenario(t, "../../config/ledger/error-before-debit.json"), &doc); err != nil {
+		t.Fatal(err)
 	}
-	if evs := ledgerEvents(t, base, run["run_id"].(string)); len(evs) != 0 {
-		t.Fatalf("events = %+v, want none: nothing may reach the system under test", evs)
+	doc["id"] = "ledger-http-error-on-grpc"
+	doc["interventions"].([]any)[0].(map[string]any)["action"] = map[string]any{"type": "http_error", "status_code": 503}
+	// Refused at import: the controller asks the proxy for its routes (DescribeRoutes)
+	// and applies the same rule the proxy applies when a run starts. Nothing is stored,
+	// so no run can reach the system under test.
+	status, out := bookingCall(t, "POST", base+"/api/scenarios", doc)
+	if status != 422 || out["code"] != "PROTOCOL_MISMATCH" || out["field"] != "interventions[0].action.type" ||
+		!strings.Contains(fmt.Sprint(out["message"]), "http_error cannot apply to gRPC target") {
+		t.Fatalf("http_error on ledger: %d %v, want 422 PROTOCOL_MISMATCH on interventions[0].action.type", status, out)
+	}
+
+	// A valid gRPC scenario reports that the check ran.
+	doc["interventions"].([]any)[0].(map[string]any)["action"] = map[string]any{"type": "grpc_error", "grpc_code": 14}
+	status, out = bookingCall(t, "POST", base+"/api/scenarios", doc)
+	if status != 200 || out["protocol_check"] != "checked" {
+		t.Fatalf("grpc_error on ledger: %d %v, want 200 with protocol_check=checked", status, out)
 	}
 }

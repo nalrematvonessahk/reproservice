@@ -19,10 +19,11 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ProxyControlService_Activate_FullMethodName    = "/reproservice.control.v1.ProxyControlService/Activate"
-	ProxyControlService_Settle_FullMethodName      = "/reproservice.control.v1.ProxyControlService/Settle"
-	ProxyControlService_Finish_FullMethodName      = "/reproservice.control.v1.ProxyControlService/Finish"
-	ProxyControlService_AbortActive_FullMethodName = "/reproservice.control.v1.ProxyControlService/AbortActive"
+	ProxyControlService_Activate_FullMethodName       = "/reproservice.control.v1.ProxyControlService/Activate"
+	ProxyControlService_Settle_FullMethodName         = "/reproservice.control.v1.ProxyControlService/Settle"
+	ProxyControlService_Finish_FullMethodName         = "/reproservice.control.v1.ProxyControlService/Finish"
+	ProxyControlService_AbortActive_FullMethodName    = "/reproservice.control.v1.ProxyControlService/AbortActive"
+	ProxyControlService_DescribeRoutes_FullMethodName = "/reproservice.control.v1.ProxyControlService/DescribeRoutes"
 )
 
 // ProxyControlServiceClient is the client API for ProxyControlService service.
@@ -49,6 +50,9 @@ type ProxyControlServiceClient interface {
 	// AbortActive ends whichever run is active (recovery after a restart or a failed
 	// cleanup) and waits, bounded, until no run request is in flight.
 	AbortActive(ctx context.Context, in *AbortActiveRequest, opts ...grpc.CallOption) (*AbortActiveResponse, error)
+	// DescribeRoutes lists the targets the proxy carries and how (FR15), so the controller
+	// can refuse, when a scenario is imported, an action that cannot apply to its target.
+	DescribeRoutes(ctx context.Context, in *DescribeRoutesRequest, opts ...grpc.CallOption) (*DescribeRoutesResponse, error)
 }
 
 type proxyControlServiceClient struct {
@@ -99,6 +103,16 @@ func (c *proxyControlServiceClient) AbortActive(ctx context.Context, in *AbortAc
 	return out, nil
 }
 
+func (c *proxyControlServiceClient) DescribeRoutes(ctx context.Context, in *DescribeRoutesRequest, opts ...grpc.CallOption) (*DescribeRoutesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DescribeRoutesResponse)
+	err := c.cc.Invoke(ctx, ProxyControlService_DescribeRoutes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProxyControlServiceServer is the server API for ProxyControlService service.
 // All implementations must embed UnimplementedProxyControlServiceServer
 // for forward compatibility.
@@ -123,6 +137,9 @@ type ProxyControlServiceServer interface {
 	// AbortActive ends whichever run is active (recovery after a restart or a failed
 	// cleanup) and waits, bounded, until no run request is in flight.
 	AbortActive(context.Context, *AbortActiveRequest) (*AbortActiveResponse, error)
+	// DescribeRoutes lists the targets the proxy carries and how (FR15), so the controller
+	// can refuse, when a scenario is imported, an action that cannot apply to its target.
+	DescribeRoutes(context.Context, *DescribeRoutesRequest) (*DescribeRoutesResponse, error)
 	mustEmbedUnimplementedProxyControlServiceServer()
 }
 
@@ -144,6 +161,9 @@ func (UnimplementedProxyControlServiceServer) Finish(context.Context, *FinishReq
 }
 func (UnimplementedProxyControlServiceServer) AbortActive(context.Context, *AbortActiveRequest) (*AbortActiveResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AbortActive not implemented")
+}
+func (UnimplementedProxyControlServiceServer) DescribeRoutes(context.Context, *DescribeRoutesRequest) (*DescribeRoutesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DescribeRoutes not implemented")
 }
 func (UnimplementedProxyControlServiceServer) mustEmbedUnimplementedProxyControlServiceServer() {}
 func (UnimplementedProxyControlServiceServer) testEmbeddedByValue()                             {}
@@ -238,6 +258,24 @@ func _ProxyControlService_AbortActive_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProxyControlService_DescribeRoutes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DescribeRoutesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProxyControlServiceServer).DescribeRoutes(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProxyControlService_DescribeRoutes_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProxyControlServiceServer).DescribeRoutes(ctx, req.(*DescribeRoutesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProxyControlService_ServiceDesc is the grpc.ServiceDesc for ProxyControlService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -260,6 +298,10 @@ var ProxyControlService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AbortActive",
 			Handler:    _ProxyControlService_AbortActive_Handler,
+		},
+		{
+			MethodName: "DescribeRoutes",
+			Handler:    _ProxyControlService_DescribeRoutes_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

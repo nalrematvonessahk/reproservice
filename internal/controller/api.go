@@ -1,8 +1,12 @@
 package controller
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -17,6 +21,15 @@ type API struct {
 	orch       *Orchestrator
 	stand      StandEnvironment
 	invariants invariantCatalog
+	routes     routeSource
+	// metrics, if set, counts requests per route pattern (ops.go).
+	metrics *apiMetrics
+}
+
+// routeSource is what scenario import needs from the proxy: its targets and their
+// protocols (FR15). nil skips the check.
+type routeSource interface {
+	DescribeRoutes(ctx context.Context) (map[string]schema.Protocol, error)
 }
 
 // invariantCatalog is what scenario import needs from the oracle's catalog.
@@ -24,8 +37,8 @@ type invariantCatalog interface {
 	Known(invariantID string) bool
 }
 
-func NewAPI(st *store.Store, orch *Orchestrator, stand StandEnvironment, inv invariantCatalog) *API {
-	return &API{store: st, orch: orch, stand: stand, invariants: inv}
+func NewAPI(st *store.Store, orch *Orchestrator, stand StandEnvironment, inv invariantCatalog, routes routeSource) *API {
+	return &API{store: st, orch: orch, stand: stand, invariants: inv, routes: routes}
 }
 
 // environmentMatches blocks execution (a run or a reduction's candidate runs) of a
@@ -59,6 +72,8 @@ type route struct {
 var apiRoutes = []route{
 	{"POST /api/scenarios", func(a *API) http.HandlerFunc { return a.createScenario }},
 	{"POST /api/runs", func(a *API) http.HandlerFunc { return a.createRun }},
+	{"GET /api/runs", func(a *API) http.HandlerFunc { return a.listRuns }},
+	{"GET /api/versions/{id}", func(a *API) http.HandlerFunc { return a.getVersion }},
 	{"GET /api/runs/{id}", func(a *API) http.HandlerFunc { return a.getRun }},
 	{"GET /api/runs/{id}/events", func(a *API) http.HandlerFunc { return a.listEvents }},
 	{"POST /api/runs/{id}/cancel", func(a *API) http.HandlerFunc { return a.cancelRun }},
@@ -70,7 +85,7 @@ var apiRoutes = []route{
 func (a *API) Routes() http.Handler {
 	mux := http.NewServeMux()
 	for _, r := range apiRoutes {
-		mux.HandleFunc(r.Pattern, r.Handler(a))
+		mux.Handle(r.Pattern, a.metrics.wrap(r.Pattern, r.Handler(a)))
 	}
 	return mux
 }
@@ -94,6 +109,15 @@ func (a *API) createScenario(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 422, "UNKNOWN_INVARIANT", "invariant_id "+strconv.Quote(sc.InvariantID)+" is not registered in this stand's oracle catalog", corrID())
 		return
 	}
+	// FR15: an action that cannot apply to its target's protocol (http_error on a gRPC
+	// target, grpc_error on an HTTP one) is refused now, by the same rule the proxy
+	// applies when a run starts. If the proxy cannot be asked, the scenario is stored
+	// and the response says the check was skipped; the run-start check still holds.
+	protocolCheck, field, msg := a.checkProtocols(r.Context(), sc)
+	if field != "" {
+		httpx.WriteJSON(w, 422, schema.APIError{Code: "PROTOCOL_MISMATCH", Message: msg, Field: field, CorrelationID: corrID()})
+		return
+	}
 	// FR07: the stored version records the environment it will be replayed in.
 	// Explicit values that differ from this stand are refused unless the caller
 	// explicitly asks for a new version pinned to this stand (?repin=true).
@@ -111,7 +135,7 @@ func (a *API) createScenario(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 500, "DB_ERROR", err.Error(), corrID())
 		return
 	}
-	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "version_id": versionID, "scenario_id": sc.ID, "environment": sc.Environment})
+	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "version_id": versionID, "scenario_id": sc.ID, "environment": sc.Environment, "protocol_check": protocolCheck})
 }
 
 type createRunRequest struct {
@@ -302,4 +326,102 @@ func (a *API) exportRun(w http.ResponseWriter, r *http.Request) {
 		"run":            run,
 		"events":         events, // events carry no HTTP headers by construction, so no secrets (NFR02)
 	})
+}
+
+// defaultListRuns is the page size of GET /api/runs when ?limit is absent.
+const defaultListRuns = 50
+
+// parseRunFilter reads GET /api/runs' query. It returns the field at fault and a
+// message when a value is invalid.
+func parseRunFilter(q url.Values) (store.RunFilter, string, string) {
+	f := store.RunFilter{
+		ReductionID: q.Get("reduction_id"),
+		ScenarioID:  q.Get("scenario_id"),
+		After:       q.Get("after"),
+		Limit:       defaultListRuns,
+	}
+	if s := q.Get("limit"); s != "" {
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 1 || n > store.MaxListRuns {
+			return f, "limit", "limit must be an integer from 1 to " + strconv.Itoa(store.MaxListRuns)
+		}
+		f.Limit = n
+	}
+	return f, "", ""
+}
+
+// listRuns pages through the runs an engineer started, newest first, or through one
+// reduction's candidate runs (?reduction_id=). next_cursor is the value for ?after= on
+// the next page; it is empty on the last page.
+func (a *API) listRuns(w http.ResponseWriter, r *http.Request) {
+	f, field, msg := parseRunFilter(r.URL.Query())
+	if field != "" {
+		httpx.WriteJSON(w, 400, schema.APIError{Code: "INVALID_QUERY", Message: msg, Field: field, CorrelationID: corrID()})
+		return
+	}
+	runs, err := a.store.ListRuns(r.Context(), f)
+	if errors.Is(err, store.ErrNotFound) {
+		httpx.WriteJSON(w, 400, schema.APIError{Code: "INVALID_CURSOR", Message: "after names no run: " + strconv.Quote(f.After), Field: "after", CorrelationID: corrID()})
+		return
+	}
+	if err != nil {
+		httpx.WriteError(w, 500, "DB_ERROR", err.Error(), corrID())
+		return
+	}
+	next := ""
+	if len(runs) == f.Limit {
+		next = runs[len(runs)-1].RunID
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "runs": runs, "next_cursor": next})
+}
+
+// getVersion returns a stored scenario version exactly as it will be replayed,
+// environment included (FR07), so a run can be opened from any client.
+func (a *API) getVersion(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	sc, err := a.store.GetScenarioVersion(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		httpx.WriteError(w, 404, "VERSION_NOT_FOUND", "no scenario version "+strconv.Quote(id), corrID())
+		return
+	}
+	if err != nil {
+		httpx.WriteError(w, 500, "DB_ERROR", err.Error(), corrID())
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "version_id": id, "scenario_id": sc.ID, "scenario": sc})
+}
+
+// describeRoutesTimeout bounds the import-time question to the proxy.
+const describeRoutesTimeout = 2 * time.Second
+
+// Values of protocol_check in POST /api/scenarios' answer.
+const (
+	protocolChecked = "checked"
+	protocolSkipped = "skipped_proxy_unavailable"
+)
+
+// checkProtocols applies schema.Intervention.CheckProtocol to every intervention whose
+// target the proxy carries. Targets the proxy does not carry are left alone: their
+// selector never matches, which the run reports as INAPPLICABLE (FR03). It returns
+// the field and message of the first mismatch, or "" and the check's status.
+func (a *API) checkProtocols(ctx context.Context, sc *schema.Scenario) (status, field, msg string) {
+	if a.routes == nil {
+		return protocolSkipped, "", ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, describeRoutesTimeout)
+	defer cancel()
+	routes, err := a.routes.DescribeRoutes(ctx)
+	if err != nil {
+		return protocolSkipped, "", ""
+	}
+	for i, iv := range sc.Interventions {
+		p, ok := routes[iv.Selector.Target]
+		if !ok {
+			continue
+		}
+		if err := iv.CheckProtocol(p); err != nil {
+			return protocolChecked, fmt.Sprintf("interventions[%d].action.type", i), err.Error()
+		}
+	}
+	return protocolChecked, "", ""
 }

@@ -25,6 +25,9 @@ service ProxyControlService {
   // AbortActive ends whichever run is active (recovery after a restart or a failed
   // cleanup) and waits, bounded, until no run request is in flight.
   rpc AbortActive(AbortActiveRequest) returns (AbortActiveResponse);
+  // DescribeRoutes lists the targets the proxy carries and how (FR15), so the controller
+  // can refuse, when a scenario is imported, an action that cannot apply to its target.
+  rpc DescribeRoutes(DescribeRoutesRequest) returns (DescribeRoutesResponse);
 }
 
 message ActivateRequest {
@@ -82,4 +85,25 @@ message AbortActiveResponse {
   string aborted_run_id = 1;
   // Run requests still in flight when the proxy stopped waiting.
   int32 pending = 2;
+}
+
+message DescribeRoutesRequest {}
+
+message DescribeRoutesResponse {
+  // One entry per target, sorted by target.
+  repeated Route routes = 1;
+}
+
+// Route is one target of the proxy and the protocol its traffic uses.
+message Route {
+  string target = 1;
+  Protocol protocol = 2;
+}
+
+enum Protocol {
+  PROTOCOL_UNSPECIFIED = 0;
+  // Plain HTTP through the proxy's data listener.
+  PROTOCOL_HTTP = 1;
+  // Unary gRPC through the target's own h2c listener (ADR-008).
+  PROTOCOL_GRPC = 2;
 }

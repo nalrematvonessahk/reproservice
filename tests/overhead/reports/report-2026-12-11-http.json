@@ -1,0 +1,34 @@
+{
+  "protocol": "http",
+  "started_at": "2026-12-11T02:14:17Z",
+  "rate_per_path": 100,
+  "duration": "1m0s",
+  "direct": {
+    "n": 6000,
+    "p50_ms": 1.287,
+    "p95_ms": 2.046,
+    "p99_ms": 2.978,
+    "errors": 0
+  },
+  "proxied": {
+    "n": 6000,
+    "p50_ms": 4.379,
+    "p95_ms": 6.312,
+    "p99_ms": 9.73,
+    "errors": 0
+  },
+  "direct_url": "http://payments:8082/healthz",
+  "proxied_url": "http://proxy:9000/payments/healthz",
+  "run_id_header": "overhead-probe",
+  "added_p95_ms": 4.266,
+  "target_ms": 20,
+  "target_met": true,
+  "machine": {
+    "goos": "linux",
+    "goarch": "amd64",
+    "num_cpu": 12,
+    "cpu_model": "Intel(R) Core(TM) 7 150U",
+    "docker_version": "29.9.3",
+    "note": "Windows 11 Pro, Intel Core 7 150U, 32 GB RAM, Docker Desktop"
+  }
+}

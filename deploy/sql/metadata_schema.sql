@@ -18,10 +18,13 @@ CREATE TABLE IF NOT EXISTS runs (
     stop_reason         TEXT,
     active_intervention_ids JSONB NOT NULL DEFAULT '[]',
     runs_consumed       INTEGER NOT NULL DEFAULT 0,
+    reduction_id        TEXT, -- set on a reduction's candidate runs
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (scenario_id, idempotency_key)
 );
+
+CREATE INDEX IF NOT EXISTS idx_runs_listing ON runs (created_at DESC, run_id DESC);
 
 -- Append-only: rows are never updated or deleted, matching docs/07-architecture.md.
 CREATE TABLE IF NOT EXISTS events (

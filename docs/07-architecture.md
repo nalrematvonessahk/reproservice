@@ -76,7 +76,7 @@ Three demo systems use the platform without any change to it; the stand is selec
 | Boundary | Protocol | Source of truth | Compatibility check |
 |---|---|---|---|
 | UI, CLI, CI → controller | REST/JSON, `schema_version=1` | `api/openapi/controller.v1.yaml` | test that the route table matches OpenAPI; UI types generated from the file; CI fails on drift |
-| controller → proxy | gRPC `reproservice.control.v1.ProxyControl` | `proto/reproservice/control/v1` | `buf lint`, `buf breaking` against `main` |
+| controller → proxy | gRPC `reproservice.control.v1.ProxyControl` (`Activate`, `Settle`, `Finish`, `AbortActive`, `DescribeRoutes`) | `proto/reproservice/control/v1` | `buf lint`, `buf breaking` against `main` |
 | proxy → controller | gRPC `reproservice.control.v1.EventIngest` | same | same |
 | service ↔ service (under test) | HTTP, or unary gRPC through a per-target listener | the system's own API (`proto/demo/ledger/v1` for the ledger demo) | none: the system's API is not ours to change, and the proxy is transparent when no fault matches |
 | scenario and run documents | JSON | `internal/schema` | `schema.Validate`, shared by every Go component |
@@ -166,8 +166,12 @@ Faults (ADR-001):
 - `drop_response_after_success` performs the upstream call and, only if it succeeded, does not
   deliver the response. For gRPC, the HTTP/2 stream is reset after `grpc-status: 0`.
 
-An action that does not fit the target's protocol is rejected when the run starts, with
-INFRA_ERROR, before any traffic reaches the system under test.
+An action that does not fit the target's protocol is refused when the scenario is imported
+(422 `PROTOCOL_MISMATCH`): the controller asks the proxy for its routes (`DescribeRoutes`) and
+applies the rule in `schema.Intervention.CheckProtocol`. The proxy applies the same rule again
+when a run starts (INFRA_ERROR, before any traffic reaches the system under test), which covers
+a scenario imported while the proxy could not be asked (`protocol_check:
+"skipped_proxy_unavailable"`).
 
 ## Reduction
 
@@ -197,6 +201,7 @@ The full contract is `api/openapi/controller.v1.yaml`. Routes:
 | Route | Result |
 |---|---|
 | `POST /api/scenarios` | validates the scenario and returns a version ID |
+| `GET /api/runs?limit=&after=&scenario_id=&reduction_id=` | the runs an engineer started, newest first, paged by `next_cursor`; with `reduction_id`, that reduction's candidate runs instead |
 | `POST /api/runs` | 202 and a run ID. Requires an idempotency key; a repeated POST does not create a second run. 409 `STAND_BUSY` while another run holds the stand |
 | `GET /api/runs/{id}` | the run, its state and its outcome |
 | `GET /api/runs/{id}/events?cursor=` | the event journal, paged |
@@ -204,8 +209,31 @@ The full contract is `api/openapi/controller.v1.yaml`. Routes:
 | `POST /api/runs/{id}/reduce` | starts a reduction; an unknown algorithm gives 422 `UNKNOWN_ALGORITHM` |
 | `GET /api/reductions/{id}` | the stored reduction (404 `REDUCTION_NOT_FOUND`) |
 | `GET /api/runs/{id}/export` | the run and its events as JSON |
+| `GET /api/versions/{id}` | the stored scenario version a run replays, environment included (FR07) |
 
-There is no list of runs yet. The UI keeps its own history in the browser.
+The UI lists runs from `GET /api/runs`. Its browser history only adds what the controller does not store (the invariant, the faults offered, the reduction result), and it falls back to that history when the controller cannot be reached.
+
+## Operations
+
+Outside the versioned API, not in the OpenAPI file:
+
+| Endpoint | Where | What |
+|---|---|---|
+| `GET /healthz` | controller :7000, proxy :9000 | Liveness: the process serves HTTP. It never touches a dependency. Compose healthchecks, CI and `reprocli` use it. |
+| `GET /readyz` | controller :7000 | Readiness: the metadata database, the test-app database and the proxy's control API each answer within 2 s. 503 lists every check with its error, for example `{"status":"not_ready","checks":{"proxy":"...","metadata_db":"ok",...}}`. |
+| `GET /metrics` | controller :7000 (127.0.0.1), proxy :9000 (stand network only) | Prometheus text format, written by `internal/platform/metrics` (standard library only). |
+
+Series:
+
+- **Controller.**
+  - `reproservice_api_requests_total{route,code}` and `reproservice_api_request_seconds{route}`, labelled by route pattern, never by concrete path.
+  - `reproservice_runs{state,outcome}` and `reproservice_reductions{state}`, counted from the metadata database at each scrape, so they survive restarts and cannot drift from the record. Candidate runs of reductions are excluded.
+- **Proxy.**
+  - `reproservice_proxy_events_total{target,phase,result}`, one per journal event.
+  - `reproservice_proxy_refused_total{code}` for requests the proxy answered itself.
+  - `reproservice_proxy_request_seconds{target,protocol}`, from receiving a request to answering it. This includes the upstream call and any injected delay, so it is not the proxy's own overhead; NFR04 measures that separately (`tests/overhead`).
+
+No dashboards or alerting are shipped.
 
 ## What is not promised
 

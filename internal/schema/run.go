@@ -154,6 +154,8 @@ type Run struct {
 	ActiveIDs      []string  `json:"active_intervention_ids"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
+	// ReductionID is set on the runs a reduction made for its candidates.
+	ReductionID string `json:"reduction_id,omitempty"`
 }
 
 // APIError is the error envelope required by docs/07-architecture.md's draft API:

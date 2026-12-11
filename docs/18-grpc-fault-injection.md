@@ -78,10 +78,17 @@ returned a non-OK status is relayed unchanged, as an HTTP error is for FR05.
 Buffering. To decide after the upstream call, the proxy buffers the request and the response,
 both capped at 1 MiB (the same cap as for HTTP run requests), and relays the trailers itself.
 
-Refusing mismatched actions. The controller does not know the proxy's routes, so scenario
-import cannot check protocols. The proxy checks them when the controller activates a run
-(`Activate` → `INVALID_INTERVENTION`). The run ends as `INFRA_ERROR` with the reason, and no
-request of that run reaches the system under test.
+Refusing mismatched actions. One rule, `schema.Intervention.CheckProtocol`, is applied twice:
+
+- **At import (since 11 December 2026).** The controller asks the proxy for its targets and
+  their protocols (`ProxyControlService.DescribeRoutes`) and refuses a mismatch with 422
+  `PROTOCOL_MISMATCH`, naming the intervention in `field`. Nothing is stored. If the proxy
+  cannot be asked within 2 s, the scenario is stored and the answer says
+  `protocol_check: "skipped_proxy_unavailable"`. A target the proxy does not carry is left to
+  the run, where its selector never matches (INAPPLICABLE).
+- **When a run starts.** The proxy checks again in `Activate` (`INVALID_INTERVENTION`). The run
+  ends as `INFRA_ERROR` with the reason, and no request of that run reaches the system under
+  test.
 
 Journal. `schema.Event` gains `grpc_status` (proto `optional int32 grpc_status = 16`, OpenAPI
 `grpc_status`, column `events.grpc_status`). It is set on gRPC routes, including `0` for OK, and
@@ -127,7 +134,8 @@ Evidence: `VERIFICATION.md`, "Update: 11 December 2026 — FR15".
 ## Limitations
 
 1. Unary calls only. There is no per-message fault for streams.
-2. A protocol mismatch is found when the run starts, not when the scenario is imported.
+2. A protocol mismatch is found at import only while the proxy is reachable; otherwise only
+   when the run starts.
 3. No TLS on gRPC routes.
 4. The demo client's retry policy is hand-written (like the HTTP demos), not gRPC's built-in
    retry service config.

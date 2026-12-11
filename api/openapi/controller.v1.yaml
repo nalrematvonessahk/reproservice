@@ -48,12 +48,50 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/EnvironmentMismatch' }
         '422':
-          description: INVALID_SCENARIO or UNKNOWN_INVARIANT.
+          description: INVALID_SCENARIO, UNKNOWN_INVARIANT, or PROTOCOL_MISMATCH (an action that cannot apply to its target's protocol, FR15; `field` names the intervention).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorBody' }
         '500': { $ref: '#/components/responses/Error' }
   /api/runs:
+    get:
+      tags: [runs]
+      operationId: listRuns
+      summary: Runs an engineer started, newest first, or the candidate runs of one reduction.
+      parameters:
+        - name: limit
+          in: query
+          description: Page size.
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: after
+          in: query
+          description: The next_cursor of the previous page (a run_id). Runs are ordered by created_at, then run_id, both descending.
+          schema: { type: string }
+        - name: scenario_id
+          in: query
+          description: Only runs of this scenario.
+          schema: { type: string }
+        - name: reduction_id
+          in: query
+          description: List this reduction's candidate runs instead of the runs an engineer started.
+          schema: { type: string }
+      responses:
+        '200':
+          description: One page of runs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schema_version, runs, next_cursor]
+                properties:
+                  schema_version: { type: integer }
+                  runs:
+                    type: array
+                    items: { $ref: '#/components/schemas/Run' }
+                  next_cursor:
+                    type: string
+                    description: Pass as ?after= for the next page; empty on the last page.
+        '400': { $ref: '#/components/responses/Error' }
     post:
       tags: [runs]
       operationId: createRun
@@ -171,6 +209,31 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '500': { $ref: '#/components/responses/Error' }
+  /api/versions/{id}:
+    get:
+      tags: [scenarios]
+      operationId: getVersion
+      summary: A stored scenario version, exactly as it is replayed (FR07).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The version_id returned when the scenario was imported.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schema_version, version_id, scenario_id, scenario]
+                properties:
+                  schema_version: { type: integer }
+                  version_id: { type: string }
+                  scenario_id: { type: string }
+                  scenario: { $ref: '#/components/schemas/Scenario' }
+        '404': { $ref: '#/components/responses/Error' }
   /api/reductions/{id}:
     get:
       tags: [reductions]
@@ -328,6 +391,10 @@ components:
         version_id: { type: string }
         scenario_id: { type: string }
         environment: { $ref: '#/components/schemas/Environment' }
+        protocol_check:
+          type: string
+          enum: [checked, skipped_proxy_unavailable]
+          description: Whether each action was checked against its target's protocol (FR15). When the proxy could not be asked, the scenario is stored anyway and the same check runs when a run starts.
     CreateRunRequest:
       type: object
       required: [version_id, idempotency_key]
@@ -362,6 +429,9 @@ components:
           items: { type: string }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        reduction_id:
+          type: string
+          description: Set on the runs a reduction made for its candidates.
     EventPhase:
       type: string
       enum: [request, response, fault]

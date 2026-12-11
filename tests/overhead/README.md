@@ -31,9 +31,29 @@ docker run --rm --network reproservice_repro-net \
 
 On Windows Git Bash, prefix `docker run` with `MSYS_NO_PATHCONV=1` and use absolute `C:/...` paths for the mounts.
 
+### gRPC (FR15)
+
+`-protocol grpc` measures a unary call instead: `LedgerService/GetBalance` for `-account acc-001`, which only reads. The direct path is `ledger:9200`, the proxied path `proxy:9100` (the ledger stand's gRPC listener) with the same selector metadata a demo client sends. Run it on the ledger stand's network:
+
+```bash
+docker run --rm --network reproservice-ledger_ledger-net \
+  -v /tmp/overhead:/overhead:ro -v "$PWD/tests/overhead/reports:/reports" \
+  busybox:1.36 /overhead -protocol grpc -rate 100 -duration 60s \
+  -docker-version "$(docker version --format '{{.Server.Version}}')" \
+  -note "<host OS, CPU, RAM>" -out /reports/report-<date>-grpc.json
+```
+
+Each path has one HTTP/2 connection with multiplexed calls; the HTTP probe uses a pool of HTTP/1.1 connections. That difference is part of what is measured.
+
 ## Recorded runs
 
-- `reports/report-2026-12-03.json`. Only files produced by an actual run go into `reports/`.
+| Report | Protocol | Direct p95 | Proxied p95 | Added p95 | Errors |
+|---|---|---|---|---|---|
+| `reports/report-2026-12-03.json` | HTTP | 1.570 ms | 7.472 ms | 5.902 ms | 0 of 6000 + 6000 |
+| `reports/report-2026-12-11-http.json` | HTTP | 2.046 ms | 6.312 ms | 4.266 ms | 0 of 6000 + 6000 |
+| `reports/report-2026-12-11-grpc.json` | unary gRPC | 2.570 ms | 6.858 ms | 4.288 ms | 0 of 6000 + 6000 |
+
+The two 11 December runs were taken one after the other on the same machine (Windows 11 Pro, Intel Core 7 150U, 12 logical CPUs, 32 GB RAM, Docker Desktop 29.9.3), stands built from commit `298e9c1`. Only files produced by an actual run go into `reports/`.
 
 ## Limitations
 

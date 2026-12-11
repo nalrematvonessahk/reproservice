@@ -1145,3 +1145,78 @@ Branch `arch-quality`, from `main` after PR #43 was merged.
   - With the fix, `import _ "reproservice/internal/gen/reproservice/control/v1"` added to `internal/oracle` fails it with the rule and the import named. The file was removed afterwards.
   - The clean tree passes.
 - **What this changes above.** The "Regression check" in section 2 of the entry above (the `net/http` import into `internal/reducer`) is unaffected. The claim that all ten rules were enforced was wrong for this one rule until this fix.
+
+## Update: 11 December 2026 — run list, protocol check at import, readiness and metrics, gRPC overhead
+
+Branch `arch-ops`, on top of `arch-quality` (PR #44). The stands (main, booking, ledger) were rebuilt from commit `298e9c1` with `SOURCE_REVISION` set. Later commits on the branch touch only web, docs and import order.
+
+### 1. `GET /api/runs` and `GET /api/versions/{id}`
+- **What it does.**
+  - Lists runs newest first, keyset-paged on `(created_at, run_id)`. The page size defaults to 50 and is capped at 200.
+  - Filters by `scenario_id` and `reduction_id`. Candidate runs of a reduction are listed only with their `reduction_id`.
+  - A bad `limit` gets 400 `INVALID_QUERY`; an unknown cursor gets 400 `INVALID_CURSOR`.
+- **Schema change.** `runs.reduction_id` is added by `EnsureSchema`, which backfills it from `candidates`.
+- **Tests.**
+  - DB tests (disposable Postgres 16): paging returns every run exactly once.
+  - A mutation that drops the `run_id` tiebreak from the cursor makes the paging test fail.
+  - The backfill test passes.
+- **Stand DB after the rebuild.** 1404 top-level runs and 3609 candidate runs. All 3609 distinct candidate IDs got a `reduction_id`; 0 candidate runs were left unmarked.
+- **Integration.** `TestRunList_PagesNewestFirstAndSeparatesCandidateRuns` passed.
+- **UI.** The Runs page now reads this list, merges it with the browser's history, falls back to that history when the controller is unreachable, and opens runs started elsewhere through `GET /api/versions/{id}`.
+  - Checked in Chrome against the main stand. "Load more runs" went from 50 to 100 rows. Opening a listed run showed its result.
+  - Widths 390 and 1024 were checked by putting the page in iframes, because resizing the Chrome window does not change the viewport on this machine.
+  - The Faults column wrapped at 1024. It is now kept on one line. At 390 the table scrolls horizontally inside its frame, as before this branch.
+  - Web: typecheck ok, vitest 208 passed / 4 skipped, build ok.
+
+### 2. Protocol check at scenario import (FR15)
+- **New RPC.** The proxy's control API has `DescribeRoutes`, which lists each target with its protocol.
+  - `buf lint` passes.
+  - `buf breaking` against `origin/main` passes: the change only adds to the API.
+- **Import behaviour.**
+  - Import refuses an HTTP-only action on a gRPC target, and the reverse, with 422 `PROTOCOL_MISMATCH`. The field is `interventions[i].action.type`.
+  - When the proxy cannot be reached within 2 s, the import is accepted with `protocol_check: skipped_proxy_unavailable`. The proxy still refuses the mismatch at activation, as before.
+- **Tests.**
+  - Unit tests cover a match, a mismatch, a proxy that is down, and a target the proxy does not carry.
+  - Integration: `TestLedger_HTTPActionOnGRPCTargetRefused` (now expecting 422 at import, and `checked` for a valid `grpc_error` scenario) passed.
+
+### 3. Readiness and metrics
+- **`GET /readyz` (controller).** It checks the metadata DB, the test-app DB and the proxy's control API, each within 2 s.
+  - Live on the ledger stand: with the proxy container stopped, `/readyz` answered 503 and named the proxy with its gRPC error; `/healthz` still answered 200.
+  - After the proxy started again, `/readyz` answered 200.
+  - All three stands answered `ready` after the rebuild.
+- **`GET /metrics`.** On the controller and on the proxy's data listener. The Prometheus text format is written by the new `internal/platform/metrics` (standard library only).
+  - The series are listed in `docs/07-architecture.md`, "Operations".
+  - The controller's run gauges are counted from the metadata DB at each scrape. On the main stand they showed, among others, `reproservice_runs{state="COMPLETED",outcome="ORIGINAL_FAILURE"} 1059` and `reproservice_reductions{state="COMPLETED"} 425`.
+- **Tests.**
+  - The metrics package: exact output, a failing collector, bad registrations, `-race`.
+  - Readiness 200 and 503.
+  - API requests are counted per route pattern; a concrete URL never appears in a label.
+  - The store gauges.
+  - Proxy: a fault event, a refusal and a duration observation for one gRPC call. `go test -race ./internal/proxy/` ok.
+- **Not checked.** The proxy's `/metrics` was not scraped on a live stand; only its unit test covers it. No Prometheus server was run against either endpoint.
+
+### 4. Proxy overhead on unary gRPC (NFR04, FR15)
+- **Tool.** `tests/overhead` gained `-protocol grpc`. It calls `LedgerService/GetBalance` (read-only) directly on `ledger:9200` and through `proxy:9100` on the same open-loop schedule.
+- **Runs.** 100 req/s per path, 60 s after a 5 s warm-up, one after the other on the same machine: Windows 11 Pro, Intel Core 7 150U, 12 logical CPUs, 32 GB RAM, Docker Desktop 29.9.3.
+
+| Report | Direct p95 | Proxied p95 | Added p95 | Errors |
+|---|---|---|---|---|
+| `reports/report-2026-12-11-http.json` (HTTP) | 2.046 ms | 6.312 ms | 4.266 ms | 0 / 6000 + 6000 |
+| `reports/report-2026-12-11-grpc.json` (unary gRPC) | 2.570 ms | 6.858 ms | 4.288 ms | 0 / 6000 + 6000 |
+
+- **Result.** Both runs meet the 20 ms target.
+- **Limits.**
+  - One machine and one 60 s window each.
+  - The gRPC path uses one multiplexed HTTP/2 connection and the HTTP path a pool of HTTP/1.1 connections.
+  - Streaming RPCs are not measured.
+
+### 5. Whole-suite checks
+- **Go.** Run in `golang:1.25` with a disposable Postgres:
+  - `go vet ./...` and `go vet -tags=integration ./tests/...` are clean;
+  - gofmt is clean after one import-order fix;
+  - `go test -count=1 ./...` passes in every package.
+- **Architecture rule narrowed.** "The platform never imports a system under test" now applies to `internal/` and `cmd/` only. The overhead tool under `tests/` imports the generated ledger client on purpose. The synthetic violation test still catches the `internal/runner` case.
+- **Integration (Windows host, three stands, `REPRO_DISRUPTIVE=1`, `REPRO_CLI_DISRUPTIVE=1`).**
+  - Top-level tests: PASS 34, FAIL 0, SKIP 0.
+  - Subtests: PASS 23, FAIL 0, SKIP 1. The skip is the POSIX-signal CLI subtest, which never runs on Windows; it runs in CI on Linux.
+- **Not done.** This branch has not been run in CI yet, and no one else has reviewed it.

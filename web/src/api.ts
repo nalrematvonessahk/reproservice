@@ -7,6 +7,7 @@ import type {
   ReduceResult,
   Run,
   RunEvent,
+  Scenario,
 } from "./types";
 import { isTerminalState } from "./types";
 
@@ -126,6 +127,8 @@ export interface CreateScenarioResponse {
   version_id: string;
   scenario_id: string;
   environment?: Environment;
+  // "checked", or "skipped_proxy_unavailable" when the run-start check is the only one.
+  protocol_check?: "checked" | "skipped_proxy_unavailable";
 }
 
 export function createScenario(scenarioJson: unknown, opts: { repin?: boolean } = {}): Promise<CreateScenarioResponse> {
@@ -156,6 +159,37 @@ export function createRun(body: CreateRunRequest): Promise<CreateRunAccepted | R
 export async function getRun(runId: string): Promise<Run> {
   const run = await request<Run>(`/api/runs/${encodeURIComponent(runId)}`);
   return { ...run, active_intervention_ids: run.active_intervention_ids ?? [] };
+}
+
+export interface ListRunsResponse {
+  runs: Run[];
+  next_cursor: string;
+}
+
+// One page of the runs an engineer started on this controller, newest first. Pass the
+// previous page's next_cursor as `after`; it is empty on the last page.
+export async function listRuns(opts: { after?: string; limit?: number } = {}): Promise<ListRunsResponse> {
+  const qs = new URLSearchParams();
+  if (opts.after) qs.set("after", opts.after);
+  if (opts.limit) qs.set("limit", String(opts.limit));
+  const q = qs.toString();
+  const res = await request<Partial<ListRunsResponse>>(`/api/runs${q ? `?${q}` : ""}`);
+  return {
+    runs: (res.runs ?? []).map((r) => ({ ...r, active_intervention_ids: r.active_intervention_ids ?? [] })),
+    next_cursor: res.next_cursor ?? "",
+  };
+}
+
+export interface VersionResponse {
+  schema_version: number;
+  version_id: string;
+  scenario_id: string;
+  scenario: Scenario;
+}
+
+// The stored scenario version a run replays, so a run started elsewhere can be opened.
+export function getVersion(versionId: string): Promise<VersionResponse> {
+  return request<VersionResponse>(`/api/versions/${encodeURIComponent(versionId)}`);
 }
 
 export interface ListEventsResponse {

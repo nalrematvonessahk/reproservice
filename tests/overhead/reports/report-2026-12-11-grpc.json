@@ -1,0 +1,34 @@
+{
+  "protocol": "grpc",
+  "started_at": "2026-12-11T02:13:11Z",
+  "rate_per_path": 100,
+  "duration": "1m0s",
+  "direct": {
+    "n": 6000,
+    "p50_ms": 1.592,
+    "p95_ms": 2.57,
+    "p99_ms": 3.718,
+    "errors": 0
+  },
+  "proxied": {
+    "n": 6000,
+    "p50_ms": 4.619,
+    "p95_ms": 6.858,
+    "p99_ms": 10.14,
+    "errors": 0
+  },
+  "direct_url": "ledger:9200",
+  "proxied_url": "proxy:9100",
+  "run_id_header": "overhead-probe",
+  "added_p95_ms": 4.288,
+  "target_ms": 20,
+  "target_met": true,
+  "machine": {
+    "goos": "linux",
+    "goarch": "amd64",
+    "num_cpu": 12,
+    "cpu_model": "Intel(R) Core(TM) 7 150U",
+    "docker_version": "29.9.3",
+    "note": "Windows 11 Pro, Intel Core 7 150U, 32 GB RAM, Docker Desktop"
+  }
+}

@@ -123,3 +123,12 @@ func (p *ProxyClient) AbortActive(ctx context.Context) (string, int, error) {
 	}
 	return resp.GetAbortedRunId(), int(resp.GetPending()), nil
 }
+
+// DescribeRoutes asks the proxy which targets it carries and over which protocol.
+func (p *ProxyClient) DescribeRoutes(ctx context.Context) (map[string]schema.Protocol, error) {
+	resp, err := p.rpc.DescribeRoutes(ctx, &controlv1.DescribeRoutesRequest{})
+	if err != nil {
+		return nil, fmt.Errorf("proxyclient: describe routes: %w", err)
+	}
+	return control.RoutesFromPB(resp.GetRoutes())
+}

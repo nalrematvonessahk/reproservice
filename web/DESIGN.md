@@ -98,9 +98,9 @@ Routes are hash routes (`#/runs/…`) handled by a small in-app router; no route
 | Reduction | `#/runs/:id/reduce` | `POST /api/runs/{id}/reduce`, `GET /api/reductions/{id}`; totals only, no per-trial table until the API returns it |
 | Verify fix | `#/runs/:id/verify` | repeated `POST /api/runs` with the chosen faults, `summarizeRepeats()` |
 | Export | sheet or dialog over `#/runs/:id` | `GET /api/runs/{id}/export`, `exportDoc.ts` |
-| Runs | `#/runs` | local history of this browser, labelled as such |
+| Runs | `#/runs` | `GET /api/runs` (paged, newest first), enriched with this browser's history; falls back to that history, labelled as such, when the controller cannot be reached |
 
-There is no list endpoint in the controller, so Overview and Runs say "Runs from this browser" and never imply a server-wide history. Screens on pages 03–05 of the .pen file (stand config, campaigns, CI keys, landing, sign in, workspace, plans) are **not built** until their APIs exist; they do not appear in the navigation.
+Overview and the command palette still read the browser's history and say "Runs from this browser". Runs reads the controller's list (11 December 2026); a run started elsewhere opens through `GET /api/versions/{id}`. Screens on pages 03–05 of the .pen file (stand config, campaigns, CI keys, landing, sign in, workspace, plans) are **not built** until their APIs exist; they do not appear in the navigation.
 
 ### Run result (the signature screen)
 
@@ -146,7 +146,7 @@ Implemented:
 - Tokens, Geist Sans / Geist Mono (self-hosted), lucide icons for status glyphs.
 - Shell: sidebar at 1180 px and up, icon rail from 760 to 1179 px, top bar and tab bar below 760 px; skip link; offline banner from the controller health check.
 - Routes: Overview, Scenarios, Load a scenario, Run (workbench), Runs, not found.
-- Overview, Scenarios and Runs pages fed by a local run history in the browser (the controller has no list endpoints).
+- Overview and Scenarios pages fed by a local run history in the browser; Runs fed by `GET /api/runs`, with that history adding the invariant, offered faults and reduction result.
 - Confirm dialog (clear history).
 - Command palette (Ctrl K / ⌘K, or Search in the sidebar): pages, built-in examples, the last 8 runs.
 - Toasts (success, error, info) for a finished run, a reduction, export copy and download, and clearing the history; at most three on screen, six seconds each, one polite live region.

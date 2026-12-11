@@ -32,6 +32,7 @@ type Machine struct {
 
 // Report is the tool's output.
 type Report struct {
+	Protocol   string  `json:"protocol"`
 	StartedAt  string  `json:"started_at"`
 	Rate       int     `json:"rate_per_path"`
 	Duration   string  `json:"duration"`
@@ -47,8 +48,10 @@ type Report struct {
 }
 
 func main() {
-	direct := flag.String("direct", "http://payments:8082/healthz", "upstream URL called directly")
-	proxied := flag.String("proxied", "http://proxy:9000/payments/healthz", "the same upstream through the proxy")
+	protocol := flag.String("protocol", "http", "http, or grpc for a unary gRPC call (FR15)")
+	direct := flag.String("direct", "", "upstream called directly: a URL for http (default http://payments:8082/healthz), host:port for grpc (default ledger:9200)")
+	proxied := flag.String("proxied", "", "the same upstream through the proxy (defaults http://proxy:9000/payments/healthz, proxy:9100)")
+	account := flag.String("account", "acc-001", "grpc: the account LedgerService/GetBalance reads (read-only, no side effect)")
 	rate := flag.Int("rate", 100, "requests per second on each path")
 	duration := flag.Duration("duration", 60*time.Second, "measurement length")
 	warmup := flag.Duration("warmup", 5*time.Second, "unrecorded warm-up before measuring")
@@ -58,8 +61,21 @@ func main() {
 	out := flag.String("out", "", "also write the JSON report to this file")
 	flag.Parse()
 
+	defaults := map[string][2]string{"http": {"http://payments:8082/healthz", "http://proxy:9000/payments/healthz"}, "grpc": {"ledger:9200", "proxy:9100"}}
+	def, ok := defaults[*protocol]
+	if !ok {
+		fmt.Fprintln(os.Stderr, "-protocol must be http or grpc")
+		os.Exit(2)
+	}
+	if *direct == "" {
+		*direct = def[0]
+	}
+	if *proxied == "" {
+		*proxied = def[1]
+	}
+
 	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: 64}}
-	get := func(url string, proxiedPath bool) sample {
+	getHTTP := func(url string, proxiedPath bool) sample {
 		req, _ := http.NewRequest("GET", url, nil)
 		if proxiedPath {
 			req.Header.Set("X-Run-Id", *runID)
@@ -80,6 +96,22 @@ func main() {
 		return sample{d: d}
 	}
 
+	probe := func(proxiedPath bool) sample {
+		if proxiedPath {
+			return getHTTP(*proxied, true)
+		}
+		return getHTTP(*direct, false)
+	}
+	if *protocol == "grpc" {
+		g, err := newGRPCProbe(*direct, *proxied, *account, *runID)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		defer g.close()
+		probe = g.call
+	}
+
 	run := func(length time.Duration) (d, p []sample) {
 		var mu sync.Mutex
 		var wg sync.WaitGroup
@@ -93,8 +125,8 @@ func main() {
 				return d, p
 			case <-tick.C:
 				wg.Add(2)
-				go func() { defer wg.Done(); s := get(*direct, false); mu.Lock(); d = append(d, s); mu.Unlock() }()
-				go func() { defer wg.Done(); s := get(*proxied, true); mu.Lock(); p = append(p, s); mu.Unlock() }()
+				go func() { defer wg.Done(); s := probe(false); mu.Lock(); d = append(d, s); mu.Unlock() }()
+				go func() { defer wg.Done(); s := probe(true); mu.Lock(); p = append(p, s); mu.Unlock() }()
 			}
 		}
 	}
@@ -104,7 +136,7 @@ func main() {
 	d, p := run(*duration)
 
 	r := Report{
-		StartedAt: started.UTC().Format(time.RFC3339), Rate: *rate, Duration: duration.String(),
+		Protocol: *protocol, StartedAt: started.UTC().Format(time.RFC3339), Rate: *rate, Duration: duration.String(),
 		Direct: summarize(d), Proxied: summarize(p), DirectURL: *direct, ProxiedURL: *proxied, RunID: *runID,
 		TargetMs: 20,
 		Machine: Machine{GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, NumCPU: runtime.NumCPU(),

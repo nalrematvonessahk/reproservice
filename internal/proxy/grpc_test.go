@@ -17,6 +17,9 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
+	"reproservice/internal/control"
+	controlv1 "reproservice/internal/gen/reproservice/control/v1"
+	"reproservice/internal/platform/metrics"
 	"reproservice/internal/schema"
 )
 
@@ -335,5 +338,73 @@ func TestControl_ActivateRejectsProtocolMismatch(t *testing.T) {
 	if err := activateRPC(t, c, g.runID, schema.Intervention{ID: "f", Selector: ledgerSelector(),
 		Action: schema.Action{Type: schema.ActionGRPCError, GRPCCode: 14}}); err != nil {
 		t.Fatalf("grpc_error on the gRPC target was refused: %v", err)
+	}
+}
+
+// DescribeRoutes reports every HTTP and gRPC target with its protocol, so the
+// controller can apply the same rule as Activate when a scenario is imported.
+func TestControl_DescribeRoutesListsBothProtocols(t *testing.T) {
+	g := newGRPCHarness(t)
+	c := controlClient(t, g.harness)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	resp, err := c.DescribeRoutes(ctx, &controlv1.DescribeRoutesRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := control.RoutesFromPB(resp.GetRoutes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["ledger"] != schema.ProtocolGRPC {
+		t.Fatalf("ledger = %q, want grpc (routes %v)", got["ledger"], got)
+	}
+	if len(g.s.routes) == 0 {
+		t.Fatal("harness has no HTTP routes; the test would not cover them")
+	}
+	for name := range g.s.routes {
+		if got[name] != schema.ProtocolHTTP {
+			t.Fatalf("%s = %q, want http (routes %v)", name, got[name], got)
+		}
+	}
+	if len(got) != len(g.s.routes)+len(g.s.grpcRoutes) {
+		t.Fatalf("routes = %v, want exactly the HTTP and gRPC targets", got)
+	}
+}
+
+// The proxy's metrics follow the journal: an injected gRPC error is a fault/faulted
+// event for its target, a refused request is counted by its reason, and every request
+// gets one duration observation labelled with its protocol.
+func TestMetrics_FollowEventsAndRefusals(t *testing.T) {
+	g := newGRPCHarness(t)
+	reg := metrics.NewRegistry()
+	g.s.metrics = newProxyMetrics(reg)
+	g.activate(t, schema.Intervention{ID: "f", Selector: ledgerSelector(), Action: schema.Action{Type: schema.ActionGRPCError, GRPCCode: 14}})
+	if _, err := g.check(t); status.Code(err) != codes.Unavailable {
+		t.Fatalf("Check error = %v, want UNAVAILABLE", err)
+	}
+	g.waitEvents(t, 1)
+	if v := g.s.metrics.events.Value("ledger", "fault", "faulted"); v != 1 {
+		t.Fatalf("fault/faulted events for ledger = %v, want 1", v)
+	}
+
+	if err := g.s.run.deactivate(g.runID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.check(t); status.Code(err) != codes.Unavailable {
+		t.Fatalf("Check after the run ended = %v, want UNAVAILABLE", err)
+	}
+	if v := g.s.metrics.refused.Value("RUN_NOT_ADMITTING"); v != 1 {
+		t.Fatalf("refused RUN_NOT_ADMITTING = %v, want 1", v)
+	}
+	if n := g.s.metrics.seconds.Count("ledger", "grpc"); n != 2 {
+		t.Fatalf("duration observations = %d, want 2", n)
+	}
+	var b strings.Builder
+	if err := reg.Write(context.Background(), &b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), `reproservice_proxy_events_total{target="ledger",phase="fault",result="faulted"} 1`) {
+		t.Fatalf("exposition:\n%s", b.String())
 	}
 }
