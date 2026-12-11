@@ -1257,6 +1257,10 @@ main.content {
   background: var(--panel-2);
 }
 
+.runs-table .nowrap {
+  white-space: nowrap;
+}
+
 .runs-table .num {
   text-align: right;
   white-space: nowrap;

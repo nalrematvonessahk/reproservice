@@ -165,7 +165,7 @@ export default function Runs({ history, onOpenRun, onOpenServerRun, onLoad, load
               The controller's run list is unavailable ({source.reason}), so this shows the runs started from this browser.
             </p>
           ) : (
-            <p className="lede">Runs on this controller, newest first. Candidate runs of a reduction are not listed.</p>
+            <p className="lede">Runs on this controller, newest first. Candidate runs of a reduction are not listed; filters count the runs loaded so far.</p>
           )}
         </div>
         {history.length > 0 && (
@@ -236,7 +236,7 @@ export default function Runs({ history, onOpenRun, onOpenServerRun, onLoad, load
                       <td>
                         <OutcomeBadge state={r.state} outcome={r.outcome} />
                       </td>
-                      <td>{faults(r)}</td>
+                      <td className="nowrap">{faults(r)}</td>
                       <td className="num">
                         <code>{duration(r)}</code>
                       </td>
