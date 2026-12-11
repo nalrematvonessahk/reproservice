@@ -21,7 +21,7 @@ import (
 func controlClient(t *testing.T, h *harness) controlv1.ProxyControlServiceClient {
 	t.Helper()
 	conn := grpctest.Dial(t, func(gs *grpc.Server) {
-		controlv1.RegisterProxyControlServiceServer(gs, &controlServer{run: h.s.run})
+		controlv1.RegisterProxyControlServiceServer(gs, &controlServer{run: h.s.run, grpcTargets: h.s.grpcRoutes})
 	})
 	return controlv1.NewProxyControlServiceClient(conn)
 }

@@ -172,11 +172,13 @@ export interface components {
             attempt: number;
         };
         /** @enum {string} */
-        ActionType: "delay" | "http_error" | "drop_response_after_success";
+        ActionType: "delay" | "http_error" | "drop_response_after_success" | "grpc_error";
         Action: {
             type: components["schemas"]["ActionType"];
             delay_ms?: number;
             status_code?: number;
+            /** @description gRPC status code of a grpc_error action (FR15). */
+            grpc_code?: number;
         };
         Intervention: {
             id: string;
@@ -259,6 +261,8 @@ export interface components {
             phase: components["schemas"]["EventPhase"];
             result: components["schemas"]["EventResult"];
             status_code?: number;
+            /** @description gRPC status of a call on a gRPC route (FR15); absent for HTTP routes. */
+            grpc_status?: number;
             /** Format: date-time */
             created_at: string;
         };

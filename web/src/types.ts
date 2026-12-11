@@ -1,7 +1,7 @@
 // Mirrors internal/schema/*.go. Keep in sync with the Go structs — this is a thin
 // client for the real controller API, not an independent data model.
 
-export type ActionType = "delay" | "http_error" | "drop_response_after_success";
+export type ActionType = "delay" | "http_error" | "drop_response_after_success" | "grpc_error";
 
 export interface Selector {
   logical_operation: string;
@@ -16,6 +16,8 @@ export interface Action {
   type: ActionType;
   delay_ms?: number;
   status_code?: number;
+  // gRPC status code of a grpc_error action (FR15).
+  grpc_code?: number;
 }
 
 export interface Intervention {
@@ -92,6 +94,8 @@ export interface RunEvent {
   phase: EventPhase;
   result: EventResult;
   status_code?: number;
+  // gRPC status of a call on a gRPC route (FR15); absent for HTTP routes.
+  grpc_status?: number;
   created_at: string;
 }
 

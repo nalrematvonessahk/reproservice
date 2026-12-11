@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { Run, RunEvent, Scenario } from "../types";
 import { buildCauseChain } from "../chain";
+import { statusText } from "../grpc";
 import { runStart } from "../lanes";
 
 interface Props {
@@ -71,7 +72,7 @@ export default function DetailPane({ event, events, scenario, run, onSelect, she
             <dt>phase / result</dt>
             <dd>
               {event.phase} / {event.result}
-              {event.status_code ? ` (status ${event.status_code})` : ""}
+              {statusText(event) ? ` (status ${statusText(event)})` : ""}
             </dd>
             {event.action_id && (
               <>

@@ -316,3 +316,24 @@ func TestLoadConfig_GRPCOnlyStand(t *testing.T) {
 		t.Fatal("a proxy with no routes at all was accepted")
 	}
 }
+
+// FR15: Activate refuses an action that does not exist in its target's protocol, so
+// the run never starts with a fault the proxy would have to guess about.
+func TestControl_ActivateRejectsProtocolMismatch(t *testing.T) {
+	g := newGRPCHarness(t)
+	c := controlClient(t, g.harness)
+	httpSel := chargeSelector()
+
+	err := activateRPC(t, c, g.runID, schema.Intervention{ID: "f", Selector: httpSel,
+		Action: schema.Action{Type: schema.ActionGRPCError, GRPCCode: 14}})
+	wantReason(t, err, codes.InvalidArgument, "INVALID_INTERVENTION")
+
+	err = activateRPC(t, c, g.runID, schema.Intervention{ID: "f", Selector: ledgerSelector(),
+		Action: schema.Action{Type: schema.ActionHTTPError, StatusCode: 503}})
+	wantReason(t, err, codes.InvalidArgument, "INVALID_INTERVENTION")
+
+	if err := activateRPC(t, c, g.runID, schema.Intervention{ID: "f", Selector: ledgerSelector(),
+		Action: schema.Action{Type: schema.ActionGRPCError, GRPCCode: 14}}); err != nil {
+		t.Fatalf("grpc_error on the gRPC target was refused: %v", err)
+	}
+}
