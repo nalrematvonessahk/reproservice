@@ -977,3 +977,73 @@ Follow-up to the DEMO-80 entry above, at the user's request to decide the remain
 1. Still open: a person outside the team following `docs/QUICKSTART.md` (the task's acceptance criterion).
 2. The published web image has the API address `http://127.0.0.1:7000` built in; another controller port needs a local build of the UI.
 3. The demo services (orders, payments, inventory, booking, hotel) are not published; `scripts/quickstart.sh` builds them.
+
+## Update: 10 December 2026 — architecture v2 (control plane over gRPC, contracts, layout; NFR01, FR06, FR09, FR13, FR14)
+
+Branch `arch-contracts`, based on `main` at `84e7228`. The Go code moved to the `cmd/` + `internal/` layout. The controller↔proxy control plane (activate, settle, finish, abort, event ingest) now runs over gRPC with protobuf contracts in `proto/`. The REST API is described in `api/openapi/controller.v1.yaml`, and a test checks it against the route table. Design and decisions: `docs/17-architecture-v2.md` (ADR-006, ADR-007). The REST API, scenario format, data plane, oracle, reducer and SQL schemas/seed did not change. The seed hash is unchanged. Not reviewed by the team yet.
+
+### Environment
+Windows 11 Pro, Docker 29.9.3, Go 1.25 in the `golang:1.25` container, Node 22.22.0, buf 1.76.0, Redocly CLI 2. The stands were built from the branch working tree just before it was committed (edits after the build were limited to tests and docs). Main stand on `127.0.0.1:7000`, booking stand on `127.0.0.1:7200`. Commit `2417bfe`.
+
+### What was run
+- gofmt (CR-stripped) over all `.go` files → clean. `go vet ./...` and `go vet -tags=integration ./tests/...` → clean. `go test -count=1 ./...` → all packages ok.
+- `go test -race` on `internal/proxy` and `internal/controller/...` → ok.
+- DB tests with `REPRO_TEST_PG_DSN` against a disposable `postgres:16-alpine` (`internal/controller/store`, `internal/runner`, `internal/oracle`) → 38 PASS, 0 FAIL, 0 SKIP.
+- `buf lint` → clean. `buf generate` → no diff against the committed `internal/gen`. `redocly lint api/openapi/controller.v1.yaml` → valid.
+- `web`: `npm run typecheck` → ok (including the compile-time checks of the hand-written types against the generated OpenAPI types). `npm test` → 203 passed, 4 skipped. `npm run build` → ok. `npm run gen:api` → no diff.
+- `python scripts/validate_package.py` (in `python:3.12-alpine`) → OK.
+- Fresh `docker compose -f deploy/docker-compose.yml up -d --build` and the same for `deploy/docker-compose.booking.yml` → all services healthy. Logs are JSON. Seed hash `9298b7a3…` is unchanged.
+- `config/scenario.example.json` run → `COMPLETED ORIGINAL_FAILURE` ("payment_exactly_once violated: expected 1, actual 2"). The removed `POST /internal/runs/{id}/events` answers 404.
+- Integration suite (`integration.test.exe -test.v` built with `-tags=integration`) with `REPRO_CLI_BINARY`, `REPRO_BOOKING_CONTROLLER_URL=http://127.0.0.1:7200`, `REPRO_DISRUPTIVE=1` and `REPRO_CLI_DISRUPTIVE=1` → 30 top-level PASS, 0 FAIL, 0 SKIP (23 subtests PASS). This includes the new `TestControlPlane_PortsNotReachableFromHost` (NFR01: 7001 and 9001 are not reachable from the host) and `TestControlPlane_IngestRejectsUnknownRunAndMalformedEvent`. It also covers the controller restart mid-run, the stale request after the run ended, the FR13 hold cancel and the FR06 live timeout.
+
+### Found and fixed during the check
+| Severity | Finding | Fix and regression test |
+|---|---|---|
+| High | A path rewrite touched comments in `deploy/sql/seed.sql`, `testapp_schema.sql` and `booking/schema.sql`. This changed the seed hash (FR07), and the `tests/experiment` hash tests failed. | Reverted the three files. The hash tests pass, and the stand reports the old hash. |
+| Medium | The first version of `web/src/contract.ts` did not enforce anything (`true as Fits<…>`). | Rewritten as typed constants. A deliberately broken type was confirmed to fail `tsc`. It found `Scenario.schema_version` typed as `number` instead of `1`, which is now fixed in `web/src/types.ts`. |
+| Low | Integration helpers expected gRPC status names and readable `ErrorInfo`, but grpcurl prints numeric codes and base64 details. | `grpcCode` and `grpcReason` helpers. The three affected tests failed before the fix and pass after it. |
+
+### Limitations
+1. The GitHub Actions workflow `ci.yml` has not run yet. It will first run on the pull request. `buf breaking` is skipped when `main` has no `proto/` yet, as on this first PR.
+2. The CLI integration tests used a `reprocli` binary cross-compiled in the container (Go is not on the host). The `go build` path in `TestCLI_BuildProducesRunnableBinary` was exercised only through `REPRO_CLI_BINARY`.
+3. The controller and proxy still deploy together on one stand. ADR-006 explains why runs are not split into more services. This is a design choice, not a verified scalability property.
+4. gRPC fault injection into the system under test (approach C in `docs/17`) is not part of this change.
+
+## Update: 10 December 2026 — architecture v2, follow-up checks
+
+Follow-up to the entry above. It closes four gaps that entry left open. It also corrects one count in it.
+
+**Correction.** The entry above says the integration suite had "0 SKIP". That count was for top-level tests only. One subtest is skipped on every run on Windows: `TestCLI_FR14_ExitCodesAgainstStand/interrupt_exits_130_and_cancels_the_run`, because it "needs POSIX signals". So CLI exit code 130 (interrupt) was not checked on this machine.
+
+### What was run
+- Both stands were rebuilt with `up -d --build` from the committed tree at `d9ae2f9` (`git status` clean). The test binaries were cross-compiled again from the same tree. The full integration suite with `REPRO_CLI_BINARY`, `REPRO_BOOKING_CONTROLLER_URL`, `REPRO_DISRUPTIVE=1` and `REPRO_CLI_DISRUPTIVE=1` → 30 top-level PASS, 0 FAIL, 0 SKIP. Subtests: 23 PASS, 1 SKIP (the POSIX-signal subtest above).
+- Fresh `git clone` of `arch-contracts` (`d9ae2f9`) into a scratch directory, then `scripts/quickstart.sh` with `COMPOSE_PROJECT_NAME=repro-fresh REPRO_CONTROLLER_PORT=7100 REPRO_WEB_PORT=8180` → exit 0 in 28 s (Docker layer cache warm), `COMPLETED ORIGINAL_FAILURE`, minimal set `["fault-1"]`, `minimal`. The UI bundle on 8180 points at `http://127.0.0.1:7100`.
+- Web UI on that stand, in Chrome:
+  - Overview shows "Controller reachable".
+  - Loading the `double-payment-demo` example and starting a run shows "Original failure reproduced" ("payment_exactly_once violated: expected 1, actual 2"). There are 4 events in the table, and the dropped `fault-1` event links to its parent response event. These events reach the controller through the new gRPC ingest.
+  - Reduce with ddmin → 1 of 1 faults kept, 5 of 100 runs, confirmed, `stop_reason: minimal`.
+  - The stand was removed with `down -v`.
+- `deploy/templates/own-system`:
+  - `docker compose config -q` on the template as committed → valid.
+  - The template was copied to a scratch directory. `entry`/`dependency` were replaced by the booking images (`reproservice-booking-booking`, `reproservice-booking-hotel`) on port 8080. `stand/*` was filled from `deploy/booking/` (the workload URL was changed to `http://entry:8080/book`), with route `hotel` → `http://dependency:8080`. `REPRO_SOURCE` pointed at this checkout.
+  - `up -d --build` → `/healthz` 200 on `127.0.0.1:7300`. The proxy log shows `routes=["hotel"]` and `events_addr=controller:7001`.
+  - `config/booking/double-hold.json` was imported with `compose_profile` `own-system`, then run → `COMPLETED`, outcome `ORIGINAL_FAILURE`. ddmin → `["drop-hold"]`, confirmed, `one_minimal`, 9 runs, `stop_reason` `minimal`.
+  - Removed with `down -v`.
+
+### Limitations
+1. CLI exit code 130 (interrupt) is not verified on Windows. It needs a POSIX host. `ci.yml` does not run the integration suite.
+2. The GitHub Actions workflows `ci.yml` and `images.yml` have still not run.
+3. The quickstart time was measured with a warm Docker cache, as in the DEMO-80 entry.
+
+## Update: 11 December 2026 — architecture v2, first CI run
+
+Pull request #42 started the first run of `.github/workflows/ci.yml`.
+
+### What was run
+- CI on `5b716e2`: `go` and `web` passed. `contracts` failed at "generated code is up to date". The committed files in `internal/gen` had their imports reordered by a local `goimports` pass over all Go files, so they differed from what `buf generate` writes. The first entry above says `buf generate` gave no diff. That check was wrong: it was run after the `goimports` pass. The diff was import order only, with no change in behaviour.
+- Fix: ran `buf generate` again and committed its output unchanged (`7414be5`). After that, `go build ./...`, `go vet`, gofmt on `internal/gen`, and `go test` for `internal/control`, `internal/proxy` and `internal/controller` → ok.
+- CI on `7414be5` → `go`, `contracts` and `web` all passed. `buf breaking` was skipped as designed, because `main` has no `proto/` yet.
+
+### Limitations
+1. Code generated into `internal/gen` and `web/src/generated` must not be reformatted by hand or by `goimports`. The CI diff check now enforces this.
+2. `images.yml` has still not run with the new paths. It runs on a version tag.

@@ -157,7 +157,7 @@ func median(v []int64) float64 {
 }
 
 // candidatesSQL lists every execution of one reduction. Candidate run IDs are
-// "<parent run>-<reduction>-c<N>" (src/controller/orchestrator.go candidateExecutor);
+// "<parent run>-<reduction>-c<N>" (internal/controller/orchestrator.go candidateExecutor);
 // both IDs are validated with safeIDRe before being embedded.
 func candidatesSQL(parentRunID, reductionID string) (string, error) {
 	if !safeIDRe.MatchString(parentRunID) || !safeIDRe.MatchString(reductionID) {

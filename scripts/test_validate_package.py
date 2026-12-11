@@ -83,9 +83,9 @@ class ValidatorTests(unittest.TestCase):
         self.assertTrue(any('config/bad.json' in e for e in self.errors()))
 
     def test_excluded_directories_are_not_validated(self):
-        write(self.root, 'src/web/node_modules/pkg/tsconfig.json', '{ // comment\n}')
+        write(self.root, 'web/node_modules/pkg/tsconfig.json', '{ // comment\n}')
         write(self.root, 'tests/experiment/out/debug/x.json', '{')
-        write(self.root, 'src/web/node_modules/pkg/bad.yml', 'a: [\n')
+        write(self.root, 'web/node_modules/pkg/bad.yml', 'a: [\n')
         self.assertEqual(self.errors(), [])
 
     def test_results_header_must_match(self):

@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"reproservice/src/oracle"
+	"reproservice/internal/oracle"
 )
 
 // The six evaluation scenarios of tests/EVALUATION.md (S1 is the NFR03 scenario). This

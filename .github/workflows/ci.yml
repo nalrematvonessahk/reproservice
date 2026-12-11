@@ -1,0 +1,84 @@
+# Checks every pull request and every push to main (docs/17-architecture-v2.md §10).
+# Integration tests need the Docker Compose stand and run locally (tests/integration).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - name: gofmt
+        run: |
+          out=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$out" ]; then echo "not gofmt-formatted:"; echo "$out"; exit 1; fi
+      - name: go vet
+        run: |
+          go vet ./...
+          go vet -tags=integration ./tests/...
+      - name: unit tests
+        run: go test ./...
+      - name: race (proxy, controller)
+        run: go test -race ./internal/proxy/ ./internal/controller/...
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: bufbuild/buf-action@v1
+        with:
+          version: 1.76.0
+          setup_only: true
+      - name: buf lint
+        run: buf lint
+      - name: generated code is up to date
+        run: |
+          buf generate
+          git diff --exit-code -- internal/gen
+      - name: buf breaking (against main)
+        run: |
+          if git cat-file -e origin/main:buf.yaml 2>/dev/null; then
+            buf breaking --against '.git#branch=origin/main'
+          else
+            echo "main has no protobuf module yet; nothing to compare"
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: OpenAPI lint
+        run: npx -y @redocly/cli@2 lint api/openapi/controller.v1.yaml
+      - name: generated TypeScript types are up to date
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run gen:api
+          git diff --exit-code -- src/generated
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

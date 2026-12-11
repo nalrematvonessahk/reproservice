@@ -1,13 +1,13 @@
-# Web UI (src/web): built once, served as static files by nginx.
+# Web UI (web/): built once, served as static files by nginx.
 # The browser on the host talks to the controller directly, so the controller address
 # is baked into the bundle at build time (VITE_API_BASE); the web container itself
 # needs no access to the stand.
 # Build with: docker build -f deploy/Dockerfile.web -t reproservice-web .
 FROM node:20-alpine AS build
 WORKDIR /web
-COPY src/web/package.json src/web/package-lock.json ./
+COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY src/web ./
+COPY web ./
 ARG VITE_API_BASE=http://127.0.0.1:7000
 ENV VITE_API_BASE=$VITE_API_BASE
 RUN npm run build

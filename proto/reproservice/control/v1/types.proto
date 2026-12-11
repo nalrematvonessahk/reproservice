@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+// Package reproservice.control.v1 is the internal control plane between the controller
+// and the proxy (docs/17-architecture-v2.md, ADR-007). The JSON scenario and run formats
+// (internal/schema, schema_version=1) stay the public contract; these messages mirror the
+// parts of them that cross the controller/proxy process boundary.
+package reproservice.control.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Selector is the stable replay key of one HTTP interaction (ADR-002). A random trace id
+// is intentionally not part of it.
+message Selector {
+  string logical_operation = 1;
+  string source = 2;
+  string target = 3;
+  string method = 4;
+  string normalized_path = 5;
+  // 1-based, set deterministically by the test driver.
+  int32 attempt = 6;
+}
+
+// ActionType is the closed list of fault actions (ADR-004): no arbitrary payloads.
+enum ActionType {
+  ACTION_TYPE_UNSPECIFIED = 0;
+  // Hold the request for delay_ms, then forward it (FR04).
+  ACTION_TYPE_DELAY = 1;
+  // Answer status_code without calling upstream (FR04).
+  ACTION_TYPE_HTTP_ERROR = 2;
+  // Complete the upstream call, record it, then close the caller's connection (FR05).
+  ACTION_TYPE_DROP_RESPONSE_AFTER_SUCCESS = 3;
+}
+
+message Action {
+  ActionType type = 1;
+  int32 delay_ms = 2;
+  int32 status_code = 3;
+}
+
+// Intervention is one fault bound to one selector, optionally ordered after others (FR13).
+message Intervention {
+  string id = 1;
+  Selector selector = 2;
+  Action action = 3;
+  repeated string depends_on = 4;
+}
+
+enum EventPhase {
+  EVENT_PHASE_UNSPECIFIED = 0;
+  EVENT_PHASE_REQUEST = 1;
+  EVENT_PHASE_RESPONSE = 2;
+  EVENT_PHASE_FAULT = 3;
+}
+
+enum EventResult {
+  EVENT_RESULT_UNSPECIFIED = 0;
+  EVENT_RESULT_FORWARDED = 1;
+  EVENT_RESULT_FAULTED = 2;
+  EVENT_RESULT_DROPPED = 3;
+  // Matched an intervention whose predecessor did not execute in time; released
+  // without the fault (FR13).
+  EVENT_RESULT_HELD = 4;
+}
+
+// Event is one append-only journal record. It has no header or body fields by
+// construction, so secrets cannot reach the journal (NFR02).
+message Event {
+  string event_id = 1;
+  string run_id = 2;
+  string logical_operation = 3;
+  string source = 4;
+  string target = 5;
+  string method = 6;
+  string normalized_path = 7;
+  int32 attempt = 8;
+  string parent_event_id = 9;
+  int64 monotonic_offset_ms = 10;
+  string action_id = 11;
+  EventPhase phase = 12;
+  EventResult result = 13;
+  int32 status_code = 14;
+  google.protobuf.Timestamp created_at = 15;
+}

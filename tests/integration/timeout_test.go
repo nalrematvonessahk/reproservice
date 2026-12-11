@@ -31,9 +31,6 @@ package integration
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"fmt"
-	"net/http"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -403,19 +400,8 @@ func TestFR06_LiveTimeout(t *testing.T) {
 			t.Fatalf("%s rows of the timed-out run = %s, want %s", tbl, n, want)
 		}
 	}
-	late, _ := json.Marshal(map[string]any{"event_id": fmt.Sprintf("late-%d", time.Now().UnixNano()), "run_id": runID,
-		"logical_operation": "fr06-live-timeout", "source": "orders", "target": "payments", "method": "POST",
-		"normalized_path": "/charge", "attempt": 1, "monotonic_offset_ms": 1, "phase": "response", "result": "forwarded"})
-	resp, err := http.Post(base+"/internal/runs/"+runID+"/events", "application/json", bytes.NewReader(late))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var lateBody map[string]any
-	json.NewDecoder(resp.Body).Decode(&lateBody)
-	resp.Body.Close()
-	if resp.StatusCode != 409 || !strings.Contains(fmt.Sprint(lateBody), "RUN_FINALIZED") {
-		t.Fatalf("late event for the timed-out run: %d %v, want 409 RUN_FINALIZED", resp.StatusCode, lateBody)
-	}
+	out, ok := recordEventInStand(t, staleEvent(runID, "fr06-live-timeout"))
+	wantRunFinalized(t, out, ok)
 	if evAfter := events(); evAfter != evBefore {
 		t.Fatalf("events of the finalized run changed from %s to %s", evBefore, evAfter)
 	}

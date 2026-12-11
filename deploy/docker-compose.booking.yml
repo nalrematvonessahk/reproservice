@@ -57,7 +57,7 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.go-service
       args:
-        SERVICE_PATH: src/services/hotel
+        SERVICE_PATH: demo/services/hotel
         SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/booking?sslmode=disable
@@ -72,7 +72,7 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.go-service
       args:
-        SERVICE_PATH: src/services/booking
+        SERVICE_PATH: demo/services/booking
         SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/booking?sslmode=disable
@@ -89,11 +89,12 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.go-service
       args:
-        SERVICE_PATH: src/proxy
+        SERVICE_PATH: cmd/proxy
         SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       ROUTES: "hotel=http://hotel:8092"
-      CONTROLLER_INTERNAL_URL: "http://controller:7000"
+      CONTROLLER_EVENTS_ADDR: "controller:7001"
+      CONTROL_ADDR: ":9001"
       LISTEN_ADDR: ":9000"
     depends_on: [hotel]
     networks: [booking-net]
@@ -103,7 +104,7 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.go-service
       args:
-        SERVICE_PATH: src/controller
+        SERVICE_PATH: cmd/controller
         SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       METADATA_DATABASE_URL: postgres://reproservice:reproservice@postgres-meta:5432/reproservice_meta?sslmode=disable
@@ -113,7 +114,8 @@ services:
       RESET_PROFILE: "/stand/reset-profile.json"
       WORKLOAD_PROFILE: "/stand/workload.json"
       ORACLE_CATALOG: "/stand/oracle-catalog.json"
-      PROXY_ADMIN_URL: "http://proxy:9000"
+      PROXY_CONTROL_ADDR: "proxy:9001"
+      EVENTS_ADDR: ":7001"
       LISTEN_ADDR: ":7000"
       STAND_PROFILE: "booking-demo"
       STAND_IMAGE_DIGESTS: ${STAND_IMAGE_DIGESTS:-}

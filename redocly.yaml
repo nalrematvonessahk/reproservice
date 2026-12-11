@@ -1,0 +1,7 @@
+# OpenAPI lint configuration (CI: redocly lint api/openapi/controller.v1.yaml).
+extends:
+  - recommended
+rules:
+  # GET /api/runs/{id}/events answers an empty page for a run without events; it has no
+  # client error to document.
+  operation-4xx-response: off

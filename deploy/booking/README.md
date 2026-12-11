@@ -6,8 +6,8 @@ the first demo; everything specific to booking is configuration.
 
 ## System
 
-- `booking` (`src/services/booking`, port 8091): `POST /book {booking_id, logical_operation, run_id, room}` records a booking, asks hotel for a quote, then holds the room. Both calls go through the proxy (`/hotel/quote`, `/hotel/hold`) with the selector headers, and each is retried once, without jitter, on a transport failure or a 5xx answer.
-- `hotel` (`src/services/hotel`, port 8092): `POST /quote` reads the static `rooms` table; `POST /hold` inserts a hold and does **not** deduplicate. A lost hold response that booking retries holds the room twice for one booking: the bug the demo reproduces.
+- `booking` (`demo/services/booking`, port 8091): `POST /book {booking_id, logical_operation, run_id, room}` records a booking, asks hotel for a quote, then holds the room. Both calls go through the proxy (`/hotel/quote`, `/hotel/hold`) with the selector headers, and each is retried once, without jitter, on a transport failure or a 5xx answer.
+- `hotel` (`demo/services/hotel`, port 8092): `POST /quote` reads the static `rooms` table; `POST /hold` inserts a hold and does **not** deduplicate. A lost hold response that booking retries holds the room twice for one booking: the bug the demo reproduces.
 - Database `booking`: `rooms` (static reference data from `schema.sql`, never written by a run), `bookings` and `room_holds` (owned by the platform).
 
 ## Stand profile

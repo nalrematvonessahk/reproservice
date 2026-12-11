@@ -26,10 +26,10 @@ jobs:
         include:
           - name: controller
             dockerfile: deploy/Dockerfile.go-service
-            service_path: src/controller
+            service_path: cmd/controller
           - name: proxy
             dockerfile: deploy/Dockerfile.go-service
-            service_path: src/proxy
+            service_path: cmd/proxy
           - name: web
             dockerfile: deploy/Dockerfile.web
             service_path: ""

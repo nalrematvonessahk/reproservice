@@ -124,7 +124,7 @@ curl -s -X POST http://127.0.0.1:7300/api/scenarios -H 'Content-Type: applicatio
 Edit `stand/scenario.json` first: its selector names your source, target, method, path
 and attempt, and its `invariant_id` one from your catalog. Then start runs and reductions
 as in section 2 (`POST /api/runs`, `POST /api/runs/<id>/reduce`), or from CI with
-`reprocli` (`src/cli/README.md`).
+`reprocli` (`internal/cli/README.md`).
 
 **If the controller does not start**, `docker compose logs controller` names the problem:
 an invalid profile, catalog or workload is refused with the exact field; a table in the

@@ -51,7 +51,7 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.go-service
       args:
-        SERVICE_PATH: src/services/payments
+        SERVICE_PATH: demo/services/payments
         SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/testapp?sslmode=disable
@@ -66,7 +66,7 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.go-service
       args:
-        SERVICE_PATH: src/services/inventory
+        SERVICE_PATH: demo/services/inventory
         SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/testapp?sslmode=disable
@@ -81,7 +81,7 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.go-service
       args:
-        SERVICE_PATH: src/services/orders
+        SERVICE_PATH: demo/services/orders
         SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/testapp?sslmode=disable
@@ -98,11 +98,12 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.go-service
       args:
-        SERVICE_PATH: src/proxy
+        SERVICE_PATH: cmd/proxy
         SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       ROUTES: "payments=http://payments:8082,inventory=http://inventory:8083"
-      CONTROLLER_INTERNAL_URL: "http://controller:7000"
+      CONTROLLER_EVENTS_ADDR: "controller:7001"
+      CONTROL_ADDR: ":9001"
       LISTEN_ADDR: ":9000"
     depends_on: [payments, inventory]
     networks: [repro-net]
@@ -112,14 +113,15 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.go-service
       args:
-        SERVICE_PATH: src/controller
+        SERVICE_PATH: cmd/controller
         SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     environment:
       METADATA_DATABASE_URL: postgres://reproservice:reproservice@postgres-meta:5432/reproservice_meta?sslmode=disable
       TESTAPP_DATABASE_URL: postgres://reproservice:reproservice@postgres-testapp:5432/testapp?sslmode=disable
       HEALTH_URLS: "http://orders:8081/healthz,http://payments:8082/healthz,http://inventory:8083/healthz,http://proxy:9000/healthz"
       SEED_SQL_PATH: "/deploy/sql/seed.sql"
-      PROXY_ADMIN_URL: "http://proxy:9000"
+      PROXY_CONTROL_ADDR: "proxy:9001"
+      EVENTS_ADDR: ":7001"
       ORDERS_URL: "http://orders:8081"
       LISTEN_ADDR: ":7000"
       # FR07: what this stand is. scripts/stand-up.sh fills STAND_IMAGE_DIGESTS with
