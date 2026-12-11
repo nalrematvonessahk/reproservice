@@ -129,6 +129,10 @@ class ValidatorTests(unittest.TestCase):
         write(self.root, 'deploy/x.yml', 'a:\n  - b\n')
         self.assertEqual(self.errors(), [])
 
+    def test_compose_merge_tags_are_valid_yaml(self):
+        write(self.root, 'deploy/x.yml', 'services:\n  c:\n    ports: !override ["127.0.0.1:7100:7000"]\n    environment: !reset {}\n')
+        self.assertEqual(self.errors(), [])
+
     def test_empty_results_with_campaign_evidence_is_rejected(self):
         write(self.root, 'tests/results.csv', ','.join(vp.RESULTS_HEADER) + '\n')
         self.assertTrue(any('not the projection' in e for e in self.errors()))
