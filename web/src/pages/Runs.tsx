@@ -1,7 +1,11 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { History, Trash2, Upload } from "lucide-react";
 import { clearHistory, timeAgo } from "../history";
 import type { HistoryEntry } from "../history";
+import { describeError, listRuns } from "../api";
+import type { ListRunsResponse } from "../api";
+import type { Outcome, Run, RunState } from "../types";
+import { isTerminalState } from "../types";
 import { badgeForRun } from "../components/StatusBadge";
 import { EmptyState, KeptBar, OutcomeBadge } from "../components/Bits";
 import ConfirmDialog from "../components/Dialog";
@@ -10,13 +14,68 @@ import { showToast } from "../toast";
 interface Props {
   history: HistoryEntry[];
   onOpenRun: (e: HistoryEntry) => void;
+  // Opens a run this browser has no record of; the caller fetches its scenario version.
+  onOpenServerRun?: (r: Run) => void;
   onLoad: () => void;
+  // The controller's run list; replaced in tests.
+  loadPage?: (after?: string) => Promise<ListRunsResponse>;
 }
 
 type Filter = "all" | "breach" | "pass" | "other" | "rest";
 
-function bucket(e: HistoryEntry): Filter {
-  const tone = badgeForRun(e.state, e.outcome).tone;
+// One table row: the controller's run, plus what this browser recorded about it
+// (invariant, faults offered, reduction result), when it has a record.
+interface Row {
+  run_id: string;
+  scenario_id: string;
+  invariant_id?: string;
+  state: RunState;
+  outcome?: Outcome;
+  active: number;
+  faults_total?: number;
+  kept?: number;
+  duration_ms?: number;
+  started_at: string;
+  local?: HistoryEntry;
+  server?: Run;
+}
+
+function fromHistory(e: HistoryEntry): Row {
+  return {
+    run_id: e.run_id,
+    scenario_id: e.scenario_id,
+    invariant_id: e.invariant_id,
+    state: e.state,
+    outcome: e.outcome,
+    active: e.active_ids.length,
+    faults_total: e.faults_total,
+    kept: e.kept_ids?.length,
+    duration_ms: e.duration_ms,
+    started_at: e.started_at,
+    local: e,
+  };
+}
+
+function fromServer(r: Run, local?: HistoryEntry): Row {
+  const elapsed = Date.parse(r.updated_at) - Date.parse(r.created_at);
+  return {
+    run_id: r.run_id,
+    scenario_id: r.scenario_id,
+    invariant_id: local?.invariant_id,
+    state: r.state,
+    outcome: r.outcome,
+    active: r.active_intervention_ids.length,
+    faults_total: local?.faults_total,
+    kept: local?.kept_ids?.length,
+    duration_ms: local?.duration_ms ?? (isTerminalState(r.state) && elapsed >= 0 ? elapsed : undefined),
+    started_at: r.created_at,
+    local,
+    server: r,
+  };
+}
+
+function bucket(r: Row): Filter {
+  const tone = badgeForRun(r.state, r.outcome).tone;
   if (tone === "tone-original-failure") return "breach";
   if (tone === "tone-pass") return "pass";
   if (tone === "tone-other-failure") return "other";
@@ -31,23 +90,83 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "rest", label: "Timeout, cancelled, infra" },
 ];
 
-function duration(e: HistoryEntry) {
-  if (e.duration_ms === undefined) return "";
-  return e.duration_ms < 1000 ? `${Math.round(e.duration_ms)} ms` : `${(e.duration_ms / 1000).toFixed(1)} s`;
+function duration(r: Row) {
+  if (r.duration_ms === undefined) return "";
+  return r.duration_ms < 1000 ? `${Math.round(r.duration_ms)} ms` : `${(r.duration_ms / 1000).toFixed(1)} s`;
 }
 
-export default function Runs({ history, onOpenRun, onLoad }: Props) {
+function faults(r: Row) {
+  if (r.kept !== undefined) {
+    return (
+      <span className="kept-cell">
+        <KeptBar kept={r.kept} total={r.active} />
+        {r.kept} of {r.active} kept
+      </span>
+    );
+  }
+  return r.faults_total !== undefined ? `${r.active} of ${r.faults_total} active` : `${r.active} active`;
+}
+
+type Source = { kind: "loading" } | { kind: "controller"; runs: Run[]; next: string } | { kind: "browser"; reason: string };
+
+const defaultLoad = (after?: string) => listRuns({ after });
+
+export default function Runs({ history, onOpenRun, onOpenServerRun, onLoad, loadPage = defaultLoad }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [confirming, setConfirming] = useState(false);
-  const counts = Object.fromEntries(FILTERS.map((f) => [f.key, f.key === "all" ? history.length : history.filter((e) => bucket(e) === f.key).length]));
-  const visible = filter === "all" ? history : history.filter((e) => bucket(e) === filter);
+  const [source, setSource] = useState<Source>({ kind: "loading" });
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    loadPage()
+      .then((p) => live && setSource({ kind: "controller", runs: p.runs, next: p.next_cursor }))
+      .catch((e) => live && setSource({ kind: "browser", reason: describeError(e).message }));
+    return () => {
+      live = false;
+    };
+  }, [loadPage]);
+
+  async function loadMore() {
+    if (source.kind !== "controller" || !source.next) return;
+    setLoadingMore(true);
+    try {
+      const p = await loadPage(source.next);
+      setSource({ kind: "controller", runs: [...source.runs, ...p.runs], next: p.next_cursor });
+    } catch (e) {
+      showToast("error", "Could not load more runs", describeError(e).message);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  const rows = useMemo(() => {
+    if (source.kind !== "controller") return history.map(fromHistory);
+    const byId = new Map(history.map((e) => [e.run_id, e]));
+    return source.runs.map((r) => fromServer(r, byId.get(r.run_id)));
+  }, [source, history]);
+
+  const counts = Object.fromEntries(FILTERS.map((f) => [f.key, f.key === "all" ? rows.length : rows.filter((r) => bucket(r) === f.key).length]));
+  const visible = filter === "all" ? rows : rows.filter((r) => bucket(r) === filter);
+  const fromController = source.kind === "controller";
+
+  function open(r: Row) {
+    if (r.local) onOpenRun(r.local);
+    else if (r.server && onOpenServerRun) onOpenServerRun(r.server);
+  }
 
   return (
     <div className="page">
       <div className="page-head with-action">
         <div>
           <h2 className="page-title">Runs</h2>
-          <p className="lede">Runs started from this browser. The controller has no run list yet, so runs started elsewhere do not appear here.</p>
+          {source.kind === "browser" ? (
+            <p className="lede" role="status">
+              The controller's run list is unavailable ({source.reason}), so this shows the runs started from this browser.
+            </p>
+          ) : (
+            <p className="lede">Runs on this controller, newest first. Candidate runs of a reduction are not listed.</p>
+          )}
         </div>
         {history.length > 0 && (
           <button className="secondary" onClick={() => setConfirming(true)}>
@@ -57,10 +176,14 @@ export default function Runs({ history, onOpenRun, onLoad }: Props) {
         )}
       </div>
 
-      {history.length === 0 ? (
+      {source.kind === "loading" && rows.length === 0 ? (
+        <p className="muted" role="status">
+          Loading runs…
+        </p>
+      ) : rows.length === 0 ? (
         <EmptyState
           icon={<History size={18} />}
-          title="No runs in this browser"
+          title={fromController ? "No runs on this controller" : "No runs in this browser"}
           action={
             <button onClick={onLoad}>
               <Upload size={14} aria-hidden />
@@ -80,7 +203,7 @@ export default function Runs({ history, onOpenRun, onLoad }: Props) {
             ))}
           </div>
           {visible.length === 0 ? (
-            <p className="muted">No run has this outcome.</p>
+            <p className="muted">No loaded run has this outcome.</p>
           ) : (
             <div className="table-wrap">
               <table className="runs-table">
@@ -99,39 +222,35 @@ export default function Runs({ history, onOpenRun, onLoad }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((e) => (
-                    <tr key={e.run_id}>
+                  {visible.map((r) => (
+                    <tr key={r.run_id}>
                       <td>
-                        <button className="link-cell" onClick={() => onOpenRun(e)} aria-label={`Open run ${e.run_id}`}>
-                          <code>{e.run_id}</code>
+                        <button className="link-cell" onClick={() => open(r)} aria-label={`Open run ${r.run_id}`}>
+                          <code>{r.run_id}</code>
                         </button>
                       </td>
                       <td>
-                        <code className="cell-strong">{e.scenario_id}</code>
-                        <span className="cell-sub">{e.invariant_id}</span>
+                        <code className="cell-strong">{r.scenario_id}</code>
+                        {r.invariant_id && <span className="cell-sub">{r.invariant_id}</span>}
                       </td>
                       <td>
-                        <OutcomeBadge state={e.state} outcome={e.outcome} />
+                        <OutcomeBadge state={r.state} outcome={r.outcome} />
                       </td>
-                      <td>
-                        {e.kept_ids ? (
-                          <span className="kept-cell">
-                            <KeptBar kept={e.kept_ids.length} total={e.active_ids.length} />
-                            {e.kept_ids.length} of {e.active_ids.length} kept
-                          </span>
-                        ) : (
-                          `${e.active_ids.length} of ${e.faults_total} active`
-                        )}
-                      </td>
+                      <td>{faults(r)}</td>
                       <td className="num">
-                        <code>{duration(e)}</code>
+                        <code>{duration(r)}</code>
                       </td>
-                      <td className="num muted">{timeAgo(e.started_at)}</td>
+                      <td className="num muted">{timeAgo(r.started_at)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+          )}
+          {source.kind === "controller" && source.next && (
+            <button className="secondary load-more" onClick={loadMore} disabled={loadingMore}>
+              {loadingMore ? "Loading…" : "Load more runs"}
+            </button>
           )}
         </>
       )}
@@ -149,7 +268,7 @@ export default function Runs({ history, onOpenRun, onLoad }: Props) {
             setConfirming(false);
           }}
         >
-          This only forgets the list in this browser. Runs, events and reductions stay in the controller.
+          This only forgets what this browser recorded about runs: invariants, offered faults and reduction results. Runs, events and reductions stay in the controller.
         </ConfirmDialog>
       )}
     </div>

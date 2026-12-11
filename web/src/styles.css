@@ -1222,6 +1222,10 @@ main.content {
   overflow-x: auto;
 }
 
+.load-more {
+  margin-top: var(--s3);
+}
+
 .runs-table {
   width: 100%;
   border-collapse: collapse;

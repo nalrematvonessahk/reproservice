@@ -61,9 +61,9 @@ func (s *Store) GetScenarioVersion(ctx context.Context, versionID string) (*sche
 func (s *Store) CreateRun(ctx context.Context, run *schema.Run) (existed bool, err error) {
 	activeIDs, _ := json.Marshal(run.ActiveIDs)
 	_, err = s.pool.Exec(ctx,
-		`INSERT INTO runs (run_id, scenario_id, version_id, idempotency_key, state, active_intervention_ids)
-		 VALUES ($1,$2,$3,$4,$5,$6)`,
-		run.RunID, run.ScenarioID, run.VersionID, run.IdempotencyKey, run.State, activeIDs)
+		`INSERT INTO runs (run_id, scenario_id, version_id, idempotency_key, state, active_intervention_ids, reduction_id)
+		 VALUES ($1,$2,$3,$4,$5,$6,NULLIF($7,''))`,
+		run.RunID, run.ScenarioID, run.VersionID, run.IdempotencyKey, run.State, activeIDs, run.ReductionID)
 	if err == nil {
 		return false, nil
 	}
@@ -77,22 +77,92 @@ func (s *Store) CreateRun(ctx context.Context, run *schema.Run) (existed bool, e
 
 func (s *Store) GetRunByIdempotencyKey(ctx context.Context, scenarioID, key string) (*schema.Run, error) {
 	row := s.pool.QueryRow(ctx,
-		`SELECT run_id, scenario_id, version_id, idempotency_key, state, coalesce(outcome,''), coalesce(stop_reason,''), active_intervention_ids, created_at, updated_at
+		`SELECT `+runColumns+`
 		 FROM runs WHERE scenario_id=$1 AND idempotency_key=$2`, scenarioID, key)
 	return scanRun(row)
 }
 
 func (s *Store) GetRun(ctx context.Context, runID string) (*schema.Run, error) {
 	row := s.pool.QueryRow(ctx,
-		`SELECT run_id, scenario_id, version_id, idempotency_key, state, coalesce(outcome,''), coalesce(stop_reason,''), active_intervention_ids, created_at, updated_at
+		`SELECT `+runColumns+`
 		 FROM runs WHERE run_id=$1`, runID)
 	return scanRun(row)
+}
+
+// runColumns is the column list scanRun expects, in its order.
+const runColumns = `run_id, scenario_id, version_id, idempotency_key, state, coalesce(outcome,''), coalesce(stop_reason,''), active_intervention_ids, created_at, updated_at, coalesce(reduction_id,'')`
+
+// runsReductionDDL marks the runs a reduction made for its candidates, so the run list
+// can tell them from the runs an engineer started. Tables created before the column
+// existed are backfilled from candidates (candidate_id is the candidate run's ID).
+// metadata_schema.sql has the column and the index for fresh volumes.
+const runsReductionDDL = `
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS reduction_id TEXT;
+UPDATE runs r SET reduction_id = c.reduction_id
+  FROM candidates c
+ WHERE c.candidate_id = r.run_id AND r.reduction_id IS NULL;
+CREATE INDEX IF NOT EXISTS idx_runs_listing ON runs (created_at DESC, run_id DESC)`
+
+// MaxListRuns caps one page of ListRuns.
+const MaxListRuns = 200
+
+// RunFilter selects a page of runs, newest first.
+type RunFilter struct {
+	// ReductionID lists that reduction's candidate runs; empty lists the runs an
+	// engineer started (reduction_id IS NULL).
+	ReductionID string
+	// ScenarioID, if set, keeps only runs of that scenario.
+	ScenarioID string
+	// After is the run_id of the last run of the previous page; empty starts at the
+	// newest. A run_id that does not exist gives ErrNotFound.
+	After string
+	// Limit is 1..MaxListRuns.
+	Limit int
+}
+
+// ListRuns returns one page of runs ordered by (created_at, run_id) descending. The
+// order is total, so paging with After neither skips nor repeats a run when several
+// runs share a timestamp.
+func (s *Store) ListRuns(ctx context.Context, f RunFilter) ([]schema.Run, error) {
+	if f.Limit < 1 || f.Limit > MaxListRuns {
+		return nil, fmt.Errorf("store: list runs: limit %d outside 1..%d", f.Limit, MaxListRuns)
+	}
+	var afterAt time.Time
+	if f.After != "" {
+		err := s.pool.QueryRow(ctx, `SELECT created_at FROM runs WHERE run_id=$1`, f.After).Scan(&afterAt)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	rows, err := s.pool.Query(ctx, `SELECT `+runColumns+`
+		 FROM runs
+		 WHERE (($1 = '' AND reduction_id IS NULL) OR reduction_id = $1)
+		   AND ($2 = '' OR scenario_id = $2)
+		   AND ($3 = '' OR (created_at, run_id) < ($4::timestamptz, $3::text))
+		 ORDER BY created_at DESC, run_id DESC
+		 LIMIT $5`, f.ReductionID, f.ScenarioID, f.After, afterAt, f.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []schema.Run{}
+	for rows.Next() {
+		r, err := scanRun(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *r)
+	}
+	return out, rows.Err()
 }
 
 func scanRun(row pgx.Row) (*schema.Run, error) {
 	var r schema.Run
 	var activeIDs []byte
-	err := row.Scan(&r.RunID, &r.ScenarioID, &r.VersionID, &r.IdempotencyKey, &r.State, &r.Outcome, &r.StopReason, &activeIDs, &r.CreatedAt, &r.UpdatedAt)
+	err := row.Scan(&r.RunID, &r.ScenarioID, &r.VersionID, &r.IdempotencyKey, &r.State, &r.Outcome, &r.StopReason, &activeIDs, &r.CreatedAt, &r.UpdatedAt, &r.ReductionID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -259,7 +329,7 @@ CREATE TABLE IF NOT EXISTS reductions (
 const eventsGRPCStatusDDL = `ALTER TABLE events ADD COLUMN IF NOT EXISTS grpc_status INTEGER`
 
 func (s *Store) EnsureSchema(ctx context.Context) error {
-	for _, ddl := range []string{reductionsDDL, eventsGRPCStatusDDL} {
+	for _, ddl := range []string{reductionsDDL, eventsGRPCStatusDDL, runsReductionDDL} {
 		if _, err := s.pool.Exec(ctx, ddl); err != nil {
 			return err
 		}

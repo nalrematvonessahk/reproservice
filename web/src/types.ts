@@ -74,6 +74,8 @@ export interface Run {
   active_intervention_ids: string[];
   created_at: string;
   updated_at: string;
+  // Set on the runs a reduction made for its candidates.
+  reduction_id?: string;
 }
 
 export type EventPhase = "request" | "response" | "fault";

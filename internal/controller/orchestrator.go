@@ -591,6 +591,7 @@ func (c *candidateExecutor) Execute(ctx context.Context, interventionIDs []strin
 	run := &schema.Run{
 		RunID: candidateRunID, ScenarioID: c.scenario.ID, VersionID: c.versionID,
 		IdempotencyKey: candidateRunID, State: schema.StateValidating, ActiveIDs: interventionIDs,
+		ReductionID: c.reductionID,
 	}
 	if _, err := c.o.store.CreateRun(ctx, run); err != nil {
 		return "", err

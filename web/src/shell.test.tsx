@@ -11,6 +11,8 @@ import Runs from "./pages/Runs";
 import Scenarios from "./pages/Scenarios";
 import { KeptBar } from "./components/Bits";
 import { scenarioFixture } from "./fixtures";
+import type { ListRunsResponse } from "./api";
+import type { Run } from "./types";
 
 async function violations(node: Element) {
   const result = await axe.run(node, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
@@ -115,10 +117,63 @@ describe("<Overview/>", () => {
 });
 
 describe("<Runs/>", () => {
+  const unavailable = () => Promise.reject(new Error("controller down"));
+
+  function serverRun(over: Partial<Run> = {}): Run {
+    return {
+      run_id: "run-srv",
+      scenario_id: "elsewhere",
+      version_id: "ver-srv",
+      idempotency_key: "k",
+      state: "COMPLETED",
+      outcome: "PASS",
+      active_intervention_ids: ["a", "b"],
+      created_at: "2026-12-11T10:00:00Z",
+      updated_at: "2026-12-11T10:00:02.5Z",
+      ...over,
+    };
+  }
+
+  it("lists the controller's runs, enriches the ones this browser recorded and pages on demand", async () => {
+    const pages: Record<string, ListRunsResponse> = {
+      "": {
+        runs: [serverRun(), serverRun({ run_id: "run-1", scenario_id: scenarioFixture.id, outcome: "ORIGINAL_FAILURE" })],
+        next_cursor: "run-1",
+      },
+      "run-1": { runs: [serverRun({ run_id: "run-old", state: "INFRA_ERROR", outcome: undefined })], next_cursor: "" },
+    };
+    const loadPage = vi.fn((after?: string) => Promise.resolve(pages[after ?? ""]));
+    const onOpenRun = vi.fn();
+    const onOpenServerRun = vi.fn();
+    const { container } = render(
+      <Runs history={[entry()]} onOpenRun={onOpenRun} onOpenServerRun={onOpenServerRun} onLoad={() => {}} loadPage={loadPage} />,
+    );
+    expect(await screen.findByText(/Runs on this controller/)).toBeInTheDocument();
+    const rows = () => [...container.querySelectorAll("tbody tr")];
+    expect(rows()).toHaveLength(2);
+    // Not recorded here: faults as a plain count, duration from the controller's timestamps.
+    expect(rows()[0].textContent).toContain("2 active");
+    expect(rows()[0].textContent).toContain("2.5 s");
+    // Recorded here: the browser's invariant is shown next to the controller's state.
+    expect(rows()[1].textContent).toContain(scenarioFixture.invariant_id);
+
+    await userEvent.click(screen.getByRole("button", { name: "Open run run-srv" }));
+    expect(onOpenServerRun).toHaveBeenCalledWith(expect.objectContaining({ run_id: "run-srv" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open run run-1" }));
+    expect(onOpenRun).toHaveBeenCalledWith(expect.objectContaining({ run_id: "run-1", scenario: scenarioFixture }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Load more runs" }));
+    expect(loadPage).toHaveBeenLastCalledWith("run-1");
+    expect(await screen.findByRole("button", { name: "Open run run-old" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more runs" })).toBeNull();
+    expect(await violations(container)).toEqual([]);
+  });
+
   it("filters by outcome and asks before clearing the history", async () => {
     recordRun(entry());
     const history = [entry(), entry({ run_id: "run-2", outcome: "PASS" })];
-    const { container } = render(<Runs history={history} onOpenRun={() => {}} onLoad={() => {}} />);
+    const { container } = render(<Runs history={history} onOpenRun={() => {}} onLoad={() => {}} loadPage={unavailable} />);
+    expect(await screen.findByText(/run list is unavailable \(controller down\)/)).toBeInTheDocument();
     expect(container.querySelectorAll("tbody tr")).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: /^Pass/ }));
     expect(container.querySelectorAll("tbody tr")).toHaveLength(1);

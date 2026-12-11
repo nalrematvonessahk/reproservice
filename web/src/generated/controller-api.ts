@@ -28,7 +28,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Runs an engineer started, newest first, or the candidate runs of one reduction. */
+        get: operations["listRuns"];
         put?: never;
         /** Start a run of a scenario version; idempotent by idempotency_key (FR02). */
         post: operations["createRun"];
@@ -100,6 +101,23 @@ export interface paths {
         put?: never;
         /** Reduce the run's intervention set to a confirmed smaller one (FR08, NFR06). Blocks until done. */
         post: operations["reduceRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A stored scenario version, exactly as it is replayed (FR07). */
+        get: operations["getVersion"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -240,6 +258,8 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            /** @description Set on the runs a reduction made for its candidates. */
+            reduction_id?: string;
         };
         /** @enum {string} */
         EventPhase: "request" | "response" | "fault";
@@ -356,6 +376,41 @@ export interface operations {
                 };
             };
             500: components["responses"]["Error"];
+        };
+    };
+    listRuns: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: number;
+                /** @description The next_cursor of the previous page (a run_id). Runs are ordered by created_at, then run_id, both descending. */
+                after?: string;
+                /** @description Only runs of this scenario. */
+                scenario_id?: string;
+                /** @description List this reduction's candidate runs instead of the runs an engineer started. */
+                reduction_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        schema_version: number;
+                        runs: components["schemas"]["Run"][];
+                        /** @description Pass as ?after= for the next page; empty on the last page. */
+                        next_cursor: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
         };
     };
     createRun: {
@@ -516,6 +571,35 @@ export interface operations {
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
             500: components["responses"]["Error"];
+        };
+    };
+    getVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The version_id returned when the scenario was imported. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        schema_version: number;
+                        version_id: string;
+                        scenario_id: string;
+                        scenario: components["schemas"]["Scenario"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     getReduction: {

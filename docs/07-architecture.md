@@ -197,6 +197,7 @@ The full contract is `api/openapi/controller.v1.yaml`. Routes:
 | Route | Result |
 |---|---|
 | `POST /api/scenarios` | validates the scenario and returns a version ID |
+| `GET /api/runs?limit=&after=&scenario_id=&reduction_id=` | the runs an engineer started, newest first, paged by `next_cursor`; with `reduction_id`, that reduction's candidate runs instead |
 | `POST /api/runs` | 202 and a run ID. Requires an idempotency key; a repeated POST does not create a second run. 409 `STAND_BUSY` while another run holds the stand |
 | `GET /api/runs/{id}` | the run, its state and its outcome |
 | `GET /api/runs/{id}/events?cursor=` | the event journal, paged |
@@ -204,8 +205,9 @@ The full contract is `api/openapi/controller.v1.yaml`. Routes:
 | `POST /api/runs/{id}/reduce` | starts a reduction; an unknown algorithm gives 422 `UNKNOWN_ALGORITHM` |
 | `GET /api/reductions/{id}` | the stored reduction (404 `REDUCTION_NOT_FOUND`) |
 | `GET /api/runs/{id}/export` | the run and its events as JSON |
+| `GET /api/versions/{id}` | the stored scenario version a run replays, environment included (FR07) |
 
-There is no list of runs yet. The UI keeps its own history in the browser.
+The UI lists runs from `GET /api/runs`. Its browser history only adds what the controller does not store (the invariant, the faults offered, the reduction result), and it falls back to that history when the controller cannot be reached.
 
 ## What is not promised
 

@@ -13,9 +13,11 @@ import (
 func TestAPIRoutes_ExactAllowList(t *testing.T) {
 	want := []string{
 		"GET /api/reductions/{id}",
+		"GET /api/runs",
 		"GET /api/runs/{id}",
 		"GET /api/runs/{id}/events",
 		"GET /api/runs/{id}/export",
+		"GET /api/versions/{id}",
 		"POST /api/runs",
 		"POST /api/runs/{id}/cancel",
 		"POST /api/runs/{id}/reduce",

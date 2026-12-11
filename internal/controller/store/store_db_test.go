@@ -190,3 +190,116 @@ func TestStoreDB_EnsureSchemaAddsGRPCStatusColumn(t *testing.T) {
 		t.Fatalf("insert after migration: %v", err)
 	}
 }
+
+// listRun creates a run with the given creation time, scenario and reduction.
+func listRun(t *testing.T, st *Store, id, scenario, reduction string, at time.Time) {
+	t.Helper()
+	ctx := context.Background()
+	if scenario != "sc1" {
+		if _, err := st.pool.Exec(ctx, `INSERT INTO scenario_versions (version_id, scenario_id, body) VALUES ($1,$2,'{}') ON CONFLICT DO NOTHING`, "v-"+scenario, scenario); err != nil {
+			t.Fatal(err)
+		}
+	}
+	version := "v1"
+	if scenario != "sc1" {
+		version = "v-" + scenario
+	}
+	if _, err := st.CreateRun(ctx, &schema.Run{RunID: id, ScenarioID: scenario, VersionID: version,
+		IdempotencyKey: id, State: schema.StateValidating, ReductionID: reduction}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.pool.Exec(ctx, `UPDATE runs SET created_at=$2 WHERE run_id=$1`, id, at); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func runIDs(runs []schema.Run) []string {
+	out := []string{}
+	for _, r := range runs {
+		out = append(out, r.RunID)
+	}
+	return out
+}
+
+func TestStoreDB_ListRunsPagesWithoutGapsOrRepeats(t *testing.T) {
+	st := metaDB(t)
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	// r2, r3 and r4 share a timestamp: paging must still be total.
+	listRun(t, st, "r1", "sc1", "", t0)
+	listRun(t, st, "r2", "sc1", "", t0.Add(time.Second))
+	listRun(t, st, "r3", "sc1", "", t0.Add(time.Second))
+	listRun(t, st, "r4", "sc2", "", t0.Add(time.Second))
+	listRun(t, st, "r5", "sc1", "", t0.Add(2*time.Second))
+	listRun(t, st, "r1-red-c1", "sc1", "red", t0.Add(3*time.Second))
+	listRun(t, st, "r1-red-c2", "sc1", "red", t0.Add(4*time.Second))
+
+	var all []string
+	after := ""
+	for page := 0; page < 10; page++ {
+		runs, err := st.ListRuns(ctx, RunFilter{After: after, Limit: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		all = append(all, runIDs(runs)...)
+		if len(runs) < 2 {
+			break
+		}
+		after = runs[len(runs)-1].RunID
+	}
+	if want := []string{"r5", "r4", "r3", "r2", "r1"}; fmt.Sprint(all) != fmt.Sprint(want) {
+		t.Fatalf("pages = %v, want %v (newest first, no candidate runs)", all, want)
+	}
+
+	cands, err := st.ListRuns(ctx, RunFilter{ReductionID: "red", Limit: 10})
+	if err != nil || fmt.Sprint(runIDs(cands)) != "[r1-red-c2 r1-red-c1]" {
+		t.Fatalf("candidate runs = %v, %v", runIDs(cands), err)
+	}
+	if cands[0].ReductionID != "red" {
+		t.Fatalf("reduction_id not returned: %+v", cands[0])
+	}
+	sc2, err := st.ListRuns(ctx, RunFilter{ScenarioID: "sc2", Limit: 10})
+	if err != nil || fmt.Sprint(runIDs(sc2)) != "[r4]" {
+		t.Fatalf("scenario filter = %v, %v", runIDs(sc2), err)
+	}
+	if _, err := st.ListRuns(ctx, RunFilter{After: "nope", Limit: 10}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown cursor: %v, want ErrNotFound", err)
+	}
+	for _, bad := range []int{0, MaxListRuns + 1} {
+		if _, err := st.ListRuns(ctx, RunFilter{Limit: bad}); err == nil {
+			t.Fatalf("limit %d accepted", bad)
+		}
+	}
+}
+
+// A metadata volume from before the run list has candidate runs without reduction_id;
+// EnsureSchema adds the column and fills it from candidates, so they leave the list.
+func TestStoreDB_EnsureSchemaBackfillsCandidateRuns(t *testing.T) {
+	st := metaDB(t)
+	ctx := context.Background()
+	if _, err := st.pool.Exec(ctx, `DROP INDEX idx_runs_listing; ALTER TABLE runs DROP COLUMN reduction_id`); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"parent", "parent-red-c1"} {
+		if _, err := st.pool.Exec(ctx, `INSERT INTO runs (run_id, scenario_id, version_id, idempotency_key, state) VALUES ($1,'sc1','v1',$1,'COMPLETED')`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := st.pool.Exec(ctx, `INSERT INTO candidates (candidate_id, reduction_id, run_id, intervention_ids, outcome) VALUES ('parent-red-c1','red','parent','[]','PASS')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.EnsureSchema(ctx); err != nil {
+		t.Fatalf("EnsureSchema: %v", err)
+	}
+	if err := st.EnsureSchema(ctx); err != nil {
+		t.Fatalf("EnsureSchema is not idempotent: %v", err)
+	}
+	runs, err := st.ListRuns(ctx, RunFilter{Limit: 10})
+	if err != nil || fmt.Sprint(runIDs(runs)) != "[parent]" {
+		t.Fatalf("engineer's runs = %v, %v", runIDs(runs), err)
+	}
+	c, err := st.GetRun(ctx, "parent-red-c1")
+	if err != nil || c.ReductionID != "red" {
+		t.Fatalf("backfilled candidate run = %+v, %v", c, err)
+	}
+}

@@ -1,8 +1,10 @@
 package controller
 
 import (
+	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -59,6 +61,8 @@ type route struct {
 var apiRoutes = []route{
 	{"POST /api/scenarios", func(a *API) http.HandlerFunc { return a.createScenario }},
 	{"POST /api/runs", func(a *API) http.HandlerFunc { return a.createRun }},
+	{"GET /api/runs", func(a *API) http.HandlerFunc { return a.listRuns }},
+	{"GET /api/versions/{id}", func(a *API) http.HandlerFunc { return a.getVersion }},
 	{"GET /api/runs/{id}", func(a *API) http.HandlerFunc { return a.getRun }},
 	{"GET /api/runs/{id}/events", func(a *API) http.HandlerFunc { return a.listEvents }},
 	{"POST /api/runs/{id}/cancel", func(a *API) http.HandlerFunc { return a.cancelRun }},
@@ -302,4 +306,67 @@ func (a *API) exportRun(w http.ResponseWriter, r *http.Request) {
 		"run":            run,
 		"events":         events, // events carry no HTTP headers by construction, so no secrets (NFR02)
 	})
+}
+
+// defaultListRuns is the page size of GET /api/runs when ?limit is absent.
+const defaultListRuns = 50
+
+// parseRunFilter reads GET /api/runs' query. It returns the field at fault and a
+// message when a value is invalid.
+func parseRunFilter(q url.Values) (store.RunFilter, string, string) {
+	f := store.RunFilter{
+		ReductionID: q.Get("reduction_id"),
+		ScenarioID:  q.Get("scenario_id"),
+		After:       q.Get("after"),
+		Limit:       defaultListRuns,
+	}
+	if s := q.Get("limit"); s != "" {
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 1 || n > store.MaxListRuns {
+			return f, "limit", "limit must be an integer from 1 to " + strconv.Itoa(store.MaxListRuns)
+		}
+		f.Limit = n
+	}
+	return f, "", ""
+}
+
+// listRuns pages through the runs an engineer started, newest first, or through one
+// reduction's candidate runs (?reduction_id=). next_cursor is the value for ?after= on
+// the next page; it is empty on the last page.
+func (a *API) listRuns(w http.ResponseWriter, r *http.Request) {
+	f, field, msg := parseRunFilter(r.URL.Query())
+	if field != "" {
+		httpx.WriteJSON(w, 400, schema.APIError{Code: "INVALID_QUERY", Message: msg, Field: field, CorrelationID: corrID()})
+		return
+	}
+	runs, err := a.store.ListRuns(r.Context(), f)
+	if errors.Is(err, store.ErrNotFound) {
+		httpx.WriteJSON(w, 400, schema.APIError{Code: "INVALID_CURSOR", Message: "after names no run: " + strconv.Quote(f.After), Field: "after", CorrelationID: corrID()})
+		return
+	}
+	if err != nil {
+		httpx.WriteError(w, 500, "DB_ERROR", err.Error(), corrID())
+		return
+	}
+	next := ""
+	if len(runs) == f.Limit {
+		next = runs[len(runs)-1].RunID
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "runs": runs, "next_cursor": next})
+}
+
+// getVersion returns a stored scenario version exactly as it will be replayed,
+// environment included (FR07), so a run can be opened from any client.
+func (a *API) getVersion(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	sc, err := a.store.GetScenarioVersion(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		httpx.WriteError(w, 404, "VERSION_NOT_FOUND", "no scenario version "+strconv.Quote(id), corrID())
+		return
+	}
+	if err != nil {
+		httpx.WriteError(w, 500, "DB_ERROR", err.Error(), corrID())
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"schema_version": schema.SchemaVersion, "version_id": id, "scenario_id": sc.ID, "scenario": sc})
 }

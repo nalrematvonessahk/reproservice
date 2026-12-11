@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { Outcome, RunState, Scenario } from "./types";
 
-// Runs started from this browser. The controller has no list endpoint, so Overview and
-// Runs read this local record. It is a convenience for finding a run again, not evidence:
+// Runs started from this browser. Overview and the command palette read this local
+// record, and the Runs page uses it to add what only the browser knows (invariant, offered
+// faults, reduction result) to the controller's run list. It is a convenience, not evidence:
 // the run itself is always fetched from the controller when it is opened.
 export interface HistoryEntry {
   run_id: string;
