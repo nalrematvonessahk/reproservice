@@ -1,6 +1,6 @@
-# Список источников
+# References
 
-Дата обращения к веб-источникам: 14 октября 2026 года. Год 2026 у живой документации означает год обращения, а не дату первоначального выпуска.
+Web sources accessed on 14 October 2026. The year 2026 for living documentation means the year of access, not the date of the original release.
 
 ## S01
 
@@ -8,7 +8,7 @@ D. Flipse, H. Simsek, J. Decouchant, B. Kulahcioglu Ozkan. **Automated Network-L
 
 https://research.tudelft.nl/en/publications/automated-network-level-fault-injection-testing-of-microservice-a/
 
-Использование: Основной технический аналог; сравнивать на общей области HTTP и фиксировать правила идентификации событий. Уровень проверки: Издательская аннотация, библиография и README реализации.
+Use: The main technical analogue; compare on the shared HTTP area and pin the rules for identifying events. Verification level: Publisher's abstract, bibliography and the implementation's README
 
 ## S02
 
@@ -16,7 +16,7 @@ C. S. Meiklejohn, A. Estrada, Y. Song, H. Miller, R. Padhye. **Service-Level Fau
 
 https://christophermeiklejohn.com/publications/filibuster-socc-2021.pdf
 
-Использование: Переиспользовать проверки корректности; разделить поиск сбоя и его последующее сокращение. Уровень проверки: Открытый текст статьи.
+Use: Reuse correctness checks; separate finding a failure from reducing it afterwards. Verification level: Open text of the paper
 
 ## S03
 
@@ -24,7 +24,7 @@ X. Zhou, X. Peng, T. Xie, J. Sun, C. Ji, W. Li, D. Ding. **Delta debugging micro
 
 https://ink.library.smu.edu.sg/sis_research/4844/
 
-Использование: Явно определить единицу сокращения; в первой версии выполнять кандидатов последовательно. Уровень проверки: Аннотация и библиографическая запись университета.
+Use: Define the unit of reduction explicitly; run candidates sequentially in the first version. Verification level: Abstract and the university's bibliographic record
 
 ## S04
 
@@ -32,7 +32,7 @@ W. Feng, Q. Pei, Y. Gao, D. Wang, W. Dou, J. Wei, Z. Liang, Z. Long. **FaultFuzz
 
 https://wsdou.github.io/papers/2024-icse-faultfuzz.pdf
 
-Использование: Начать с ограниченного бюджета и простых базовых алгоритмов; покрытие оставить расширением. Уровень проверки: Открытый текст статьи.
+Use: Start with a bounded budget and simple baseline algorithms; leave coverage as an extension. Verification level: Open text of the paper
 
 ## S05
 
@@ -40,7 +40,7 @@ J. Pan, H. Wu, T. Leesatapornwongsa, S. Nath, P. Huang. **Efficient Reproduction
 
 https://www.microsoft.com/en-us/research/publication/feedback-driven-fault-injection-efficiently-reproducing-fault-induced-failures/
 
-Использование: Сохранять идентификатор исходного нарушения, не считать другую ошибку успешным повтором. Уровень проверки: Авторская аннотация и библиография.
+Use: Keep the identifier of the original violation; do not count another error as a successful replay. Verification level: Authors' abstract and bibliography
 
 ## S06
 
@@ -48,7 +48,7 @@ H. Wu, J. Pan, P. Huang. **Efficient Exposure of Partial Failure Bugs in Distrib
 
 https://www.usenix.org/conference/nsdi24/presentation/wu-haoze
 
-Использование: Ограничить обещания контролем наблюдаемых межсервисных событий. Уровень проверки: Аннотация конференции.
+Use: Limit the promises to the control of observable inter-service events. Verification level: Conference abstract
 
 ## S07
 
@@ -56,7 +56,7 @@ Y. Chen, F. Ma, Y. Zhou, Z. Yan, Y. Jiang. **CAFault: Enhance Fault Injection Te
 
 https://www.usenix.org/conference/atc25/presentation/chen-yuanliang
 
-Использование: Фиксировать тайм-ауты, число повторов, версии и контрольную сумму начальных данных. Уровень проверки: Аннотация конференции.
+Use: Pin the timeouts, the number of retries, the versions and the checksum of the initial data. Verification level: Conference abstract
 
 ## S08
 
@@ -64,7 +64,7 @@ M. Assad, C. S. Meiklejohn, H. Miller, S. Krusche. **Can My Microservice Tolerat
 
 https://arxiv.org/abs/2404.01886
 
-Использование: Различать внедрение отказов БД и чтение БД для проверки бизнес-инварианта. Уровень проверки: Авторская аннотация; публикация подтверждена TUM.
+Use: Distinguish injecting DB faults from reading the DB to check a business invariant. Verification level: Authors' abstract; publication confirmed by TUM
 
 ## S09
 
@@ -72,87 +72,87 @@ C. Scott, A. Panda, V. Brajkovic, G. Necula, A. Krishnamurthy, S. Shenker. **Min
 
 https://www.usenix.org/conference/nsdi16/technical-sessions/presentation/scott
 
-Использование: Не заявлять глобальный минимум; оценивать качество сокращения и бюджет повторных запусков. Уровень проверки: Аннотация конференции.
+Use: Do not claim a global minimum; evaluate the quality of the reduction and the budget of re-runs. Verification level: Conference abstract
 
 ## D01
 
-Reynard contributors. **Reynard README**. Официальный репозиторий, 2026. 
+Reynard contributors. **Reynard README**. Official repository, 2026. 
 
 https://github.com/reynard-testing/reynard
 
-Использование: Критерии сравнения и контракт событий. Уровень проверки: README.
+Use: Comparison criteria and the event contract. Verification level: README.
 
 ## D02
 
-Filibuster. **Filibuster**. Официальный сайт, 2026. 
+Filibuster. **Filibuster**. Official website, 2026. 
 
 https://www.filibuster.cloud/
 
-Использование: Сравнение аналогов. Уровень проверки: Официальный сайт.
+Use: Comparison of analogues. Verification level: Official website
 
 ## D03
 
-Antithesis. **Antithesis platform**. Официальный сайт, 2026. 
+Antithesis. **Antithesis platform**. Official website, 2026. 
 
 https://antithesis.com/product/
 
-Использование: Граница между полным детерминизмом и HTTP replay. Уровень проверки: Описание платформы.
+Use: The boundary between full determinism and HTTP replay. Verification level: Platform description
 
 ## D04
 
-Chaos Mesh. **Chaos Mesh Overview**. Официальная документация, 2026. 
+Chaos Mesh. **Chaos Mesh Overview**. Official documentation, 2026. 
 
 https://chaos-mesh.org/docs/
 
-Использование: Сравнение развёртывания и оркестрации. Уровень проверки: Обзор.
+Use: Comparison of deployment and orchestration. Verification level: Overview
 
 ## D05
 
-Keploy. **Keploy documentation**. Официальная документация, 2026. 
+Keploy. **Keploy documentation**. Official documentation, 2026. 
 
 https://keploy.io/docs/
 
-Использование: Сравнение replay и сценариев проверки исправлений. Уровень проверки: Обзор.
+Use: Comparison of replay and of scenarios for checking fixes. Verification level: Overview
 
 ## T01
 
-Docker. **Docker Compose**. Официальная документация, 2026. 
+Docker. **Docker Compose**. Official documentation, 2026. 
 
 https://docs.docker.com/compose/
 
-Использование: Выбор стенда. Уровень проверки: Обзор.
+Use: Choice of the stand. Verification level: Overview
 
 ## T02
 
-The Go Authors. **Go documentation**. Официальная документация, 2026. 
+The Go Authors. **Go documentation**. Official documentation, 2026. 
 
 https://go.dev/doc/
 
-Использование: Выбор прокси. Уровень проверки: Обзор.
+Use: Choice of the proxy. Verification level: Overview
 
 ## T03
 
-Python Software Foundation. **asyncio**. Официальная документация, 2026. 
+Python Software Foundation. **asyncio**. Official documentation, 2026. 
 
 https://docs.python.org/3/library/asyncio.html
 
-Использование: Альтернатива Go. Уровень проверки: Обзор.
+Use: Alternative to Go. Verification level: Overview
 
 ## T04
 
-PostgreSQL Global Development Group. **What is PostgreSQL**. Официальная документация, 2026. 
+PostgreSQL Global Development Group. **What is PostgreSQL**. Official documentation, 2026. 
 
 https://www.postgresql.org/docs/current/intro-whatis.html
 
-Использование: Выбор хранения. Уровень проверки: Обзор.
+Use: Choice of storage. Verification level: Overview
 
 ## T05
 
-SQLite. **SQLite Is Serverless**. Официальная документация, 2026. 
+SQLite. **SQLite Is Serverless**. Official documentation, 2026. 
 
 https://www.sqlite.org/serverless.html
 
-Использование: Альтернатива PostgreSQL. Уровень проверки: Обзор.
+Use: Alternative to PostgreSQL. Verification level: Overview
 
 ## T06
 
@@ -160,23 +160,23 @@ W3C. **Trace Context**. W3C Recommendation, 2021.
 
 https://www.w3.org/TR/trace-context/
 
-Использование: Идентификация и связи событий. Уровень проверки: Спецификация.
+Use: Identification and links of events. Verification level: Specification
 
 ## T07
 
-React. **Quick Start**. Официальная документация, 2026. 
+React. **Quick Start**. Official documentation, 2026. 
 
 https://react.dev/learn
 
-Использование: Выбор frontend. Уровень проверки: Обзор.
+Use: Choice of the frontend. Verification level: Overview
 
 ## T08
 
-Vue.js. **Introduction**. Официальная документация, 2026. 
+Vue.js. **Introduction**. Official documentation, 2026. 
 
 https://vuejs.org/guide/introduction.html
 
-Использование: Сравнение frontend. Уровень проверки: Обзор.
+Use: Comparison of frontends. Verification level: Overview
 
 ## T09
 
@@ -184,4 +184,4 @@ JetBrains. **Create an Issue**. YouTrack Developer Portal, 2026.
 
 https://www.jetbrains.com/help/youtrack/devportal/api-howto-create-issue.html
 
-Использование: Подготовка переноса задач. Уровень проверки: REST API guide.
+Use: Preparing the transfer of tasks. Verification level: REST API guide.

@@ -1,18 +1,22 @@
-# Чек-лист готовности к первой предзащите
+# Readiness checklist
 
-| Требование | Подготовленный материал | Что осталось |
-|---|---|---|
-| Предложение проекта | 01-proposal.md | Личный review и согласование |
-| Практическая актуальность | 02-user-research.md | Провести 3–5 реальных интервью |
-| ≥12 источников, ≥8 научных | 23 записи, 9 научных | Разделы S01/S02/S09 проверены; личное чтение и для части источников полные тексты ещё предстоят |
-| 3–5 аналогов, 6–10 критериев | 5 аналогов × 10 критериев | Проверить спорные НП практическим исследованием |
-| ≥3 технологических решения | 4 решения × 2 альтернативы | Утвердить ADR |
-| Требования | FR01–14, NFR01–06 | Уточнить по интервью |
-| Context / Use Case / Component | drawio + SVG | Review связей и границ |
-| UX-макет | prototype/index.html | Реальное пользовательское тестирование |
-| План оценки | tests/EVALUATION.md | Реализация и измерения позднее |
-| Git и YouTrack | Структура, backlog, инструкции | Создать удалённые проекты и настоящую историю |
-| Отзыв руководителя | Повестка и журнал | Получить отзыв и отработать замечания |
-| Презентация | presentation/Predefense_1.pptx | Репетиция и обновление после review |
+Updated 11 December 2026. The first version of this checklist was written for the first pre-defense (24 October 2026); its state is kept under the git tag `pre-defense-1`.
 
-Честный статус: пакет черновиков подготовлен; формальные требования по внешним подтверждениям ещё не закрыты. До завершения review не ставить финальный тег.
+| Requirement | Material | Status | What remains |
+|---|---|---|---|
+| Project proposal | 01-proposal.md | Written; reviewed by the team | Supervisor's approval |
+| Practical relevance | 02-user-research.md | 1 of 3–5 interviews (INT-02, partial) | At least two more real interviews |
+| ≥12 sources, ≥8 scientific | 23 records, 9 scientific | Sections of S01/S02/S09 checked against full texts | Full text of S03 |
+| 3–5 analogues, 6–10 criteria | 5 analogues × 10 criteria | Documentary comparison | Check the disputed N/A marks in practice |
+| ≥3 technology decisions | 4 decisions × 2 alternatives, ADR-001…008 | Implemented as decided | Supervisor's approval |
+| Requirements | FR01–FR15, NFR01–NFR06 | Implemented and recorded in VERIFICATION.md, except NFR05 | NFR05 usability pilot (DEMO-45) |
+| Context / Use Case / Component | drawio + SVG, `docs/17-architecture-v2.md` | Component diagram regenerated for v2 | — |
+| UX | `web/` (implemented UI), prototype/index.html (first mockup) | FR10–FR12 accepted (docs/reviews/DEMO-53) | Real user testing (NFR05) |
+| Evaluation | tests/EVALUATION.md, `tests/experiment/evidence/` | DEMO-50 campaign 180/180, NFR03 30/30, NFR04 measured | H1 mechanism (ADR-005) not implemented |
+| Git and YouTrack | GitHub repository, YouTrack project DEMO | In use | — |
+| Team review | VERIFICATION.md, "team review" | Done on 11 December 2026 | — |
+| Supervisor feedback | 10-supervisor-review.md | Pending | Get the feedback and act on the remarks |
+| Report | docs/ReproService_Report_EN.* | Snapshot of 3 December | Refresh with the campaign, NFR03, v2 and FR15 (docs/REPORT_REFRESH.md) |
+| Presentation | presentation/Predefense_1.pptx, presentation/DEFENSE_NOTES.md | First pre-defense deck | Final defense deck and rehearsal |
+
+Honest status: the platform and the measurements are done and reviewed by the team; the external confirmations (interviews, supervisor, usability pilot) are still open.

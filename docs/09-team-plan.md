@@ -1,34 +1,34 @@
-# План команды до 24 октября 2026
+# Team plan until 24 October 2026
 
-Это план согласования, а не отчёт о выполненной студентами работе. Подготовленные с помощью ассистента материалы каждый владелец должен проверить и защитить лично.
+This is an agreed plan, not a report of the work done. Every owner must check and defend the materials of their area personally.
 
-| Период | Результат | Ответственный | Зависимость |
+| Period | Result | Owner | Dependency |
 |---|---|---|---|
-| 14–15 октября | Проверенные scope, тема, роли, репозиторий и трекер | Tamerlan | Доступы команды |
-| 15–18 октября | 3–5 интервью, чтение статей и уточнение требований | Вся команда | Согласие собеседников |
-| 18–20 октября | Архитектура, oracle, протокол эксперимента, UX-review | Aldiyar / Askhat / Tamerlan | Требования |
-| 21 октября | Обсуждение с руководителем | Вся команда | Реальная встреча |
-| 22 октября | Исправления по обратной связи, перекрёстный review | Все, не автор своего PR | Замечания |
-| 23 октября | Репетиция и проверка ссылок/экспортов | Askhat | Зафиксированные документы |
-| 24 октября | Согласованный пакет и тег pre-defense-1 | Tamerlan | Review и разрешение команды |
+| 14–15 October | Checked scope, topic, roles, repository and tracker | Tamerlan | Team access |
+| 15–18 October | 3–5 interviews, reading the papers and refining the requirements | Whole team | Interviewees' consent |
+| 18–20 October | Architecture, oracle, experiment protocol, UX review | Aldiyar / Askhat / Tamerlan | Requirements |
+| 21 October | Discussion with the supervisor | Whole team | A real meeting |
+| 22 October | Fixes after the feedback, cross-review | Everyone, not the author of their own PR | Remarks |
+| 23 October | Rehearsal and check of links/exports | Askhat | Frozen documents |
+| 24 October | Agreed package and the tag pre-defense-1 | Tamerlan | Review and team approval |
 
-После первой предзащиты: 2 недели — стенд/прокси; 2 недели — oracle/replay; 2 недели — reducer/UI; 2 недели — эксперименты и отчёт. Это оценка трудоёмкости, даты последующих защит нужно сверить с календарём университета.
+After the first pre-defense: 2 weeks — stand/proxy; 2 weeks — oracle/replay; 2 weeks — reducer/UI; 2 weeks — experiments and report. This is an effort estimate; the dates of the later defenses must be checked against the university calendar.
 
-## Личная ответственность и взаимное review
+## Personal responsibility and mutual review
 
-Tamerlan: архитектура, прокси, scheduling, интеграция. Reviewer — Aldiyar.
-Aldiyar: reset, assertions, reducers, эксперимент. Reviewer — Tamerlan.
-Askhat: интерфейс, таймлайн, доступность, презентация. Reviewer — Tamerlan; UX-проверка совместно с Aldiyar.
-Каждый участвует в интервью и чтении источников. Нельзя приписывать подготовленные черновики личной реализованной работе.
+Tamerlan: architecture, proxy, scheduling, integration. Reviewer — Aldiyar.
+Aldiyar: reset, assertions, reducers, experiment. Reviewer — Tamerlan.
+Askhat: interface, timeline, accessibility, presentation. Reviewer — Tamerlan; UX check together with Aldiyar.
+Everyone takes part in the interviews and in reading the sources. Drafts must not be presented as personally implemented work.
 
-## Риски
+## Risks
 
-| Риск | Вероятность / ущерб | Ранний признак | Действие и владелец |
+| Risk | Probability / impact | Early sign | Action and owner |
 |---|---|---|---|
-| Нестабильный replay | Высокая / высокий | <27/30 повторов | Сузить конкурентность и фиксировать seed; Tamerlan |
-| Недостоверный oracle | Средняя / высокий | OTHER_FAILURE проходит как исходный | Независимый review проверки; Aldiyar |
-| Аналог уже решает выбранную задачу | Высокая / средний | Совпадающий метод в S01/S03/S09 | Уточнить экспериментальный вклад, не обещать уникальность; все |
-| Нет интервью к 18 октября | Средняя / высокий | Меньше 3 согласий к 16 октября | Расширить пул инженеров, честно указать пробел; Askhat |
-| Scope слишком велик | Высокая / высокий | Не завершены Must | Убрать FR13/FR14, оставить HTTP и последовательный стенд; Tamerlan |
-| Зависание reset/контейнеров | Средняя / средний | Лимиты превышены | Timeout, cleanup по run ID; Aldiyar |
-| Утечка чувствительных логов | Низкая / высокий | Тело/токен в экспорте | Allowlist полей и тест маскирования; Tamerlan |
+| Unstable replay | High / high | <27/30 replays | Narrow concurrency and pin the seed; Tamerlan |
+| Unreliable oracle | Medium / high | OTHER_FAILURE passes as the original | Independent review of the check; Aldiyar |
+| An analogue already solves the chosen task | High / medium | A matching method in S01/S03/S09 | Refine the experimental contribution, do not promise uniqueness; everyone |
+| No interviews by 18 October | Medium / high | Fewer than 3 consents by 16 October | Widen the pool of engineers, state the gap honestly; Askhat |
+| Scope too large | High / high | Must items not finished | Drop FR13/FR14, keep HTTP and a sequential stand; Tamerlan |
+| Reset/containers hang | Medium / medium | Limits exceeded | Timeout, cleanup by run ID; Aldiyar |
+| Leak of sensitive logs | Low / high | A body/token in the export | An allowlist of fields and a masking test; Tamerlan |

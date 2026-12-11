@@ -8,10 +8,10 @@
     "doi": "10.1145/3744916.3773193",
     "url": "https://research.tudelft.nl/en/publications/automated-network-level-fault-injection-testing-of-microservice-a/",
     "type": "scientific",
-    "evidence": "Проверены разделы 3.1–3.5, 4 и 5.4 авторского полного текста; README",
-    "finding": "Сетевой fault injection и динамическая модель поведения сокращают исследуемые комбинации отказов.",
-    "limitation": "Исследование поиска комбинаций не доказывает преимущества нашего сокращателя уже найденного сценария. Ограничения идентификации запросов важны для повторов.",
-    "use": "Основной технический аналог; сравнивать на общей области HTTP и фиксировать правила идентификации событий.",
+    "evidence": "Sections 3.1–3.5, 4 and 5.4 of the authors' full text checked; README",
+    "finding": "Network-level fault injection and a dynamic behaviour model reduce the fault combinations explored.",
+    "limitation": "A study of searching for combinations does not prove an advantage of our reducer of an already found scenario. The limits of request identification matter for replays.",
+    "use": "The main technical analogue; compare on the shared HTTP area and pin the rules for identifying events.",
     "full_text_url": "https://burcuku.github.io/home/assets/pdf/icse26.pdf"
   },
   {
@@ -23,10 +23,10 @@
     "doi": "10.1145/3472883.3487005",
     "url": "https://christophermeiklejohn.com/publications/filibuster-socc-2021.pdf",
     "type": "scientific",
-    "evidence": "Проверены разделы 3.1.2–3.1.4 и 4 полного текста, Algorithm 1",
-    "finding": "Filibuster расширяет функциональные тесты сценариями частичных отказов и сокращает пространство проверок.",
-    "limitation": "Сокращение числа тестов и минимизация конкретного сбоя решают разные задачи. Нельзя объявлять автоматическое внедрение отказов новым.",
-    "use": "Переиспользовать проверки корректности; разделить поиск сбоя и его последующее сокращение."
+    "evidence": "Sections 3.1.2–3.1.4 and 4 of the full text checked, Algorithm 1",
+    "finding": "Filibuster extends functional tests with partial-failure scenarios and reduces the space of checks.",
+    "limitation": "Reducing the number of tests and minimising a specific failure are different tasks. Automatic fault injection cannot be claimed as new.",
+    "use": "Reuse correctness checks; separate finding a failure from reducing it afterwards."
   },
   {
     "id": "S03",
@@ -37,10 +37,10 @@
     "doi": "10.1109/TSC.2019.2919823",
     "url": "https://ink.library.smu.edu.sg/sis_research/4844/",
     "type": "scientific",
-    "evidence": "Аннотация и библиографическая запись университета",
-    "finding": "Delta debugging сокращает изменения окружения микросервисов; инфраструктура автоматизирует развёртывание и параллельные проверки.",
-    "limitation": "Метод работает с обстоятельствами выполнения, тогда как наша экспериментальная единица — вмешательство в HTTP-событие. Параллельность требует изоляции.",
-    "use": "Явно определить единицу сокращения; в первой версии выполнять кандидатов последовательно."
+    "evidence": "Abstract and the university's bibliographic record",
+    "finding": "Delta debugging reduces changes of the microservice environment; the infrastructure automates deployment and parallel checks.",
+    "limitation": "The method works with the circumstances of execution, while our experimental unit is an intervention in an HTTP event. Parallelism requires isolation.",
+    "use": "Define the unit of reduction explicitly; run candidates sequentially in the first version."
   },
   {
     "id": "S04",
@@ -51,10 +51,10 @@
     "doi": "10.1145/3639478.3640036",
     "url": "https://wsdou.github.io/papers/2024-icse-faultfuzz.pdf",
     "type": "scientific",
-    "evidence": "Открытый текст статьи",
-    "finding": "Поиск использует покрытие и I/O-обратную связь для приоритизации комбинаций отказов.",
-    "limitation": "Системное покрытие требует инструментации; эти результаты нельзя напрямую переносить на прикладной HTTP-прокси.",
-    "use": "Начать с ограниченного бюджета и простых базовых алгоритмов; покрытие оставить расширением."
+    "evidence": "Open text of the paper",
+    "finding": "The search uses coverage and I/O feedback to prioritise fault combinations.",
+    "limitation": "System coverage needs instrumentation; these results cannot be carried over directly to an application-level HTTP proxy.",
+    "use": "Start with a bounded budget and simple baseline algorithms; leave coverage as an extension."
   },
   {
     "id": "S05",
@@ -65,10 +65,10 @@
     "doi": "10.1145/3694715.3695979",
     "url": "https://www.microsoft.com/en-us/research/publication/feedback-driven-fault-injection-efficiently-reproducing-fault-induced-failures/",
     "type": "scientific",
-    "evidence": "Авторская аннотация и библиография",
-    "finding": "Anduril сочетает статический причинный анализ и обратную связь для воспроизведения конкретного сбоя.",
-    "limitation": "Обнаружение нового сбоя отличается от воспроизведения известного. Статический анализ не входит в наш MVP.",
-    "use": "Сохранять идентификатор исходного нарушения, не считать другую ошибку успешным повтором."
+    "evidence": "Authors' abstract and bibliography",
+    "finding": "Anduril combines static causal analysis and feedback to reproduce a specific failure.",
+    "limitation": "Discovering a new failure differs from reproducing a known one. Static analysis is not part of our MVP.",
+    "use": "Keep the identifier of the original violation; do not count another error as a successful replay."
   },
   {
     "id": "S06",
@@ -79,10 +79,10 @@
     "doi": "",
     "url": "https://www.usenix.org/conference/nsdi24/presentation/wu-haoze",
     "type": "scientific",
-    "evidence": "Аннотация конференции",
-    "finding": "Legolas выбирает точки внедрения отказов с помощью выведенных из кода абстрактных состояний.",
-    "limitation": "Тонкое управление внутренними состояниями требует инструментации; HTTP-слой не обеспечивает аналогичную наблюдаемость.",
-    "use": "Ограничить обещания контролем наблюдаемых межсервисных событий."
+    "evidence": "Conference abstract",
+    "finding": "Legolas chooses fault injection points using abstract states inferred from the code.",
+    "limitation": "Fine control of internal states needs instrumentation; the HTTP layer does not give comparable observability.",
+    "use": "Limit the promises to the control of observable inter-service events."
   },
   {
     "id": "S07",
@@ -93,10 +93,10 @@
     "doi": "",
     "url": "https://www.usenix.org/conference/atc25/presentation/chen-yuanliang",
     "type": "scientific",
-    "evidence": "Аннотация конференции",
-    "finding": "CAFault учитывает конфигурации, связанные с отказами, при сокращении пространства тестирования.",
-    "limitation": "Одна конфигурация не представляет все режимы работы. Наш диплом не исследует полный конфигурационный поиск.",
-    "use": "Фиксировать тайм-ауты, число повторов, версии и контрольную сумму начальных данных."
+    "evidence": "Conference abstract",
+    "finding": "CAFault takes fault-related configurations into account when reducing the testing space.",
+    "limitation": "One configuration does not represent all modes of operation. Our thesis does not study a full configuration search.",
+    "use": "Pin the timeouts, the number of retries, the versions and the checksum of the initial data."
   },
   {
     "id": "S08",
@@ -107,10 +107,10 @@
     "doi": "10.1145/3639478.3640021",
     "url": "https://arxiv.org/abs/2404.01886",
     "type": "scientific",
-    "evidence": "Авторская аннотация; публикация подтверждена TUM",
-    "finding": "Расширение Filibuster внедряет ошибки клиентов SQL/NoSQL и показывает результаты разработчику.",
-    "limitation": "Наличие визуализации и работы с БД само по себе не даёт нашему продукту новизны.",
-    "use": "Различать внедрение отказов БД и чтение БД для проверки бизнес-инварианта."
+    "evidence": "Authors' abstract; publication confirmed by TUM",
+    "finding": "An extension of Filibuster injects SQL/NoSQL client errors and shows the results to the developer.",
+    "limitation": "Visualisation and database work alone do not make our product novel.",
+    "use": "Distinguish injecting DB faults from reading the DB to check a business invariant."
   },
   {
     "id": "S09",
@@ -121,10 +121,10 @@
     "doi": "",
     "url": "https://www.usenix.org/conference/nsdi16/technical-sessions/presentation/scott",
     "type": "scientific",
-    "evidence": "Проверены разделы 2.3, 3.2.1 и 4.1–4.2 полного текста",
-    "finding": "DEMi автоматически сокращает ошибочные выполнения распределённых систем.",
-    "limitation": "Основа старше пяти лет сохранена намеренно: минимизация распределённых выполнений давно исследуется.",
-    "use": "Не заявлять глобальный минимум; оценивать качество сокращения и бюджет повторных запусков.",
+    "evidence": "Sections 2.3, 3.2.1 and 4.1–4.2 of the full text checked",
+    "finding": "DEMi automatically reduces faulty executions of distributed systems.",
+    "limitation": "A foundation older than five years is kept on purpose: minimising distributed executions has long been studied.",
+    "use": "Do not claim a global minimum; evaluate the quality of the reduction and the budget of re-runs.",
     "full_text_url": "https://www.usenix.org/system/files/conference/nsdi16/nsdi16-paper-scott.pdf"
   },
   {
@@ -132,140 +132,140 @@
     "authors": "Reynard contributors",
     "title": "Reynard README",
     "year": 2026,
-    "venue": "Официальный репозиторий",
+    "venue": "Official repository",
     "doi": "",
     "url": "https://github.com/reynard-testing/reynard",
     "type": "documentation",
     "evidence": "README",
-    "finding": "Прокси, трассировка, JUnit 5, HTTP/gRPC и ограничения причинной модели.",
-    "limitation": "Факты об интерфейсе и возможностях проверяются по README, неизвестное помечается НП.",
-    "use": "Критерии сравнения и контракт событий."
+    "finding": "Proxy, tracing, JUnit 5, HTTP/gRPC and the limits of the causal model.",
+    "limitation": "Facts about the interface and capabilities are checked against the README; what is unknown is marked N/A.",
+    "use": "Comparison criteria and the event contract."
   },
   {
     "id": "D02",
     "authors": "Filibuster",
     "title": "Filibuster",
     "year": 2026,
-    "venue": "Официальный сайт",
+    "venue": "Official website",
     "doi": "",
     "url": "https://www.filibuster.cloud/",
     "type": "documentation",
-    "evidence": "Официальный сайт",
-    "finding": "Генерация отказных вариантов из функциональных тестов.",
-    "limitation": "Не приравнивать сокращение пространства к минимизации найденного сбоя.",
-    "use": "Сравнение аналогов."
+    "evidence": "Official website",
+    "finding": "Generation of fault variants from functional tests.",
+    "limitation": "Do not equate reducing the space with minimising a found failure.",
+    "use": "Comparison of analogues."
   },
   {
     "id": "D03",
     "authors": "Antithesis",
     "title": "Antithesis platform",
     "year": 2026,
-    "venue": "Официальный сайт",
+    "venue": "Official website",
     "doi": "",
     "url": "https://antithesis.com/product/",
     "type": "documentation",
-    "evidence": "Описание платформы",
-    "finding": "Детерминированный гипервизор, fault injection и анализ причин.",
-    "limitation": "Документальное сравнение без доступа к продукту; условия автономного размещения не подтверждены текущей страницей.",
-    "use": "Граница между полным детерминизмом и HTTP replay."
+    "evidence": "Platform description",
+    "finding": "A deterministic hypervisor, fault injection and cause analysis.",
+    "limitation": "A documentary comparison without access to the product; the terms of self-hosting are not confirmed by the current page.",
+    "use": "The boundary between full determinism and HTTP replay."
   },
   {
     "id": "D04",
     "authors": "Chaos Mesh",
     "title": "Chaos Mesh Overview",
     "year": 2026,
-    "venue": "Официальная документация",
+    "venue": "Official documentation",
     "doi": "",
     "url": "https://chaos-mesh.org/docs/",
     "type": "documentation",
-    "evidence": "Обзор",
-    "finding": "Kubernetes-ориентированная платформа экспериментов с отказами.",
-    "limitation": "Повтор конфигурации эксперимента не гарантирует идентичный порядок событий.",
-    "use": "Сравнение развёртывания и оркестрации."
+    "evidence": "Overview",
+    "finding": "A Kubernetes-oriented platform for fault experiments.",
+    "limitation": "Repeating an experiment configuration does not guarantee an identical order of events.",
+    "use": "Comparison of deployment and orchestration."
   },
   {
     "id": "D05",
     "authors": "Keploy",
     "title": "Keploy documentation",
     "year": 2026,
-    "venue": "Официальная документация",
+    "venue": "Official documentation",
     "doi": "",
     "url": "https://keploy.io/docs/",
     "type": "documentation",
-    "evidence": "Обзор",
-    "finding": "Локальная запись и повтор API-трафика и зависимостей.",
-    "limitation": "Record/replay не тождествен управлению всем исполнением процесса.",
-    "use": "Сравнение replay и сценариев проверки исправлений."
+    "evidence": "Overview",
+    "finding": "Local recording and replay of API traffic and dependencies.",
+    "limitation": "Record/replay is not the same as controlling the whole execution of a process.",
+    "use": "Comparison of replay and of scenarios for checking fixes."
   },
   {
     "id": "T01",
     "authors": "Docker",
     "title": "Docker Compose",
     "year": 2026,
-    "venue": "Официальная документация",
+    "venue": "Official documentation",
     "doi": "",
     "url": "https://docs.docker.com/compose/",
     "type": "documentation",
-    "evidence": "Обзор",
-    "finding": "Описание многоконтейнерного приложения.",
+    "evidence": "Overview",
+    "finding": "Describing a multi-container application.",
     "limitation": "",
-    "use": "Выбор стенда."
+    "use": "Choice of the stand."
   },
   {
     "id": "T02",
     "authors": "The Go Authors",
     "title": "Go documentation",
     "year": 2026,
-    "venue": "Официальная документация",
+    "venue": "Official documentation",
     "doi": "",
     "url": "https://go.dev/doc/",
     "type": "documentation",
-    "evidence": "Обзор",
-    "finding": "Документация языка и стандартной библиотеки.",
+    "evidence": "Overview",
+    "finding": "Documentation of the language and the standard library.",
     "limitation": "",
-    "use": "Выбор прокси."
+    "use": "Choice of the proxy."
   },
   {
     "id": "T03",
     "authors": "Python Software Foundation",
     "title": "asyncio",
     "year": 2026,
-    "venue": "Официальная документация",
+    "venue": "Official documentation",
     "doi": "",
     "url": "https://docs.python.org/3/library/asyncio.html",
     "type": "documentation",
-    "evidence": "Обзор",
-    "finding": "Асинхронный ввод-вывод.",
+    "evidence": "Overview",
+    "finding": "Asynchronous I/O.",
     "limitation": "",
-    "use": "Альтернатива Go."
+    "use": "Alternative to Go."
   },
   {
     "id": "T04",
     "authors": "PostgreSQL Global Development Group",
     "title": "What is PostgreSQL",
     "year": 2026,
-    "venue": "Официальная документация",
+    "venue": "Official documentation",
     "doi": "",
     "url": "https://www.postgresql.org/docs/current/intro-whatis.html",
     "type": "documentation",
-    "evidence": "Обзор",
-    "finding": "Объектно-реляционная СУБД.",
+    "evidence": "Overview",
+    "finding": "An object-relational DBMS.",
     "limitation": "",
-    "use": "Выбор хранения."
+    "use": "Choice of storage."
   },
   {
     "id": "T05",
     "authors": "SQLite",
     "title": "SQLite Is Serverless",
     "year": 2026,
-    "venue": "Официальная документация",
+    "venue": "Official documentation",
     "doi": "",
     "url": "https://www.sqlite.org/serverless.html",
     "type": "documentation",
-    "evidence": "Обзор",
-    "finding": "Встроенная СУБД без отдельного сервера.",
+    "evidence": "Overview",
+    "finding": "An embedded DBMS without a separate server.",
     "limitation": "",
-    "use": "Альтернатива PostgreSQL."
+    "use": "Alternative to PostgreSQL."
   },
   {
     "id": "T06",
@@ -276,38 +276,38 @@
     "doi": "",
     "url": "https://www.w3.org/TR/trace-context/",
     "type": "documentation",
-    "evidence": "Спецификация",
-    "finding": "Стандартизованные traceparent и tracestate.",
+    "evidence": "Specification",
+    "finding": "Standardised traceparent and tracestate.",
     "limitation": "",
-    "use": "Идентификация и связи событий."
+    "use": "Identification and links of events."
   },
   {
     "id": "T07",
     "authors": "React",
     "title": "Quick Start",
     "year": 2026,
-    "venue": "Официальная документация",
+    "venue": "Official documentation",
     "doi": "",
     "url": "https://react.dev/learn",
     "type": "documentation",
-    "evidence": "Обзор",
-    "finding": "Компоненты и состояние интерфейса.",
+    "evidence": "Overview",
+    "finding": "Components and UI state.",
     "limitation": "",
-    "use": "Выбор frontend."
+    "use": "Choice of the frontend."
   },
   {
     "id": "T08",
     "authors": "Vue.js",
     "title": "Introduction",
     "year": 2026,
-    "venue": "Официальная документация",
+    "venue": "Official documentation",
     "doi": "",
     "url": "https://vuejs.org/guide/introduction.html",
     "type": "documentation",
-    "evidence": "Обзор",
-    "finding": "Альтернатива для пользовательского интерфейса.",
+    "evidence": "Overview",
+    "finding": "An alternative for the user interface.",
     "limitation": "",
-    "use": "Сравнение frontend."
+    "use": "Comparison of frontends."
   },
   {
     "id": "T09",
@@ -319,8 +319,8 @@
     "url": "https://www.jetbrains.com/help/youtrack/devportal/api-howto-create-issue.html",
     "type": "documentation",
     "evidence": "REST API guide",
-    "finding": "Создание issue через API по ID проекта.",
+    "finding": "Creating an issue through the API by project ID.",
     "limitation": "",
-    "use": "Подготовка переноса задач."
+    "use": "Preparing the transfer of tasks."
   }
 ]

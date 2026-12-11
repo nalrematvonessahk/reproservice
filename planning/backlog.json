@@ -1,120 +1,120 @@
 [
   {
     "local_id": "PLAN-01",
-    "summary": "Утвердить scope и точные названия",
+    "summary": "Approve the scope and the exact titles",
     "owner": "Tamerlan",
     "due_date": "2026-10-15",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Сверены RU/EN/KZ, ограничения и цель; зафиксирован review.",
+    "acceptance": "RU/EN/KZ titles, limits and goal checked; review recorded.",
     "depends_on": []
   },
   {
     "local_id": "PLAN-02",
-    "summary": "Создать Git и правила review",
+    "summary": "Create the Git repository and review rules",
     "owner": "Tamerlan",
     "due_date": "2026-10-15",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Участники приглашены; main защищена; README содержит реальный URL.",
+    "acceptance": "Members invited; main protected; README contains the real URL.",
     "depends_on": []
   },
   {
     "local_id": "PLAN-03",
-    "summary": "Создать YouTrack и назначить задачи",
+    "summary": "Create YouTrack and assign the tasks",
     "owner": "Aldiyar",
     "due_date": "2026-10-15",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Реальные IDs, владельцы, сроки и статусы проверены.",
+    "acceptance": "Real IDs, owners, deadlines and states checked.",
     "depends_on": [
       "PLAN-02"
     ]
   },
   {
     "local_id": "PLAN-04",
-    "summary": "Найти 3–5 собеседников",
+    "summary": "Find 3–5 interviewees",
     "owner": "Askhat",
     "due_date": "2026-10-16",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Получены согласия; контакты хранятся приватно.",
+    "acceptance": "Consents received; contacts kept privately.",
     "depends_on": []
   },
   {
     "local_id": "PLAN-05",
-    "summary": "Провести интервью 1",
+    "summary": "Conduct interview 1",
     "owner": "Tamerlan",
     "due_date": "2026-10-17",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Обезличенная запись INT-01 и связанные требования.",
+    "acceptance": "An anonymised record INT-01 and the linked requirements.",
     "depends_on": [
       "PLAN-04"
     ]
   },
   {
     "local_id": "PLAN-06",
-    "summary": "Провести интервью 2",
+    "summary": "Conduct interview 2",
     "owner": "Aldiyar",
     "due_date": "2026-10-17",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Обезличенная запись INT-02 и связанные требования.",
+    "acceptance": "An anonymised record INT-02 and the linked requirements.",
     "depends_on": [
       "PLAN-04"
     ]
   },
   {
     "local_id": "PLAN-07",
-    "summary": "Провести интервью 3",
+    "summary": "Conduct interview 3",
     "owner": "Askhat",
     "due_date": "2026-10-18",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Обезличенная запись INT-03 и связанные требования.",
+    "acceptance": "An anonymised record INT-03 and the linked requirements.",
     "depends_on": [
       "PLAN-04"
     ]
   },
   {
     "local_id": "PLAN-08",
-    "summary": "Прочитать S01/S02/S05",
+    "summary": "Read S01/S02/S05",
     "owner": "Tamerlan",
     "due_date": "2026-10-18",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Заметки с конкретными разделами и ограничениями методов.",
+    "acceptance": "Notes with specific sections and the limits of the methods.",
     "depends_on": []
   },
   {
     "local_id": "PLAN-09",
-    "summary": "Прочитать S03/S04/S09",
+    "summary": "Read S03/S04/S09",
     "owner": "Aldiyar",
     "due_date": "2026-10-18",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Проверены алгоритмы сокращения и допустимые утверждения.",
+    "acceptance": "Reduction algorithms and admissible claims checked.",
     "depends_on": []
   },
   {
     "local_id": "PLAN-10",
-    "summary": "Прочитать S06/S07/S08",
+    "summary": "Read S06/S07/S08",
     "owner": "Askhat",
     "due_date": "2026-10-18",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Проверены применимость и существующие визуализации.",
+    "acceptance": "Applicability and existing visualisations checked.",
     "depends_on": []
   },
   {
     "local_id": "PLAN-11",
-    "summary": "Проверить матрицу аналогов",
+    "summary": "Check the analogue matrix",
     "owner": "Tamerlan",
     "due_date": "2026-10-19",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "5×10 критериев с источниками; НП не заменено на Нет без проверки.",
+    "acceptance": "5×10 criteria with sources; N/A not replaced with No without a check.",
     "depends_on": [
       "PLAN-08",
       "PLAN-09",
@@ -123,12 +123,12 @@
   },
   {
     "local_id": "PLAN-12",
-    "summary": "Синтезировать интервью и требования",
+    "summary": "Synthesise the interviews and the requirements",
     "owner": "Aldiyar",
     "due_date": "2026-10-19",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Изменения FR/NFR связаны с INT-ID, противоречия сохранены.",
+    "acceptance": "FR/NFR changes linked to INT-IDs, contradictions kept.",
     "depends_on": [
       "PLAN-05",
       "PLAN-06",
@@ -137,60 +137,60 @@
   },
   {
     "local_id": "PLAN-13",
-    "summary": "Проверить архитектуру и selectors",
+    "summary": "Check the architecture and the selectors",
     "owner": "Tamerlan",
     "due_date": "2026-10-20",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Все 3 схемы совпадают с контрактом; неоднозначность обработана.",
+    "acceptance": "All 3 diagrams match the contract; ambiguity handled.",
     "depends_on": [
       "PLAN-12"
     ]
   },
   {
     "local_id": "PLAN-14",
-    "summary": "Проверить oracle и бюджет reducer",
+    "summary": "Check the oracle and the reducer budget",
     "owner": "Aldiyar",
     "due_date": "2026-10-20",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "OTHER_FAILURE не принимается; подтверждения входят в бюджет.",
+    "acceptance": "OTHER_FAILURE is not accepted; confirmations count towards the budget.",
     "depends_on": [
       "PLAN-12"
     ]
   },
   {
     "local_id": "PLAN-15",
-    "summary": "Провести UX-review макета",
+    "summary": "Run a UX review of the mockup",
     "owner": "Askhat",
     "due_date": "2026-10-20",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Записаны действия, ошибки и изменения; данные не выдуманы.",
+    "acceptance": "Actions, errors and changes recorded; no invented data.",
     "depends_on": [
       "PLAN-12"
     ]
   },
   {
     "local_id": "PLAN-16",
-    "summary": "Согласовать 4 технологических решения",
+    "summary": "Agree on 4 technology decisions",
     "owner": "Tamerlan",
     "due_date": "2026-10-20",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "У каждого ADR есть альтернатива, причина и последствия.",
+    "acceptance": "Each ADR has an alternative, a reason and consequences.",
     "depends_on": [
       "PLAN-13"
     ]
   },
   {
     "local_id": "PLAN-17",
-    "summary": "Обсудить проект с руководителем",
+    "summary": "Discuss the project with the supervisor",
     "owner": "Tamerlan",
     "due_date": "2026-10-21",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Реальные замечания и решения записаны с датой.",
+    "acceptance": "Real remarks and decisions recorded with a date.",
     "depends_on": [
       "PLAN-11",
       "PLAN-13",
@@ -200,36 +200,36 @@
   },
   {
     "local_id": "PLAN-18",
-    "summary": "Исправить исследовательскую часть",
+    "summary": "Fix the research part",
     "owner": "Aldiyar",
     "due_date": "2026-10-22",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Замечания связаны с PR и подтверждены reviewer.",
+    "acceptance": "Remarks linked to PRs and confirmed by a reviewer.",
     "depends_on": [
       "PLAN-17"
     ]
   },
   {
     "local_id": "PLAN-19",
-    "summary": "Исправить UX и презентацию",
+    "summary": "Fix the UX and the presentation",
     "owner": "Askhat",
     "due_date": "2026-10-22",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Слайды соответствуют актуальному scope и честному статусу.",
+    "acceptance": "Slides match the current scope and the honest status.",
     "depends_on": [
       "PLAN-17"
     ]
   },
   {
     "local_id": "PLAN-20",
-    "summary": "Проверить пакет и ссылки",
+    "summary": "Check the package and the links",
     "owner": "Aldiyar",
     "due_date": "2026-10-23",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "validate_package.py проходит; файлы и внешние ссылки открываются.",
+    "acceptance": "validate_package.py passes; files and external links open.",
     "depends_on": [
       "PLAN-18",
       "PLAN-19"
@@ -237,24 +237,24 @@
   },
   {
     "local_id": "PLAN-21",
-    "summary": "Провести репетицию",
+    "summary": "Hold a rehearsal",
     "owner": "Askhat",
     "due_date": "2026-10-23",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Каждый объясняет свой вклад; вопросы и ответы зафиксированы.",
+    "acceptance": "Everyone explains their contribution; questions and answers recorded.",
     "depends_on": [
       "PLAN-20"
     ]
   },
   {
     "local_id": "PLAN-22",
-    "summary": "Зафиксировать первую предзащиту",
+    "summary": "Record the first pre-defense",
     "owner": "Tamerlan",
     "due_date": "2026-10-24",
     "priority": "Must",
     "state": "Open — requires team review",
-    "acceptance": "Review закрыт; согласованный commit отмечен pre-defense-1.",
+    "acceptance": "Review closed; the agreed commit tagged pre-defense-1.",
     "depends_on": [
       "PLAN-21"
     ]

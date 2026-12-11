@@ -1,761 +1,763 @@
-# Проверка подготовленного комплекта
+# Verification of the prepared package
 
-Дата: 14 октября 2026.
+Date: 14 October 2026.
 
-- Структура и обязательные файлы: проверены scripts/validate_package.py.
-- JSON и XML диаграмм: разбираются; 22 уникальные задачи с корректными локальными зависимостями.
-- Импорт YouTrack: dry-run формирует 22 тела запросов; сеть и сервер не использовались. Реальное назначение custom fields не проверено.
-- PPTX: 12 слайдов; проверены структура, размер, шрифты, повторный импорт и все PNG-превью. Microsoft PowerPoint непосредственно не запускался.
-- SVG: все три диаграммы отрендерены и просмотрены.
-- UX JavaScript: проверены переходы failure → reduction → compare → export, маркировка synthetic, блокировка сокращения при PASS и reset в DOM-имитации.
-- Полная браузерная проверка макета не выполнена: в среде отсутствует браузер, загрузка Chromium не удалась. Перед показом открыть HTML в Chrome/Edge и проверить настольное и мобильное окно.
-- Backend, Docker-стенд и алгоритмы не реализованы; нагрузочные и интеграционные тесты не проводились. (устарело, см. обновления ниже: backend и стенд реализованы и запускались 14 и 18 ноября 2026; нагрузочные тесты по-прежнему не проводились.)
+- Structure and required files: checked by scripts/validate_package.py.
+- JSON and diagram XML: parse; 22 unique tasks with valid local dependencies.
+- YouTrack import: the dry run builds 22 request bodies; no network or server was used. The real assignment of custom fields was not checked.
+- PPTX: 12 slides; structure, size, fonts, re-import and all PNG previews checked. Microsoft PowerPoint itself was not started.
+- SVG: all three diagrams rendered and viewed.
+- UX JavaScript: the transitions failure → reduction → compare → export, the synthetic labelling, the blocking of reduction on PASS and reset checked in a DOM simulation.
+- A full browser check of the mockup was not done: the environment had no browser and the Chromium download failed. Before showing it, open the HTML in Chrome/Edge and check the desktop and mobile window.
+- The backend, the Docker stand and the algorithms are not implemented; no load or integration tests were run. (Outdated, see the updates below: the backend and the stand were implemented and run on 14 and 18 November 2026; load tests have still not been run.)
 
-Это проверка артефактов подготовки, а не отчёт о валидации исследовательских гипотез.
+This is a check of the preparation artifacts, not a report on validating the research hypotheses.
 
-Дополнительно: проверены 50 листов / 291 тема исходной таблицы; точного совпадения нет. Ключевые разделы S01/S02/S09 сверены по полным текстам. В протокол внесены общая валидация всех baseline и запрет отсечения по одной наблюдавшейся связи. Это изменения проектирования, не экспериментальные измерения.
+Also: 50 sheets / 291 topics of the source table were checked; there is no exact match. The key sections of S01/S02/S09 were compared with the full texts. The protocol now includes a common validation of all baselines and a ban on pruning by a single observed link. These are design changes, not experimental measurements.
 
-## Обновление: 14 ноября 2026
+## Update: 14 November 2026
 
-Backend и Docker-стенд реализованы (Go: controller/proxy/runner/oracle/reducer, демо-сервисы orders/payments/inventory, PostgreSQL ×2) и запущены в этой среде через `docker compose -f deploy/docker-compose.yml up -d --build`. Это первый реальный (не синтетический) прогон платформы; проверка Алдияром, Асхатом и руководителем ещё не проведена.
+The backend and the Docker stand are implemented (Go: controller/proxy/runner/oracle/reducer, the orders/payments/inventory demo services, PostgreSQL ×2) and started in this environment with `docker compose -f deploy/docker-compose.yml up -d --build`. This is the first real (not synthetic) run of the platform; at the time it had not been reviewed by Aldiyar, Askhat or the supervisor (the team review took place on 11 December 2026, see the last update).
 
-Проверено реальным выполнением, не моделированием:
-- `config/scenario.example.json` (одно вмешательство `drop_response_after_success`) воспроизводит двойной платёж: proxy завершает запрос к payments успешно, обрывает соединение с orders, orders повторяет запрос, payments (намеренно не идемпотентен в этом демо) создаёт вторую запись платежа; oracle (`payment_exactly_once`) фиксирует нарушение. Результат: `COMPLETED` / `ORIGINAL_FAILURE`.
-- `config/scenarios/multi-fault-demo.json` (два вмешательства, одно из них — не влияющий на инвариант decoy) после `POST /api/runs/{id}/reduce` с `algorithm=ddmin` корректно сокращается до одного необходимого вмешательства за 5 реальных прогонов против живого стенда.
-- Конкурентный `POST /api/runs` при занятом стенде возвращает 409, а не второй запуск.
-- Невалидный сценарий (неизвестный тип action) отклоняется `POST /api/scenarios` с 422 до какой-либо активности на стенде.
-- Автоматические интеграционные тесты: `go test -tags=integration ./tests/integration/...` — 4/4 PASS на момент записи 14 ноября (на 18 ноября базовый набор — 5/5 PASS, плюс новые тесты, см. обновление от 18 ноября ниже).
+Checked by real execution, not by simulation:
+- `config/scenario.example.json` (one `drop_response_after_success` intervention) reproduces a double payment: the proxy completes the request to payments successfully, drops the connection to orders, orders retries, payments (deliberately not idempotent in this demo) creates a second payment row; the oracle (`payment_exactly_once`) records the violation. Result: `COMPLETED` / `ORIGINAL_FAILURE`.
+- `config/scenarios/multi-fault-demo.json` (two interventions, one of them a decoy that does not affect the invariant) is correctly reduced by `POST /api/runs/{id}/reduce` with `algorithm=ddmin` to the one necessary intervention in 5 real runs against the live stand.
+- A concurrent `POST /api/runs` while the stand is busy returns 409, not a second run.
+- An invalid scenario (unknown action type) is rejected by `POST /api/scenarios` with 422 before any activity on the stand.
+- Automated integration tests: `go test -tags=integration ./tests/integration/...` — 4/4 PASS at the time of the 14 November entry (on 18 November the base set is 5/5 PASS, plus new tests, see the 18 November update below).
 
-Это проверка реализации (backend работает так, как описано в контракте), а не защита исследовательских гипотез из tests/EVALUATION.md: шестисценарный сравнительный эксперимент DEMO-50 (3 алгоритма x 10 повторов x 6 сценариев = 180 trials) выполнен 9 декабря 2026 и записан в `tests/experiment/evidence/compare-s1-s6/`, `tests/results.csv` -- его проекция (см. раздел DEMO-50 ниже и `scripts/validate_package.py`, "Do not fabricate results"). Результат предварительный и не рецензирован командой. H1: преимущества dependency_aware над ddmin не наблюдается (одинаковое число запусков и наборы во всех шести сценариях), но предполагавшийся механизм (порядок по наблюдавшимся связям, ADR-005) не реализован и не оценивался. H2: доля воспроизведения 180/180 у всех алгоритмов, что согласуется с гипотезой; формальная статистическая проверка не проводилась. NFR03 (30/30 на S1) записан отдельно, раздел DEMO-43.
+This is a check of the implementation (the backend works as the contract describes), not a defence of the research hypotheses of tests/EVALUATION.md: the six-scenario comparison experiment DEMO-50 (3 algorithms x 10 trials x 6 scenarios = 180 trials) was run on 9 December 2026 and recorded in `tests/experiment/evidence/compare-s1-s6/`; `tests/results.csv` is its projection (see the DEMO-50 section below and `scripts/validate_package.py`, "Do not fabricate results"). The results and the campaign decisions were reviewed by the team on 11 December 2026. H1: no advantage of dependency_aware over ddmin is observed (the same number of runs and the same sets in all six scenarios), but the intended mechanism (ordering by observed links, ADR-005) is not implemented and was not evaluated. H2: the reproduction rate is 180/180 for all algorithms, which agrees with the hypothesis; no formal statistical test was done. NFR03 (30/30 on S1) is recorded separately, in the DEMO-43 section.
 
-Web UI (React+TypeScript+Vite) реализован в `src/web` и проверен тем же способом — реальным запуском в браузере против живого стенда (основной путь: загрузка сценария → запуск → таймлайн с `dropped`/`parent_event_id` → reduce → export; нехэппи-пути: невалидный сценарий, STAND_BUSY 409). При этой проверке нашёлся и был исправлен настоящий дефект контракта API: `POST /api/runs` не отличал отсутствующее поле `active_intervention_ids` от явного пустого списка, из-за чего нельзя было запросить прогон с нулём активных вмешательств (нужен для сравнения с исправленной версией, FR11). Исправлено в `src/controller/api.go`; регрессия закрыта тестом `TestZeroActiveInterventions_RunsCleanBaseline`. Мобильная раскладка 390 px и реальный UX-пилот с участниками (docs/08-ux.md) не проверялись.
+The web UI (React+TypeScript+Vite) is implemented in `src/web` and checked the same way — by a real run in a browser against the live stand (main path: load scenario → run → timeline with `dropped`/`parent_event_id` → reduce → export; unhappy paths: invalid scenario, STAND_BUSY 409). This check found and fixed a real defect of the API contract: `POST /api/runs` did not distinguish a missing `active_intervention_ids` field from an explicit empty list, so a run with zero active interventions could not be requested (needed for the comparison with a fixed version, FR11). Fixed in `src/controller/api.go`; the regression is covered by `TestZeroActiveInterventions_RunsCleanBaseline`. The 390 px mobile layout and a real UX pilot with participants (docs/08-ux.md) were not checked.
 
-## Обновление: 18 ноября 2026 — DEMO-52 (runner / oracle / reducer: FR02, FR06, FR08, FR09, NFR06)
+## Update: 18 November 2026 — DEMO-52 (runner / oracle / reducer: FR02, FR06, FR08, FR09, NFR06)
 
-Среда: реальный стенд Docker Compose на одной машине; Go 1.27 локально и golang:1.25 в образе. Это проверка реализации на демонстрационном стенде, а не эксперимент из tests/EVALUATION.md. Код ещё не проверен Алдияром, Асхатом и руководителем; интервью и отзыв руководителя не проводились и не записывались.
+Environment: a real Docker Compose stand on one machine; Go 1.27 locally and golang:1.25 in the image. This is a check of the implementation on the demo stand, not the experiment of tests/EVALUATION.md. At the time the code had not been reviewed by Aldiyar, Askhat or the supervisor; interviews and supervisor feedback had not taken place and were not recorded.
 
-### Что запускалось
+### What was run
 
-- До изменений: `go build` и `go vet` без замечаний, юнит-тесты ok, интеграционные 5/5 PASS.
-- После изменений: `go test -count=1 ./...` — все пакеты ok; `go test -race -count=3` — без замечаний; `go test -tags=integration -count=1 ./tests/integration/...` — 5 прежних тестов и новые из `tests/integration/acceptance_test.go` PASS (около 32 с).
-- Новые юнит-тесты верхнего уровня: reducer 27 (всего 33), controller 23 (пакетных тестов раньше не было; фейки хранилища, runner, oracle, proxy и SUT в памяти), oracle 2, proxy 2 новых (всего 8). Итого 66 тестов верхнего уровня в этих четырёх пакетах; в среде при подготовке этой записи юнит-прогон повторён и совпал.
-- Новые интеграционные тесты (против живого стенда): `TestOracle_ClassifiesOutcomes` (4 подтеста), `TestReduction_AllAlgorithms_ConfirmedBudgetedRepeatable` (2 сценария × 3 алгоритма), `TestCancel_RunAndReduction` (3 подтеста), `TestReset_ClearsPreviousRunState` (проверка через `docker compose exec psql`), `TestReduce_UnknownAlgorithmRejected`.
-- Проверка мутациями: 15 мутаций на отдельной копии кода, все «убиты» новыми тестами. Часть «убийств» могла быть ошибкой компиляции, а не падением теста; это не полноценный mutation-score.
+- Before the changes: `go build` and `go vet` clean, unit tests ok, integration 5/5 PASS.
+- After the changes: `go test -count=1 ./...` — all packages ok; `go test -race -count=3` — clean; `go test -tags=integration -count=1 ./tests/integration/...` — the 5 earlier tests and the new ones from `tests/integration/acceptance_test.go` PASS (about 32 s).
+- New top-level unit tests: reducer 27 (33 in total), controller 23 (the package had no tests before; in-memory fakes of the store, runner, oracle, proxy and SUT), oracle 2, proxy 2 new (8 in total). 66 top-level tests in these four packages; the unit run was repeated in the environment while preparing this entry and matched.
+- New integration tests (against the live stand): `TestOracle_ClassifiesOutcomes` (4 subtests), `TestReduction_AllAlgorithms_ConfirmedBudgetedRepeatable` (2 scenarios × 3 algorithms), `TestCancel_RunAndReduction` (3 subtests), `TestReset_ClearsPreviousRunState` (checked through `docker compose exec psql`), `TestReduce_UnknownAlgorithmRejected`.
+- Mutation check: 15 mutations on a separate copy of the code, all "killed" by the new tests. Some "kills" may have been compile errors rather than test failures; this is not a full mutation score.
 
-### Три дефекта, воспроизведённые на нетронутом стенде до исправления
+### Three defects reproduced on an untouched stand before the fix
 
-1. R3: второй `POST /api/runs/{id}/reduce` по тому же run возвращал 500 `illegal transition COMPLETED -> RESETTING` (ID кандидатов повторялись и переиспользовали терминальное состояние). Исправлено: уникальные ID кандидатов `<run>-<reduction>-c<N>`; повторное сокращение одного и того же run теперь работает (проверено вживую).
-2. O1: сценарий с `http_error 503` на обе попытки платежа (платёж не создан ни разу) классифицировался как ORIGINAL_FAILURE. Исправлено: oracle отличает `duplicate` (count > 1 → ORIGINAL_FAILURE) от `missing` (count = 0 → OTHER_FAILURE).
-3. O3: селектор, который никогда не срабатывает (попытка 5), давал PASS. Исправлено: proxy возвращает число срабатываний каждого вмешательства, при числе совпадений != 1 исход INAPPLICABLE.
+1. R3: a second `POST /api/runs/{id}/reduce` on the same run returned 500 `illegal transition COMPLETED -> RESETTING` (candidate IDs repeated and reused a terminal state). Fixed: unique candidate IDs `<run>-<reduction>-c<N>`; reducing the same run again now works (checked live).
+2. O1: a scenario with `http_error 503` on both payment attempts (no payment ever created) was classified as ORIGINAL_FAILURE. Fixed: the oracle distinguishes `duplicate` (count > 1 → ORIGINAL_FAILURE) from `missing` (count = 0 → OTHER_FAILURE).
+3. O3: a selector that never fires (attempt 5) gave PASS. Fixed: the proxy returns how many times each intervention fired; if the match count is != 1 the outcome is INAPPLICABLE.
 
-### Что изменено в поведении (проверяемо по коду)
+### What changed in behaviour (verifiable in the code)
 
-- Классификация (`classify`, src/controller/orchestrator.go): TIMEOUT > INAPPLICABLE > ORIGINAL_FAILURE > OTHER_FAILURE > PASS. Таймаут checkout 15 с; orders теперь передаёт контекст запроса, поэтому прерванный checkout перестаёт повторять запросы.
-- Runner: хеш seed-файла сверяется перед каждым Reset; после коммита число строк трёх таблиц сверяется с состоянием внутри транзакции; любая ошибка Reset прерывает запуск до активации proxy и checkout (INFRA_ERROR, не вердикт о приложении).
-- Reducer: исходный полный набор подтверждается 3/3 (1 пробный + 3 подтверждающих запуска); каждый принятый кандидат подтверждается 3/3, нестабильный отклоняется с пометкой Unstable; всегда отдаётся последний подтверждённый набор; бюджет списывается за каждое исполнение, включая подтверждения и проверку пустого набора; попадания в кэш бесплатны (`cache_hits`); `Budget.Clamp` ограничивает 100 запусками / 10 минутами; первая достигнутая граница даёт `BUDGET_EXHAUSTED_RUNS` или `BUDGET_EXHAUSTED_SECONDS` (исполнение, прерванное дедлайном, считается бюджетной остановкой, а не infra-ошибкой); пустой набор проверяется перед объявлением результата минимальным; допустимость кандидатов (`depends_on` сценария) одинакова для ddmin, sequential и dependency_aware, у dependency_aware отличается только порядок; sequential повторяет проходы до неподвижной точки; при infra-ошибке и отмене возвращается частичный результат (`INFRA_ERROR` / `CANCELLED`), а не отбрасывается.
-- Cancel (FR09): `POST /api/runs/{id}/cancel` останавливает и сокращение в процессе (stop_reason `CANCELLED`, последний подтверждённый набор сохраняется, родительский run не меняется); для завершённого run возвращает 200 `{"status":"not_running","state":...}` вместо ложного подтверждения.
-- API: ответ `reduce` содержит `reduction_id, run_id, state, confirmed, one_minimal, unstable, runs_used, max_runs, max_seconds, confirmation_runs, cache_hits, skipped_invalid, stop_reason, error?, duration_ms` (надмножество прежних полей; web UI не менялся и совместим); неизвестный алгоритм → 422 `UNKNOWN_ALGORITHM`; новый `GET /api/reductions/{id}`; новая таблица `reductions` в deploy/sql/metadata_schema.sql и идемпотентно создаётся `store.EnsureSchema` при старте контроллера (чтобы работали существующие volume).
+- Classification (`classify`, src/controller/orchestrator.go): TIMEOUT > INAPPLICABLE > ORIGINAL_FAILURE > OTHER_FAILURE > PASS. The checkout timeout is 15 s; orders now passes the request context, so an interrupted checkout stops retrying.
+- Runner: the seed file hash is checked before every Reset; after the commit the row counts of the three tables are compared with the state inside the transaction; any Reset error aborts the run before the proxy is activated and before checkout (INFRA_ERROR, not a verdict about the application).
+- Reducer: the original full set is confirmed 3/3 (1 trial + 3 confirmation runs); every accepted candidate is confirmed 3/3, an unstable one is rejected and marked Unstable; the last confirmed set is always returned; the budget is charged for every execution, including confirmations and the empty-set check; cache hits are free (`cache_hits`); `Budget.Clamp` caps at 100 runs / 10 minutes; the first limit reached gives `BUDGET_EXHAUSTED_RUNS` or `BUDGET_EXHAUSTED_SECONDS` (an execution interrupted by the deadline counts as a budget stop, not an infra error); the empty set is checked before a result is declared minimal; candidate validity (the scenario's `depends_on`) is the same for ddmin, sequential and dependency_aware, dependency_aware differs only in order; sequential repeats passes until a fixed point; on an infra error or cancellation a partial result (`INFRA_ERROR` / `CANCELLED`) is returned, not discarded.
+- Cancel (FR09): `POST /api/runs/{id}/cancel` also stops a reduction in progress (stop_reason `CANCELLED`, the last confirmed set is kept, the parent run is not changed); for a finished run it returns 200 `{"status":"not_running","state":...}` instead of a false confirmation.
+- API: the `reduce` response contains `reduction_id, run_id, state, confirmed, one_minimal, unstable, runs_used, max_runs, max_seconds, confirmation_runs, cache_hits, skipped_invalid, stop_reason, error?, duration_ms` (a superset of the previous fields; the web UI did not change and stays compatible); unknown algorithm → 422 `UNKNOWN_ALGORITHM`; new `GET /api/reductions/{id}`; a new `reductions` table in deploy/sql/metadata_schema.sql, created idempotently by `store.EnsureSchema` at controller start (so existing volumes work).
 
-### Результаты на живом стенде (18 ноября 2026)
+### Results on the live stand (18 November 2026)
 
-- `config/scenario.example.json`: ORIGINAL_FAILURE; в таблице payments две записи `succeeded` для заказа; проверка: expected 1, actual 2; журнал proxy: попытка 1 forwarded 200, затем fault/dropped (действие fault-1), попытка 2 forwarded. Сокращение: ddmin `runs_used=5` (1 пробный + 3 подтверждающих полного набора + 1 проверка пустого набора → PASS), принято [fault-1], minimal; sequential 5, dependency_aware 5; сокращённый набор воспроизводит 3/3.
-- `config/scenarios/multi-fault-demo.json`: ORIGINAL_FAILURE с обоими вмешательствами; ddmin `runs_used=9` (4 для полного набора, чанк [fault-1] 1+3, проверка пустого набора → PASS), принято [fault-1], decoy отброшен; sequential 10, dependency_aware 9; сокращённый набор воспроизводит 3/3 ORIGINAL_FAILURE; повторное сокращение того же run работает.
-- NFR06: бюджет сценария `runs=3` → остановка `BUDGET_EXHAUSTED_RUNS` при `runs_used=3/3`, `confirmed=false`, полный набор сохранён; `seconds=4` → `BUDGET_EXHAUSTED_SECONDS` через 4,011 с. Потолок 100 запусков / 10 минут вживую не доводился до срабатывания (проверен только юнит-тестами через `Clamp`).
-- FR09: выполняющийся run → CANCELLED без исхода; сокращение, отменённое посреди кандидата → stop_reason `CANCELLED`, родительский run остаётся ORIGINAL_FAILURE, стенд пригоден для следующего запуска.
+- `config/scenario.example.json`: ORIGINAL_FAILURE; the payments table has two `succeeded` rows for the order; check: expected 1, actual 2; proxy journal: attempt 1 forwarded 200, then fault/dropped (action fault-1), attempt 2 forwarded. Reduction: ddmin `runs_used=5` (1 trial + 3 confirmations of the full set + 1 empty-set check → PASS), accepted [fault-1], minimal; sequential 5, dependency_aware 5; the reduced set reproduces 3/3.
+- `config/scenarios/multi-fault-demo.json`: ORIGINAL_FAILURE with both interventions; ddmin `runs_used=9` (4 for the full set, chunk [fault-1] 1+3, empty-set check → PASS), accepted [fault-1], decoy dropped; sequential 10, dependency_aware 9; the reduced set reproduces 3/3 ORIGINAL_FAILURE; reducing the same run again works.
+- NFR06: scenario budget `runs=3` → stop `BUDGET_EXHAUSTED_RUNS` at `runs_used=3/3`, `confirmed=false`, full set kept; `seconds=4` → `BUDGET_EXHAUSTED_SECONDS` after 4.011 s. The 100 runs / 10 minutes cap was not reached live (checked only by unit tests through `Clamp`).
+- FR09: a running run → CANCELLED without an outcome; a reduction cancelled in the middle of a candidate → stop_reason `CANCELLED`, the parent run stays ORIGINAL_FAILURE, the stand is usable for the next run.
 
-Это результаты отдельных запусков на демо-стенде, а не серия повторов с доверительными интервалами; `tests/results.csv` по-прежнему содержит только заголовок.
+These are results of single runs on the demo stand, not a series of trials with confidence intervals; `tests/results.csv` still contains only the header.
 
-### Таблица приёмки
+### Acceptance table
 
-| Требование | Где реализовано | Как проверено | Результат |
+| Requirement | Where implemented | How checked | Result |
 |---|---|---|---|
-| FR02 Сброс стенда | src/runner/runner.go (`Reset`), src/controller/orchestrator.go (`executeOnce`) | Юнит: ошибка Reset прерывает запуск до proxy/checkout (`TestExecuteOnce_ResetFailure_NothingElseRuns_FR02`). Вживую: `TestReset_ClearsPreviousRunState`. Отдельного автотеста на подмену seed-файла и на сверку числа строк нет: проверено чтением кода и косвенно успешными прогонами. *(С 3 декабря: подмена и удаление seed-файла покрыты `src/runner/runner_test.go`, живой тест расширен; изоляция от запоздавших записей предыдущего run не гарантирована — отдельный блокер, см. DEMO-64 ниже. С 7 декабря исправлено в DEMO-74: ограда запуска в test-app БД и безопасное завершение run, см. раздел DEMO-74.)* | PASS с ограничениями: сброс — SQL-TRUNCATE трёх таблиц, а не пересоздание volume; `deploy/sql/seed.sql` намеренно пуст, поэтому «восстановление seed» = пустые таблицы |
-| FR06 Oracle | src/oracle/oracle.go, `classify` в orchestrator.go | Юнит: oracle 2 (с 28 ноября 2026 — 6, путь запроса покрыт изолированно, см. раздел DEMO-55 ниже), controller (`TestClassify*`, infra-ошибка oracle не вердикт). Вживую: `TestOracle_ClassifiesOutcomes` — двойной платёж → ORIGINAL_FAILURE (expected 1, actual 2), платёж не создан → OTHER_FAILURE, без сбоя → PASS, селектор не сработал → INAPPLICABLE. TIMEOUT проверен только юнит-тестами. *С 8 декабря 2026: TIMEOUT вызван вживую (`TestFR06_LiveTimeout`, подтест CLI `TIMEOUT exits 12`), см. раздел DEMO-63.* | PASS для PASS / ORIGINAL_FAILURE / OTHER_FAILURE / INAPPLICABLE; TIMEOUT — только юнит (вживую не вызывался: демо-клиент orders обрывает вызов через 3 с → 502 → OTHER_FAILURE, для живых 15 с нужен другой SUT). *С DEMO-63 — PASS и для TIMEOUT вживую, на обычном демо-SUT.* |
-| FR08 Сокращение | src/reducer/*.go, `Reduce` в orchestrator.go | Юнит: reducer 33, controller `TestReduce_*`. Вживую: 2 сценария × 3 алгоритма (`TestReduction_AllAlgorithms_ConfirmedBudgetedRepeatable`), сокращённый набор 3/3. | PASS на двух демо-сценариях. «Минимальный» = 1-minimal относительно допустимых кандидатов, проверенных условий и пустого набора, не глобальный минимум; 3/3 не доказывает детерминизм. Сравнительный эксперимент из tests/EVALUATION.md не проводился |
-| FR09 Отмена | `Cancel` в orchestrator.go, `cancelRun` в api.go | Юнит: `TestExecuteRun_CancelWhileSUTBlocks_*`, `TestReduce_CancelDuringReduce_*`. Вживую: `TestCancel_RunAndReduction` (3 подтеста). | PASS: CANCELLED, не PASS; новые кандидаты не запускаются; стенд освобождается |
-| NFR06 Бюджет | `Budget.Clamp`, `session.execute` в src/reducer/reducer.go | Юнит: бюджет с учётом подтверждений, `Clamp` до 100 / 10 мин (`TestReduce_BudgetClampedTo100RunsAnd600Seconds`). Вживую: бюджет сценария `runs=3` и `seconds=4` (результаты выше). | PASS для границ по запускам и по секундам при малых бюджетах сценария; сам потолок 100 / 10 мин вживую не достигался |
+| FR02 Stand reset | src/runner/runner.go (`Reset`), src/controller/orchestrator.go (`executeOnce`) | Unit: a Reset error aborts the run before proxy/checkout (`TestExecuteOnce_ResetFailure_NothingElseRuns_FR02`). Live: `TestReset_ClearsPreviousRunState`. There is no separate automated test for a replaced seed file or for the row-count check: checked by reading the code and indirectly by successful runs. *(Since 3 December: replacing and deleting the seed file are covered by `src/runner/runner_test.go`, the live test is extended; isolation from late writes of the previous run is not guaranteed — a separate blocker, see DEMO-64 below. Since 7 December fixed in DEMO-74: run fence in the test-app DB and a safe end of a run, see the DEMO-74 section.)* | PASS with limitations: the reset is an SQL TRUNCATE of three tables, not a volume re-creation; `deploy/sql/seed.sql` is deliberately empty, so "restoring the seed" = empty tables |
+| FR06 Oracle | src/oracle/oracle.go, `classify` in orchestrator.go | Unit: oracle 2 (since 28 November 2026 — 6, the query path is covered in isolation, see the DEMO-55 section below), controller (`TestClassify*`, an oracle infra error is not a verdict). Live: `TestOracle_ClassifiesOutcomes` — double payment → ORIGINAL_FAILURE (expected 1, actual 2), no payment created → OTHER_FAILURE, no fault → PASS, selector did not fire → INAPPLICABLE. TIMEOUT checked only by unit tests. *Since 8 December 2026: TIMEOUT triggered live (`TestFR06_LiveTimeout`, CLI subtest `TIMEOUT exits 12`), see the DEMO-63 section.* | PASS for PASS / ORIGINAL_FAILURE / OTHER_FAILURE / INAPPLICABLE; TIMEOUT unit only (not triggered live: the orders demo client cuts the call after 3 s → 502 → OTHER_FAILURE; a live 15 s needs another SUT). *Since DEMO-63 — PASS for TIMEOUT live too, on the ordinary demo SUT.* |
+| FR08 Reduction | src/reducer/*.go, `Reduce` in orchestrator.go | Unit: reducer 33, controller `TestReduce_*`. Live: 2 scenarios × 3 algorithms (`TestReduction_AllAlgorithms_ConfirmedBudgetedRepeatable`), reduced set 3/3. | PASS on two demo scenarios. "Minimal" = 1-minimal with respect to the valid candidates, the checked conditions and the empty set, not a global minimum; 3/3 does not prove determinism. The comparison experiment of tests/EVALUATION.md was not run at the time |
+| FR09 Cancellation | `Cancel` in orchestrator.go, `cancelRun` in api.go | Unit: `TestExecuteRun_CancelWhileSUTBlocks_*`, `TestReduce_CancelDuringReduce_*`. Live: `TestCancel_RunAndReduction` (3 subtests). | PASS: CANCELLED, not PASS; no new candidates start; the stand is released |
+| NFR06 Budget | `Budget.Clamp`, `session.execute` in src/reducer/reducer.go | Unit: budget including confirmations, `Clamp` to 100 / 10 min (`TestReduce_BudgetClampedTo100RunsAnd600Seconds`). Live: scenario budget `runs=3` and `seconds=4` (results above). | PASS for the run and second limits with small scenario budgets; the 100 / 10 min cap itself was not reached live |
 
-### Известные ограничения
+### Known limitations
 
-1. TIMEOUT проверен только юнит-тестами; живой 15-секундный таймаут не вызывался. *Снято в DEMO-63 (8 декабря 2026).*
-2. Колонка `runs.runs_consumed` не используется (бюджет — в `reductions`). Вердикты `candidates.accepted` / `confirmations` записываются в конце сокращения (см. дополнение ниже); при аварийном завершении процесса посреди сокращения они не сохраняются.
-3. `deploy/sql/seed.sql` пуст намеренно; `seed_hash` в обоих обязательных сценариях — заглушка `TO_BE_COMPUTED` и не сравнивается с `SeedHash` runner (FR07 вне объёма этой задачи). *(Устарело с 3 декабря: FR07 закрепляет `seed_hash` при импорте и отклоняет несовпадение с 409; см. DEMO-64 ниже.)* Поле `"kind": "example-not-executable"` в сценариях не менялось, хотя они выполняются.
-4. Сброс — SQL-truncate трёх своих таблиц, а не пересоздание Docker volume (как и раньше).
-5. 1-minimal относится только к допустимым кандидатам, проверенным условиям и пустому набору; глобальный минимум не заявляется. Подтверждение 3/3 не доказывает детерминизм.
-6. Один процесс, одновременно один запуск; dependency_aware использует только `LeafFirstOrder` для порядка.
-7. Web UI не менялся: новые поля ответа не показываются, для `stop_reason` `INFRA_ERROR` в `explainStopReason` может не быть текста.
-8. На macOS обращаться к контроллеру по `127.0.0.1`, а не `localhost` (на :7000 по IPv6/wildcard слушает AirPlay).
-9. Проверка мутациями и живые прогоны выполнены в одной среде; это не полный эксперимент tests/EVALUATION.md.
-10. `Options.Valid` не применяется к полному набору (он берётся из уже проверенного сценария).
+1. TIMEOUT checked only by unit tests; the live 15-second timeout was not triggered. *Removed in DEMO-63 (8 December 2026).*
+2. The `runs.runs_consumed` column is not used (the budget is in `reductions`). The `candidates.accepted` / `confirmations` verdicts are written at the end of the reduction (see the addendum below); if the process crashes in the middle of a reduction they are not saved.
+3. `deploy/sql/seed.sql` is deliberately empty; `seed_hash` in both required scenarios is the placeholder `TO_BE_COMPUTED` and is not compared with the runner's `SeedHash` (FR07 was out of scope of this task). *(Outdated since 3 December: FR07 pins `seed_hash` at import and rejects a mismatch with 409; see DEMO-64 below.)* The field `"kind": "example-not-executable"` in the scenarios was not changed, although they are executed.
+4. The reset is an SQL truncate of its three tables, not a Docker volume re-creation (as before).
+5. 1-minimal refers only to the valid candidates, the checked conditions and the empty set; no global minimum is claimed. A 3/3 confirmation does not prove determinism.
+6. One process, one run at a time; dependency_aware uses only `LeafFirstOrder` for the order.
+7. The web UI did not change: the new response fields are not shown, and `explainStopReason` may have no text for the `INFRA_ERROR` stop_reason.
+8. On macOS, reach the controller at `127.0.0.1`, not `localhost` (AirPlay listens on :7000 over IPv6/wildcard).
+9. The mutation check and the live runs were done in one environment; this is not the full experiment of tests/EVALUATION.md.
+10. `Options.Valid` is not applied to the full set (it comes from an already validated scenario).
 
-### Дополнение 18 ноября 2026: правки по результатам внешнего ревью (ultrareview)
+### Addendum 18 November 2026: fixes after the external review
 
-Внешнее ревью ветки нашло реальные дефекты в новом коде; исправлены и покрыты тестами:
-- Контроллер больше не завершается, если metadata DB ещё не принимает TCP-соединения при старте: `EnsureSchema` повторяется до 30 раз с паузой 1 с.
-- Два вмешательства с одинаковым selector отклоняются при импорте сценария (неоднозначное совпадение, FR03); раньше одно из них молча затиралось в proxy и весь запуск давал INAPPLICABLE.
-- Ответ proxy на deactivate без счётчиков `fired` (несовместимая сборка) теперь INFRA_ERROR, а не вердикт INAPPLICABLE.
-- `POST /api/runs` с неизвестным ID в `active_intervention_ids` → 422 `UNKNOWN_INTERVENTION`.
-- FR09: функция отмены регистрируется синхронно (`StartRun`) до ответа 202, поэтому cancel сразу после старта не теряется.
-- Запись состояния кандидата после выполнения ограничена по времени (10 с) и не зависит от отмены контекста, но больше не может бесконечно удерживать стенд; создание записи кандидата подчиняется контексту сокращения.
-- Новые тесты: `src/controller/review_fixes_test.go`, `internal/schema/selector_dup_test.go`, два интеграционных теста; юнит-прогон с `-race` и интеграционный набор (12 тестов верхнего уровня) PASS на пересобранном стенде.
+The external review of the branch found real defects in the new code; they are fixed and covered by tests:
+- The controller no longer exits if the metadata DB does not accept TCP connections yet at start: `EnsureSchema` is retried up to 30 times with a 1 s pause.
+- Two interventions with the same selector are rejected at scenario import (ambiguous match, FR03); before, one of them was silently overwritten in the proxy and the whole run gave INAPPLICABLE.
+- A proxy answer to deactivate without the `fired` counters (incompatible build) is now INFRA_ERROR, not an INAPPLICABLE verdict.
+- `POST /api/runs` with an unknown ID in `active_intervention_ids` → 422 `UNKNOWN_INTERVENTION`.
+- FR09: the cancel function is registered synchronously (`StartRun`) before the 202 answer, so a cancel right after the start is not lost.
+- Writing a candidate's state after execution is time-bounded (10 s) and independent of context cancellation, but can no longer hold the stand forever; creating the candidate row follows the reduction context.
+- New tests: `src/controller/review_fixes_test.go`, `internal/schema/selector_dup_test.go`, two integration tests; the unit run with `-race` and the integration set (12 top-level tests) PASS on the rebuilt stand.
 
-Последнее замечание ревью (колонки `candidates.accepted` / `confirmations`) исправлено отдельно, см. следующее дополнение.
+The last review remark (the `candidates.accepted` / `confirmations` columns) was fixed separately, see the next addendum.
 
-### Дополнение 18 ноября 2026: персистентность `candidates.accepted` / `confirmations`
+### Addendum 18 November 2026: persisting `candidates.accepted` / `confirmations`
 
-Колонки предусмотрены схемой метаданных (сущность «candidate» в docs/07-architecture.md), но всегда записывались как false / 0 и нигде не читались. Теперь редуктор возвращает `Result.Decisions` (вердикт по каждому кандидату, воспроизведшему сбой на экранирующем прогоне, включая исходный набор), а контроллер записывает его в строку экранирующего прогона этого набора (`store.SetCandidateDecision`). Семантика: `accepted=true, confirmations=3` — подтверждён 3/3; `accepted=false, confirmations=k` (k = 0–2) — кандидат нестабилен или остановка наступила посреди подтверждения; подтверждающие строки и не воспроизведшие сбой кандидаты остаются false/0.
+The columns are in the metadata schema (the "candidate" entity in docs/07-architecture.md) but were always written as false / 0 and never read. Now the reducer returns `Result.Decisions` (a verdict for every candidate that reproduced the failure on its screening run, including the original set), and the controller writes it into the row of that set's screening run (`store.SetCandidateDecision`). Semantics: `accepted=true, confirmations=3` — confirmed 3/3; `accepted=false, confirmations=k` (k = 0–2) — the candidate is unstable or the stop came in the middle of the confirmation; confirmation rows and candidates that did not reproduce the failure stay false/0.
 
-Проверено на реальном PostgreSQL (multi-fault-demo, ddmin, 9 выполнений): строки #1 (полный набор) и #5 (`["fault-1"]`) — `accepted=t, confirmations=3`; остальные 7 строк (3 подтверждения полного набора, 3 подтверждения `["fault-1"]`, проверка пустого набора → PASS) — `f/0`. При бюджете `runs=6` строка `["fault-1"]` — `accepted=f, confirmations=1`, а редуктор сохранил полностью подтверждённый исходный набор (`confirmed=true`, `BUDGET_EXHAUSTED_RUNS`). Автоматически: юнит-тесты `src/reducer/decisions_test.go` (4), `TestReduce_PersistsCandidateDecisions` и интеграционный `TestReduction_PersistsCandidateAcceptanceInPostgres` (запрашивает таблицу напрямую через `psql`: число строк = `runs_used`, ровно 2 принятые строки, `SUM(confirmations)` = `confirmation_runs`, последний принятый набор = результат сокращения).
+Checked on real PostgreSQL (multi-fault-demo, ddmin, 9 executions): rows #1 (full set) and #5 (`["fault-1"]`) — `accepted=t, confirmations=3`; the other 7 rows (3 confirmations of the full set, 3 confirmations of `["fault-1"]`, the empty-set check → PASS) — `f/0`. With budget `runs=6` the `["fault-1"]` row is `accepted=f, confirmations=1`, and the reducer kept the fully confirmed original set (`confirmed=true`, `BUDGET_EXHAUSTED_RUNS`). Automated: unit tests `src/reducer/decisions_test.go` (4), `TestReduce_PersistsCandidateDecisions` and the integration test `TestReduction_PersistsCandidateAcceptanceInPostgres` (queries the table directly through `psql`: row count = `runs_used`, exactly 2 accepted rows, `SUM(confirmations)` = `confirmation_runs`, the last accepted set = the reduction result).
 
-Ограничение: вердикты пишутся один раз в конце сокращения; если процесс контроллера аварийно завершится посреди сокращения, строки останутся false/0, а запись в `reductions` — в состоянии RUNNING.
+Limitation: the verdicts are written once at the end of the reduction; if the controller process crashes in the middle of a reduction, the rows stay false/0 and the `reductions` row stays RUNNING.
 
-## Обновление: 28 ноября 2026 — DEMO-55 (oracle: изолированные юнит-тесты, FR06)
+## Update: 28 November 2026 — DEMO-55 (oracle: isolated unit tests, FR06)
 
-Среда: macOS, Go 1.27.4 локально, Docker Compose v5.6.1. Это проверка реализации на демонстрационном стенде, а не эксперимент из tests/EVALUATION.md. Код ещё не проверен Алдияром, Асхатом и руководителем.
+Environment: macOS, Go 1.27.4 locally, Docker Compose v5.6.1. This is a check of the implementation on the demo stand, not the experiment of tests/EVALUATION.md. At the time the code had not been reviewed by Aldiyar, Askhat or the supervisor.
 
-### Что изменено
+### What changed
 
-- `src/oracle/oracle.go`: поле `Oracle` теперь узкий неэкспортируемый интерфейс `rowQuerier` (только `QueryRow`); `*pgxpool.Pool` ему удовлетворяет, это проверяется при компиляции. `New(*pgxpool.Pool)`, `Check`, `EvaluatePaymentExactlyOnce`, текст SQL и семантика не изменились; новых зависимостей нет.
-- `src/oracle/oracle_query_test.go`: 4 новых теста верхнего уровня (всего в пакете 6). Они идут через `Check` → `paymentExactlyOnce` → `QueryRow`/`Scan` с фейком в памяти; PostgreSQL и Docker не нужны.
+- `src/oracle/oracle.go`: the `Oracle` field is now a narrow unexported interface `rowQuerier` (only `QueryRow`); `*pgxpool.Pool` satisfies it, which is checked at compile time. `New(*pgxpool.Pool)`, `Check`, `EvaluatePaymentExactlyOnce`, the SQL text and the semantics did not change; no new dependencies.
+- `src/oracle/oracle_query_test.go`: 4 new top-level tests (6 in the package). They go through `Check` → `paymentExactlyOnce` → `QueryRow`/`Scan` with an in-memory fake; neither PostgreSQL nor Docker is needed.
   - count 0 / 1 / 2 / 5 → `missing` / PASS / `duplicate`, expected `1`, actual = count.
-  - Запрос: таблица `payments`, оба условия `order_id = $1` и `status = 'succeeded'` через AND; единственный параметр — order_id, в текст SQL он не подставляется; в запрос передаётся контекст вызывающего. Сверка SQL не зависит от пробелов и переносов, регистра ключевых слов и порядка двух условий, но зависит от смысла: `TestSucceededPaymentsQueryMatcher` фиксирует, что принимается (переформатирование) и что отклоняется (нет фильтра, OR, `!=`, другой литерал, таблица или параметр).
-  - Ошибка запроса или сканирования, `pgx.ErrNoRows`, отмена, дедлайн, ошибка после частичной записи значения → `infra_error=true`, `violated=false`, без kind, expected и actual; ошибка оборачивает причину (`errors.Is`).
+  - Query: table `payments`, both conditions `order_id = $1` and `status = 'succeeded'` joined with AND; the only parameter is order_id, it is not interpolated into the SQL text; the caller's context is passed to the query. The SQL comparison ignores whitespace and line breaks, keyword case and the order of the two conditions, but not the meaning: `TestSucceededPaymentsQueryMatcher` pins what is accepted (reformatting) and what is rejected (no filter, OR, `!=`, another literal, table or parameter).
+  - A query or scan error, `pgx.ErrNoRows`, cancellation, deadline, an error after a partially written value → `infra_error=true`, `violated=false`, no kind, expected or actual; the error wraps the cause (`errors.Is`).
 
-### Что запускалось
+### What was run
 
-- Покрытие `src/oracle` (`go test -coverprofile`, `go tool cover -func`): до изменений 57,1 % (`paymentExactlyOnce` 0 %), после 100 %.
-- `go test -count=1 -v ./src/oracle/...`, `go test -race -count=1 ./src/oracle/...`, `go test -count=1 ./...`, `go vet ./...` — ok, без замечаний.
-- Проверка мутациями на копии `oracle.go`: 9 мутаций (снят фильтр status, OR вместо AND, другая таблица, другой параметр, подстановка order_id в текст SQL, ошибка игнорируется, `%v` вместо `%w`, `context.Background()` вместо контекста вызова, `Violated=true` при ошибке БД) — все обнаружены новыми тестами; безобидное переформатирование SQL тесты не ломает. Это не полноценный mutation-score.
-- Стенд: `docker compose -f deploy/docker-compose.yml -f <override> up -d --build`, образы пересобраны (контроллер содержит изменение). Порт 7000 на macOS занят AirPlay, поэтому контроллер опубликован на `127.0.0.1:7100` локальным override вне репозитория (`ports: !override ["127.0.0.1:7100:7000"]`). В интеграционных тестах адрес `127.0.0.1:7000` зашит, поэтому их бинарник (`go test -c -tags=integration`, linux) запускался в контейнере в сетевом пространстве контроллера (`--network container:reproservice-controller-1`).
-  - Тесты oracle: `TestOracle_ClassifiesOutcomes` (4 подтеста: двойной платёж → ORIGINAL_FAILURE с expected 1 / actual 2, платёж не создан → OTHER_FAILURE, без сбоя → PASS, селектор не сработал → INAPPLICABLE), `TestDoublePaymentScenario_ReproducesAndReduces`, `TestZeroActiveInterventions_RunsCleanBaseline` — PASS.
-  - Весь интеграционный набор: 11 PASS, 2 SKIP (`TestReset_ClearsPreviousRunState`, `TestReduction_PersistsCandidateAcceptanceInPostgres`: в контейнере нет docker CLI для `docker compose exec`); в этом прогоне эти два теста не проверялись.
+- Coverage of `src/oracle` (`go test -coverprofile`, `go tool cover -func`): 57.1 % before the changes (`paymentExactlyOnce` 0 %), 100 % after.
+- `go test -count=1 -v ./src/oracle/...`, `go test -race -count=1 ./src/oracle/...`, `go test -count=1 ./...`, `go vet ./...` — ok, clean.
+- Mutation check on a copy of `oracle.go`: 9 mutations (status filter removed, OR instead of AND, another table, another parameter, order_id interpolated into the SQL text, error ignored, `%v` instead of `%w`, `context.Background()` instead of the caller's context, `Violated=true` on a DB error) — all caught by the new tests; a harmless reformatting of the SQL does not break the tests. This is not a full mutation score.
+- Stand: `docker compose -f deploy/docker-compose.yml -f <override> up -d --build`, images rebuilt (the controller contains the change). Port 7000 on macOS is taken by AirPlay, so the controller is published on `127.0.0.1:7100` by a local override outside the repository (`ports: !override ["127.0.0.1:7100:7000"]`). The integration tests hard-code `127.0.0.1:7000`, so their binary (`go test -c -tags=integration`, linux) was run in a container in the controller's network namespace (`--network container:reproservice-controller-1`).
+  - Oracle tests: `TestOracle_ClassifiesOutcomes` (4 subtests: double payment → ORIGINAL_FAILURE with expected 1 / actual 2, no payment created → OTHER_FAILURE, no fault → PASS, selector did not fire → INAPPLICABLE), `TestDoublePaymentScenario_ReproducesAndReduces`, `TestZeroActiveInterventions_RunsCleanBaseline` — PASS.
+  - The whole integration set: 11 PASS, 2 SKIP (`TestReset_ClearsPreviousRunState`, `TestReduction_PersistsCandidateAcceptanceInPostgres`: the container has no docker CLI for `docker compose exec`); these two tests were not checked in this run.
 
-### Ограничения
+### Limitations
 
-1. Фейк повторяет поведение pgx (ошибка приходит из `Scan`), но не является pgx; корректность SQL на реальной схеме подтверждают только интеграционные тесты.
-2. Нет одного юнит-теста «настоящий Oracle + оркестратор»: тесты oracle фиксируют форму результата при ошибке БД, а `TestExecuteOnce_OracleInfraErrorAndOracleErrorAreErrorsNotOutcomes_FR06` — что такая форма становится ошибкой запуска, а не исходом.
-3. Интеграционный прогон одиночный, на одной машине; ошибка БД на живом стенде (остановка PostgreSQL посреди проверки) не вызывалась.
+1. The fake mimics pgx (the error comes from `Scan`) but is not pgx; only the integration tests confirm the SQL against the real schema.
+2. There is no single unit test "real Oracle + orchestrator": the oracle tests pin the shape of the result on a DB error, and `TestExecuteOnce_OracleInfraErrorAndOracleErrorAreErrorsNotOutcomes_FR06` pins that this shape becomes a run error, not an outcome.
+3. The integration run is a single one, on one machine; a DB error on the live stand (stopping PostgreSQL in the middle of a check) was not triggered.
 
-## Обновление: 1 декабря 2026 — DEMO-50, этап 1 (окружение и инфраструктура эксперимента)
+## Update: 1 December 2026 — DEMO-50, stage 1 (experiment environment and infrastructure)
 
-Это проверка инфраструктуры эксперимента на **отладочных** сценариях, а не эксперимент из tests/EVALUATION.md: ни один из шести оценочных сценариев не запускался, `tests/results.csv` по-прежнему содержит только заголовок. Код ещё не проверен Алдияром, Асхатом и руководителем.
+This is a check of the experiment infrastructure on **debug** scenarios, not the experiment of tests/EVALUATION.md: none of the six evaluation scenarios was run, `tests/results.csv` still contains only the header. At the time the code had not been reviewed by Aldiyar, Askhat or the supervisor.
 
-### Среда
+### Environment
 
-macOS 26.6.2, Apple M3 (8 ядер, 8 ГБ), Go 1.27.4 локально и golang:1.25 в образе, Docker 29.9.2 / Compose 5.6.1 (Docker VM: 8 CPU, 3,8 ГиБ). Ограничений CPU/памяти у контейнеров нет (cgroup `max`), это записывается в манифест кампании. Порт 7000 занят AirPlay (ControlCenter), поэтому контроллер публикуется на `127.0.0.1:7100` через подключаемый override `deploy/compose.local-port.yml`. Машина работала от батареи; для длинных прогонов нужно сетевое питание.
+macOS 26.6.2, Apple M3 (8 cores, 8 GB), Go 1.27.4 locally and golang:1.25 in the image, Docker 29.9.2 / Compose 5.6.1 (Docker VM: 8 CPU, 3.8 GiB). The containers have no CPU/memory limits (cgroup `max`); this is written into the campaign manifest. Port 7000 is taken by AirPlay (ControlCenter), so the controller is published on `127.0.0.1:7100` through the optional override `deploy/compose.local-port.yml`. The machine ran on battery; long runs need mains power.
 
-### Что добавлено
+### What was added
 
-- `tests/experiment/`: харнесс эксперимента (Go, только стандартная библиотека и `internal/schema`) и README с инструкцией.
-  - Использует только публичный API контроллера и сессию `psql` только для чтения.
-  - Трассировка каждой попытки: append-only, с fsync.
-  - Возобновление без повторов завершённых испытаний.
-  - Режимы debug / pilot / official с разными правилами допуска и раздельными каталогами.
-  - Перед каждым испытанием проверяются идентичность контроллера, ID контейнеров и образов, хеш seed (файл репозитория = файл в контейнере = строка в журнале контроллера) и Git-коммит.
-  - Подкоманды `verify` (целостность) и `csv` (производное представление, не `tests/results.csv`).
-- `deploy/Dockerfile.go-service`, `deploy/docker-compose.yml`: метка `org.opencontainers.image.revision` из аргумента сборки `SOURCE_REVISION` (по умолчанию `unknown`). Поведение сервисов не меняется. pilot/official принимают только образы, собранные из записанного коммита при чистом дереве.
+- `tests/experiment/`: the experiment harness (Go, standard library and `internal/schema` only) and a README with instructions.
+  - It uses only the controller's public API and a read-only `psql` session.
+  - A trace of every attempt: append-only, with fsync.
+  - Resume without repeating finished trials.
+  - debug / pilot / official modes with different admission rules and separate directories.
+  - Before every trial it checks the controller identity, the container and image IDs, the seed hash (repository file = file in the container = line in the controller log) and the Git commit.
+  - Subcommands `verify` (integrity) and `csv` (a derived view, not `tests/results.csv`).
+- `deploy/Dockerfile.go-service`, `deploy/docker-compose.yml`: the label `org.opencontainers.image.revision` from the build argument `SOURCE_REVISION` (default `unknown`). The services' behaviour does not change. pilot/official accept only images built from the recorded commit on a clean tree.
 - `.gitignore`: `tests/experiment/out/debug/`; `.dockerignore`: `tests/experiment/out`.
 
-### Перекрёстная проверка перед коммитом: найдено и исправлено
+### Cross-check before the commit: found and fixed
 
-Каждое исправление закрыто регрессионным тестом (`tests/experiment/review_regression_test.go`, `lock_unix_test.go`, `store_test.go`). Три теста проверены откатом соответствующего исправления: без него тест падает.
+Every fix is covered by a regression test (`tests/experiment/review_regression_test.go`, `lock_unix_test.go`, `store_test.go`). Three tests were checked by reverting the corresponding fix: without it the test fails.
 
-| Серьёзность | Дефект | Исправление |
+| Severity | Defect | Fix |
 |---|---|---|
-| Высокая | Записанный коммит никак не был связан с запущенными образами | Метка ревизии в образах; статус `image_provenance` в каждой записи; pilot/official требуют `match` |
-| Высокая | Повторное создание кампании с тем же именем на том же стенде давало `DUPLICATE_REQUEST` во всех испытаниях: ключи идемпотентности совпадали. Воспроизведено вживую. | Случайный `campaign_uid` в ключах |
-| Высокая | Блокировка была только на каталог кампании: две кампании могли одновременно работать с одним стендом | Блокировка стенда (`flock`) |
-| Средняя | После SIGKILL оставалась «зависшая» блокировка, которую нужно было удалять вручную. Наблюдалось вживую. | `flock`: ядро освобождает блокировку при гибели процесса |
-| Средняя | У запросов, кроме `/reduce`, не было тайм-аута: зависший контроллер вешал харнесс без записи | Тайм-аут 30 с на запрос |
-| Средняя | Сокращение со `stop_reason` INFRA_ERROR/CANCELLED записывалось как завершённое испытание | Статус INFRA_ERROR (`REDUCER_INFRA_ERROR` / `REDUCTION_CANCELLED`), данные сохраняются |
-| Средняя | Поведение при невоспроизведении родительского прогона было скрытым значением по умолчанию | Обязательный параметр `parent_not_reproduced` (`reduce` / `record_only`) входит в идентичность кампании |
-| Средняя | Нули вместо «не измерено»: счётчики пропущенных повторов, медиана и максимум при отсутствии выполнений | Значения `null` |
-| Средняя | `out_dir` вне репозитория ломал `git status`; запуск из подкаталога проверял чистоту только части дерева | Запуск только из корня репозитория; исключение каталога вывода, только если он внутри репозитория |
-| Средняя | Пересоздание контейнера с тем же образом посреди кампании не обнаруживалось | ID контейнеров входят в отпечаток окружения |
-| Средняя | Прерванный харнесс оставлял прогон выполняющимся на стенде | Отмена прогона при прерывании |
-| Средняя | Номер новой попытки мог совпасть с номером попытки, чья строка `trial_start` оборвалась при сбое, и перезаписать её сырые файлы | Номер выбирается с учётом существующих каталогов |
-| Средняя | Тайм-ауты не записывались | Записываются в каждой сессии и записи испытания |
-| Низкая | Дублирование логики dry-run; второй Ctrl-C не завершал процесс; оборванные строки молча пропускались при возобновлении; незавершённые попытки только подсчитывались | Общая функция `inspect`; второй сигнал завершает процесс; предупреждение при возобновлении; `verify` перечисляет незавершённые попытки |
+| High | The recorded commit was not linked to the running images in any way | A revision label in the images; an `image_provenance` status in every record; pilot/official require `match` |
+| High | Creating a campaign with the same name again on the same stand gave `DUPLICATE_REQUEST` in all trials: the idempotency keys were the same. Reproduced live. | A random `campaign_uid` in the keys |
+| High | The lock was only on the campaign directory: two campaigns could work with one stand at the same time | A stand lock (`flock`) |
+| Medium | After SIGKILL a stale lock remained and had to be removed by hand. Observed live. | `flock`: the kernel releases the lock when the process dies |
+| Medium | Requests other than `/reduce` had no timeout: a hung controller hung the harness without a record | A 30 s timeout per request |
+| Medium | A reduction with `stop_reason` INFRA_ERROR/CANCELLED was recorded as a finished trial | INFRA_ERROR status (`REDUCER_INFRA_ERROR` / `REDUCTION_CANCELLED`), the data is kept |
+| Medium | The behaviour when the parent run does not reproduce was a hidden default | A required `parent_not_reproduced` parameter (`reduce` / `record_only`) that is part of the campaign identity |
+| Medium | Zeros instead of "not measured": skipped replay counters, median and maximum without executions | `null` values |
+| Medium | An `out_dir` outside the repository broke `git status`; running from a subdirectory checked only part of the tree for cleanliness | Run only from the repository root; the output directory is excluded only if it is inside the repository |
+| Medium | Re-creating a container with the same image in the middle of a campaign was not detected | Container IDs are part of the environment fingerprint |
+| Medium | An interrupted harness left a run executing on the stand | The run is cancelled on interruption |
+| Medium | A new attempt number could equal that of an attempt whose `trial_start` line was cut off by a crash, and overwrite its raw files | The number is chosen with the existing directories in mind |
+| Medium | Timeouts were not recorded | Recorded in every session and trial record |
+| Low | Duplicated dry-run logic; a second Ctrl-C did not end the process; truncated lines were silently skipped on resume; unfinished attempts were only counted | A shared `inspect` function; a second signal ends the process; a warning on resume; `verify` lists unfinished attempts |
 
-### Что запускалось
+### What was run
 
-- `go vet ./...`, `git diff --check`: без замечаний.
-- `gofmt -l`: файлы харнесса отформатированы. Шесть файлов, существовавших до этой ветки (`internal/schema/run.go`, `internal/schema/scenario.go`, `src/controller/api.go`, `src/proxy/main.go`, `src/reducer/reducer.go`, `src/runner/runner.go`), не отформатированы; они не менялись.
-- `go test -count=1 ./tests/experiment/...` и `-race`: ok, 61 тест верхнего уровня. Покрытие пакета: 70,5 % до проверки, 73,8 % после. Не покрыты юнит-тестами обёртки над docker и CLI; их проверяет живой прогон.
-- `go test -count=1 ./...`: все пакеты ok.
-- Стенд пересобран с `SOURCE_REVISION=$(go run ./tests/experiment revision)`. Дерево не закоммичено, поэтому все 5 собираемых образов помечены `17e963f…-dirty` и харнесс сообщает provenance «built from a dirty tree». pilot/official такой стенд не допустили бы.
-- Живой прогон, отладочная кампания `debug-smoke`: 2 отладочных сценария × ddmin / dependency_aware × 2 повтора, по 3 повтора сокращённого набора.
-  - Второй харнесс с другой кампанией на том же стенде отклонён блокировкой стенда.
-  - SIGKILL посреди сокращения: контроллер записал это сокращение как CANCELLED после 1 выполнения. Немедленное возобновление прошло без ручной очистки (файлы блокировок остались на диске, но не мешают), испытание перезапущено как попытка 2.
-  - `verify`: 8/8 завершено, 9 попыток, целостность OK, убитая попытка перечислена вместе с её сырыми файлами.
-  - Во всех записях число выполнений в БД метаданных равно `runs_used`, сохранённая запись сокращения равна ответу `/reduce`, предупреждений нет.
-  - Сценарий без сбоя: `ORIGINAL_NOT_REPRODUCED`, итоговый размер и счётчики повторов `null`.
-  - Пересоздание контейнера proxy (тот же образ) обнаружено: возобновление отклонено (exit 2).
-- Интеграционный набор (`-tags=integration`): бинарник для linux запущен в контейнере `docker:cli` в сетевом пространстве контроллера, с сокетом Docker. **13/13 PASS, 0 SKIP**, включая два теста, пропущенные в DEMO-55.
-- Наблюдение, не результат эксперимента: на отладочных сценариях одно выполнение (reset + checkout + oracle) занимало около 15–50 мс, испытание около 0,3–1 с. Основное время испытания уходит на проверки окружения перед ним.
+- `go vet ./...`, `git diff --check`: clean.
+- `gofmt -l`: the harness files are formatted. Six files that existed before this branch (`internal/schema/run.go`, `internal/schema/scenario.go`, `src/controller/api.go`, `src/proxy/main.go`, `src/reducer/reducer.go`, `src/runner/runner.go`) are not formatted; they were not changed.
+- `go test -count=1 ./tests/experiment/...` and `-race`: ok, 61 top-level tests. Package coverage: 70.5 % before the cross-check, 73.8 % after. The docker and CLI wrappers are not covered by unit tests; the live run checks them.
+- `go test -count=1 ./...`: all packages ok.
+- The stand was rebuilt with `SOURCE_REVISION=$(go run ./tests/experiment revision)`. The tree was not committed, so all 5 built images are labelled `17e963f…-dirty` and the harness reports the provenance "built from a dirty tree". pilot/official would not admit such a stand.
+- Live run, debug campaign `debug-smoke`: 2 debug scenarios × ddmin / dependency_aware × 2 trials, 3 replays of the reduced set each.
+  - A second harness with another campaign on the same stand was rejected by the stand lock.
+  - SIGKILL in the middle of a reduction: the controller recorded that reduction as CANCELLED after 1 execution. An immediate resume worked without manual cleanup (the lock files stayed on disk but do not get in the way), the trial was restarted as attempt 2.
+  - `verify`: 8/8 finished, 9 attempts, integrity OK, the killed attempt is listed together with its raw files.
+  - In all records the number of executions in the metadata DB equals `runs_used`, the saved reduction record equals the `/reduce` answer, no warnings.
+  - A scenario without a failure: `ORIGINAL_NOT_REPRODUCED`, the final size and the replay counters are `null`.
+  - Re-creation of the proxy container (same image) was detected: resume rejected (exit 2).
+- Integration set (`-tags=integration`): the linux binary was run in a `docker:cli` container in the controller's network namespace, with the Docker socket. **13/13 PASS, 0 SKIP**, including the two tests skipped in DEMO-55.
+- An observation, not an experiment result: on the debug scenarios one execution (reset + checkout + oracle) took about 15–50 ms, a trial about 0.3–1 s. Most of a trial's time goes to the environment checks before it.
 
-### Ограничения
+### Limitations
 
-1. Провенанс опирается на метку, заданную при сборке. Ручная сборка с неверным `SOURCE_REVISION` не обнаруживается; `revision` и README дают правильную команду.
-2. Блокировка стенда действует только между процессами харнесса. Web UI и интеграционные тесты могут занять стенд; это видно по `stand_busy_retries` или ведёт к `INFRA_ERROR STAND_BUSY`.
-3. Время reset отдельно не измеряется (null). Доступно только время одного выполнения целиком.
-4. Пиковые нагрузки и длинные кампании не проверялись. Работа от батареи и фоновые процессы фиксируются, но не контролируются.
-5. Сценарий, где все образы помечены точно коммитом (`match`), проверен только юнит-тестами: дерево не закоммичено.
+1. Provenance relies on a label set at build time. A manual build with a wrong `SOURCE_REVISION` is not detected; `revision` and the README give the right command.
+2. The stand lock works only between harness processes. The web UI and the integration tests can take the stand; this shows in `stand_busy_retries` or leads to `INFRA_ERROR STAND_BUSY`.
+3. The reset time is not measured separately (null). Only the time of a whole execution is available.
+4. Peak loads and long campaigns were not checked. Battery power and background processes are recorded but not controlled.
+5. The case where all images are labelled exactly with the commit (`match`) was checked only by unit tests: the tree was not committed.
 
-### Решения, ожидающие команды
+### Decisions awaiting the team
 
-- ADR-005: реализация упорядочивания по наблюдавшимся связям (отдельная задача) или переформулировка H1.
-- 120 или 180 испытаний.
-- Политика повторов (`per_trial` / `per_accepted_set`).
+- ADR-005: implementing the ordering by observed links (a separate task) or rewording H1.
+- 120 or 180 trials.
+- Replay policy (`per_trial` / `per_accepted_set`).
 - `parent_not_reproduced`.
-- Отображение записей на колонки `tests/results.csv`.
-- Правило `scripts/validate_package.py`.
-- Измерение reset.
-- Окончательные определения шести сценариев, включая изменения SUT/oracle для S2/S3.
+- Mapping of the records to the `tests/results.csv` columns.
+- The `scripts/validate_package.py` rule.
+- Measuring the reset.
+- Final definitions of the six scenarios, including SUT/oracle changes for S2/S3.
 
-## Обновление: 2 декабря 2026 — DEMO-40 (FR14, TC-FR14: CLI для CI)
+*Status on 11 December 2026: the choices made in the official campaign (180 trials, `per_accepted_set` replays, `parent_not_reproduced=record_only`, the `tests/results.csv` mapping, the S1–S6 definitions) were reviewed and accepted by the team. The ADR-005 ordering is still not implemented, so H1 is reported as untested for that mechanism.*
 
-`reprocli` (`src/cli/`) запускает один сценарий через публичный API контроллера и завершается кодом, который различает PASS, нарушение инварианта и инфраструктурную ошибку. Контроллер, reducer, oracle, SUT, харнесс эксперимента, сценарии и `tests/results.csv` не менялись. Код ещё не проверен Алдияром, Асхатом и руководителем; изменения не закоммичены.
+## Update: 2 December 2026 — DEMO-40 (FR14, TC-FR14: CLI for CI)
 
-### Среда
+`reprocli` (`src/cli/`) runs one scenario through the controller's public API and exits with a code that distinguishes PASS, an invariant violation and an infrastructure error. The controller, reducer, oracle, SUT, experiment harness, scenarios and `tests/results.csv` did not change. At the time the code had not been reviewed by Aldiyar, Askhat or the supervisor and the changes were not committed.
 
-macOS 26.6.2, Apple M3 (8 ядер, 8 ГБ), Go 1.27.4, Docker 29.9.2 / Compose 5.6.1 (Docker VM: 8 CPU, 3,8 ГиБ), питание от батареи. Стенд пересобран с `SOURCE_REVISION=$(go run ./tests/experiment revision)` и override `deploy/compose.local-port.yml` (контроллер на `127.0.0.1:7100`; `:7000` занят AirPlay и отвечает 403). Дерево не закоммичено, поэтому все 5 собираемых образов помечены `e2e93d4…-dirty`; это не провенанс чистого коммита. Перед запуском: `/healthz` 200, неизвестный run → `404 RUN_NOT_FOUND` с correlation_id, хеш seed в журнале контроллера совпадает с `deploy/sql/seed.sql`, процессов харнесса нет, единственный файл блокировки (`out/debug/debug-smoke/.lock`) никем не удерживается.
+### Environment
 
-### Контракт exit codes
+macOS 26.6.2, Apple M3 (8 cores, 8 GB), Go 1.27.4, Docker 29.9.2 / Compose 5.6.1 (Docker VM: 8 CPU, 3.8 GiB), battery power. The stand was rebuilt with `SOURCE_REVISION=$(go run ./tests/experiment revision)` and the override `deploy/compose.local-port.yml` (controller on `127.0.0.1:7100`; `:7000` is taken by AirPlay and answers 403). The tree was not committed, so all 5 built images are labelled `e2e93d4…-dirty`; this is not clean-commit provenance. Before the run: `/healthz` 200, unknown run → `404 RUN_NOT_FOUND` with correlation_id, the seed hash in the controller log matches `deploy/sql/seed.sql`, no harness processes, the only lock file (`out/debug/debug-smoke/.lock`) is not held by anyone.
 
-0 PASS · 10 ORIGINAL_FAILURE · 11 OTHER_FAILURE · 12 TIMEOUT · 13 INAPPLICABLE · 14 CANCELLED (внешняя отмена) · 20 INFRA_ERROR · 21 ошибка контроллера/транспорта/протокола · 22 истёк `-timeout` CLI · 64 ошибка аргументов · 65 невалидный сценарий · 130 SIGINT/SIGTERM. Коды 1 и 2 не используются (`go run` сводит любой ненулевой код к 1, panic в Go даёт 2). Подробности, JSON-результат и семантика отмены: `src/cli/README.md`.
+### Exit-code contract
 
-### Перекрёстная проверка перед коммитом: найдено и исправлено
+0 PASS · 10 ORIGINAL_FAILURE · 11 OTHER_FAILURE · 12 TIMEOUT · 13 INAPPLICABLE · 14 CANCELLED (external cancel) · 20 INFRA_ERROR · 21 controller/transport/protocol error · 22 CLI `-timeout` expired · 64 argument error · 65 invalid scenario · 130 SIGINT/SIGTERM. Codes 1 and 2 are not used (`go run` turns any non-zero code into 1, a Go panic gives 2). Details, the JSON result and the cancel semantics: `src/cli/README.md`.
 
-| Серьёзность | Находка | Исправление и регрессионный тест |
+### Cross-check before the commit: found and fixed
+
+| Severity | Finding | Fix and regression test |
 |---|---|---|
-| Высокая | Живой подтест внешней отмены отправлял `cancel` через `postJSON`, у которого адрес жёстко `:7000`; на macOS это AirPlay | Отмена идёт на `REPRO_CONTROLLER_URL`; подтест проходит вживую |
-| Средняя | Сигнал, пришедший, пока ответ с вердиктом был в пути, давал вердикт, а не 130; в окне ожидания после отмены — 130 | Прерывание проверяется до классификации ответа; `TestPoll_InterruptWinsOverInFlightVerdict` |
-| Средняя | 202/200 с непригодным телом на `POST /api/runs` (run, вероятно, создан) не повторялся: CLI выходил с 21, run оставался работать без ID | Такой ответ считается неоднозначным и повторяется с тем же ключом; подтесты `202 without run id is recovered as a replay`, `persistently malformed creation response` |
-| Средняя | Ожидание терминального состояния после отмены опрашивало с `-poll-interval`; при интервале ≥ 20 с терминальное состояние не наблюдалось | Интервал в этом окне не больше 250 мс; `TestRun_GraceWindowPollingIsCappedWithLongPollInterval` |
-| Средняя | Тесты дедлайна с `-timeout` 100–150 мс разыменовывали `Cancel` без проверки; под нагрузкой дедлайн мог наступить до создания run и уронить весь тестовый бинарник | Дедлайн 400 мс и `mustCancel` с понятной ошибкой |
-| Средняя | Живой тест INFRA_ERROR регистрировал восстановление inventory после `stop` и не проверял, чей это контейнер | Восстановление регистрируется до `stop`; проверяется метка `com.docker.compose.project=reproservice` |
+| High | The live external-cancel subtest sent `cancel` through `postJSON`, whose address is hard-coded to `:7000`; on macOS that is AirPlay | The cancel goes to `REPRO_CONTROLLER_URL`; the subtest passes live |
+| Medium | A signal that arrived while the verdict response was in flight gave the verdict, not 130; in the waiting window after a cancel it gave 130 | The interruption is checked before the response is classified; `TestPoll_InterruptWinsOverInFlightVerdict` |
+| Medium | A 202/200 with an unusable body on `POST /api/runs` (the run was probably created) was not retried: the CLI exited with 21 and the run kept running without an ID | Such an answer is treated as ambiguous and retried with the same key; subtests `202 without run id is recovered as a replay`, `persistently malformed creation response` |
+| Medium | Waiting for the terminal state after a cancel polled at `-poll-interval`; with an interval ≥ 20 s the terminal state was not observed | In that window the interval is at most 250 ms; `TestRun_GraceWindowPollingIsCappedWithLongPollInterval` |
+| Medium | Deadline tests with a `-timeout` of 100–150 ms dereferenced `Cancel` without a check; under load the deadline could come before the run was created and crash the whole test binary | A 400 ms deadline and `mustCancel` with a clear error |
+| Medium | The live INFRA_ERROR test registered the restore of inventory after `stop` and did not check whose container it was | The restore is registered before `stop`; the label `com.docker.compose.project=reproservice` is checked |
 
-Каждый из трёх регрессионных тестов кода (M1–M3) падает, если вернуть соответствующий фрагмент прежнего `run.go` (проверено через `go test -overlay`, репозиторий не менялся), и проходит с исправлением.
+Each of the three code regression tests (M1–M3) fails if the corresponding fragment of the old `run.go` is put back (checked with `go test -overlay`, the repository was not changed) and passes with the fix.
 
-Не исправлялось (низкая серьёзность, описано в `src/cli/README.md`): сигнал во время очистки после дедлайна не меняет результат 22; второй сигнал ровно во время записи JSON может оборвать строку; `encoding/json` сопоставляет поля без учёта регистра.
+Not fixed (low severity, described in `src/cli/README.md`): a signal during the cleanup after a deadline does not change the result 22; a second signal exactly while the JSON is written can cut the line; `encoding/json` matches fields case-insensitively.
 
-### Что запускалось
+### What was run
 
-- `gofmt -l` по изменённым Go-файлам: чисто. `go build ./...`, `go vet ./...`, `go vet -tags=integration ./tests/integration/...`, `git diff --check`: без замечаний.
-- `go test -count=1 -v ./src/cli/...`: 34 теста верхнего уровня и 108 подтестов PASS, 0 FAIL, 0 SKIP. `-race`: ok.
-- Процессный уровень: собранный бинарник в каталоге вне репозитория; реальный код выхода ОС совпадает с `exit_code` в JSON для всех 12 кодов (130 — настоящими SIGINT и SIGTERM). Второй сигнал завершает процесс сразу, без JSON. `go run` действительно превращает код 10 в 1.
-- Покрытие `src/cli`: 94,6 % до перекрёстной проверки, 94,7 % после. `main()` и обёртка `run()` исполняются только внутри бинарника в процессных тестах и в покрытие не входят.
-- `go test -count=1 ./...` и `go test -race -count=1 ./...`: все пакеты ok.
+- `gofmt -l` on the changed Go files: clean. `go build ./...`, `go vet ./...`, `go vet -tags=integration ./tests/integration/...`, `git diff --check`: clean.
+- `go test -count=1 -v ./src/cli/...`: 34 top-level tests and 108 subtests PASS, 0 FAIL, 0 SKIP. `-race`: ok.
+- Process level: the built binary in a directory outside the repository; the real OS exit code equals `exit_code` in the JSON for all 12 codes (130 with real SIGINT and SIGTERM). A second signal ends the process at once, without JSON. `go run` does turn code 10 into 1.
+- Coverage of `src/cli`: 94.6 % before the cross-check, 94.7 % after. `main()` and the `run()` wrapper execute only inside the binary in the process tests and are not in the coverage.
+- `go test -count=1 ./...` and `go test -race -count=1 ./...`: all packages ok.
 
-### Живая проверка TC-FR14 (собранный бинарник, стенд на 127.0.0.1:7100)
+### Live check of TC-FR14 (built binary, stand on 127.0.0.1:7100)
 
-| Случай | `$?` | `result` в JSON | Состояние run |
+| Case | `$?` | `result` in JSON | Run state |
 |---|---|---|---|
 | `config/scenario.example.json` | 10 | VIOLATION | COMPLETED / ORIGINAL_FAILURE (expected 1, actual 2) |
-| задержка 50 мс на inventory | 0 | PASS | COMPLETED / PASS |
-| `http_error 503` на попытки 1 и 2 платежа | 11 | OTHER_FAILURE | COMPLETED / OTHER_FAILURE |
-| селектор с attempt 7 | 13 | INAPPLICABLE | COMPLETED / INAPPLICABLE |
-| внешний `POST …/cancel` во время run | 14 | CANCELLED | CANCELLED, `cancel: null` (отменял не CLI) |
-| порт 1 (никто не слушает) | 21 | CONTROLLER_ERROR | — |
-| `127.0.0.1:7000` (AirPlay, 403) | 21 | CONTROLLER_ERROR | — (ничего не загружено) |
-| `-timeout 1s`, задержка 2,5 с | 22 | WAIT_TIMEOUT | CANCELLED, `cancel_requested`, терминальное состояние подтверждено |
-| невалидный сценарий | 65 | INVALID_SCENARIO | — (запросов к стенду нет) |
-| `reprocli run` без флагов | 64 | USAGE_ERROR | — |
-| SIGINT во время run | 130 | INTERRUPTED | CANCELLED, `cancel_requested`, подтверждено |
-| inventory остановлен (`REPRO_CLI_DISRUPTIVE=1`) | 20 | INFRA_ERROR | INFRA_ERROR: `reset failed: … health check failed for http://inventory:8083/healthz` |
+| 50 ms delay on inventory | 0 | PASS | COMPLETED / PASS |
+| `http_error 503` on payment attempts 1 and 2 | 11 | OTHER_FAILURE | COMPLETED / OTHER_FAILURE |
+| selector with attempt 7 | 13 | INAPPLICABLE | COMPLETED / INAPPLICABLE |
+| external `POST …/cancel` during the run | 14 | CANCELLED | CANCELLED, `cancel: null` (the CLI did not cancel) |
+| port 1 (nobody listening) | 21 | CONTROLLER_ERROR | — |
+| `127.0.0.1:7000` (AirPlay, 403) | 21 | CONTROLLER_ERROR | — (nothing loaded) |
+| `-timeout 1s`, 2.5 s delay | 22 | WAIT_TIMEOUT | CANCELLED, `cancel_requested`, terminal state confirmed |
+| invalid scenario | 65 | INVALID_SCENARIO | — (no requests to the stand) |
+| `reprocli run` without flags | 64 | USAGE_ERROR | — |
+| SIGINT during the run | 130 | INTERRUPTED | CANCELLED, `cancel_requested`, confirmed |
+| inventory stopped (`REPRO_CLI_DISRUPTIVE=1`) | 20 | INFRA_ERROR | INFRA_ERROR: `reset failed: … health check failed for http://inventory:8083/healthz` |
 
-- После 22, 130, внешней отмены и INFRA_ERROR следующий обычный run давал PASS. Во всех случаях stdout содержал ровно одну строку JSON, а `exit_code` в нём совпадал с кодом процесса.
-- Занятый стенд: второй CLI, запущенный во время первого run, получил 409 STAND_BUSY, дождался освобождения и завершился PASS; первый тоже PASS.
-- INFRA_ERROR: остановлен только контейнер `reproservice-inventory-1` (метка проекта проверена), тот же контейнер затем запущен снова (не пересоздан, 0 перезапусков), контрольный run после этого — PASS. Тома не удалялись, другие контейнеры не затрагивались.
-- **TIMEOUT (12) вживую не воспроизводится без изменения SUT**: orders ограничивает каждый вызов payments 3 с и делает не более 2 попыток, что меньше 15-секундного тайм-аута checkout в контроллере. Код 12 проверен только фейковым контроллером и на процессном уровне; живой подтест помечен SKIP с этой причиной. *С DEMO-63 подтест выполняется вживую (exit 12), SKIP удалён.*
+- After 22, 130, an external cancel and INFRA_ERROR the next ordinary run gave PASS. In all cases stdout contained exactly one JSON line, and its `exit_code` equalled the process code.
+- Busy stand: a second CLI started during the first run got 409 STAND_BUSY, waited for the release and ended with PASS; the first one also PASS.
+- INFRA_ERROR: only the `reproservice-inventory-1` container was stopped (project label checked), the same container was then started again (not re-created, 0 restarts), the control run afterwards was PASS. No volumes were removed, no other containers were touched.
+- **TIMEOUT (12) cannot be reproduced live without changing the SUT**: orders limits each payments call to 3 s and makes at most 2 attempts, which is less than the controller's 15-second checkout timeout. Code 12 was checked only with a fake controller and at the process level; the live subtest is marked SKIP with this reason. *Since DEMO-63 the subtest runs live (exit 12), the SKIP is removed.*
 
-### Интеграционный набор целиком
+### The whole integration set
 
-- Существующие тесты (адрес жёстко `:7000`): бинарник linux/arm64 в контейнере `docker:cli` в сетевом пространстве контроллера, с сокетом Docker, с `-test.skip 'TestCLI_'`: **13/13 PASS, 0 FAIL, 0 SKIP** (плюс 13 подтестов PASS), включая два теста с `docker compose exec`.
-- Тесты CLI на хосте (`REPRO_CONTROLLER_URL=http://127.0.0.1:7100`, `REPRO_CLI_DISRUPTIVE=1`): **2/2 PASS**; подтесты 10 PASS, 0 FAIL, 1 SKIP (TIMEOUT, см. выше).
-- Итого: 15 тестов верхнего уровня PASS, 0 FAIL, 0 SKIP; один подтест SKIP.
+- Existing tests (address hard-coded to `:7000`): a linux/arm64 binary in a `docker:cli` container in the controller's network namespace, with the Docker socket, with `-test.skip 'TestCLI_'`: **13/13 PASS, 0 FAIL, 0 SKIP** (plus 13 subtests PASS), including the two tests with `docker compose exec`.
+- CLI tests on the host (`REPRO_CONTROLLER_URL=http://127.0.0.1:7100`, `REPRO_CLI_DISRUPTIVE=1`): **2/2 PASS**; subtests 10 PASS, 0 FAIL, 1 SKIP (TIMEOUT, see above).
+- Total: 15 top-level tests PASS, 0 FAIL, 0 SKIP; one subtest SKIP.
 
-### Ограничения
+### Limitations
 
-1. TIMEOUT (12) вживую не проверен (см. выше). *Снято в DEMO-63.*
-2. Если сигнал или дедлайн приходит, пока `POST /api/runs` в пути, run может существовать без известного CLI ID; CLI предупреждает и называет ключ идемпотентности, но отменить такой run не может.
-3. Если процесс контроллера падает посреди run, run остаётся нетерминальным в БД метаданных; CLI может только выйти по тайм-ауту (22). Это свойство контроллера.
-4. Очистка после дедлайна добавляет до ~25 с к `-timeout`.
-5. Подтест «занятый стенд» зависит от времени: оба CLI обязаны пройти, но то, что второй действительно получил 409, только записывается в журнал (в этом прогоне получил).
-6. Workflow CI в репозитории нет (решение D5); пример вызова — в `src/cli/README.md`.
-7. Образы стенда помечены `-dirty`: проверка выполнена на незакоммиченном дереве.
+1. TIMEOUT (12) not checked live (see above). *Removed in DEMO-63.*
+2. If a signal or deadline comes while `POST /api/runs` is in flight, the run may exist without an ID known to the CLI; the CLI warns and names the idempotency key but cannot cancel such a run.
+3. If the controller process crashes in the middle of a run, the run stays non-terminal in the metadata DB; the CLI can only exit on timeout (22). This is a property of the controller.
+4. The cleanup after a deadline adds up to ~25 s to `-timeout`.
+5. The "busy stand" subtest depends on timing: both CLIs must pass, but the fact that the second one really got 409 is only logged (in this run it did).
+6. There is no CI workflow in the repository (decision D5); a call example is in `src/cli/README.md`.
+7. The stand images are labelled `-dirty`: the check was done on an uncommitted tree.
 
-## Обновление: 3 декабря 2026 — proxy, окружение, изоляция, накладные расходы (FR04, FR05, FR07, NFR01, NFR02, NFR04)
+## Update: 3 December 2026 — proxy, environment, isolation, overhead (FR04, FR05, FR07, NFR01, NFR02, NFR04)
 
-**Среда:**
-- Windows 11 Pro, Intel Core Ultra 5 125H, 15,4 ГБ ОЗУ;
+**Environment:**
+- Windows 11 Pro, Intel Core Ultra 5 125H, 15.4 GB RAM;
 - Docker Desktop, Docker Engine 29.4.3, Docker Compose v5.1.3;
-- Go 1.25.4 на хосте, Node 16.20.2.
+- Go 1.25.4 on the host, Node 16.20.2.
 
-Это проверка реализации на демонстрационном стенде, а не эксперимент из tests/EVALUATION.md. Код ещё не проверен Алдияром, Асхатом и руководителем.
+This is a check of the implementation on the demo stand, not the experiment of tests/EVALUATION.md. At the time the code had not been reviewed by Aldiyar, Askhat or the supervisor.
 
-### Что изменено
+### What changed
 
-- **NFR02, дефект.** Прокси менял `Authorization` и `Cookie` на `[redacted]` прямо в запросе, который уходил в сервис. Сервисы получали испорченные заголовки, а маскировать в журнале было нечего: заголовки в события не пишутся. Маскировку убрали. Секреты не попадают в журнал по построению: в `schema.Event` нет полей заголовков, прокси их не логирует.
-- **FR04, пробел в журнале.** Задержка записывалась как обычное событие `forwarded` без `action_id`, поэтому по журналу нельзя было понять, что задержку внесли мы. Теперь у события есть `action_id` и `result: "faulted"`.
-- **FR07, сделано.**
-  - Окружение фиксируется при импорте сценария: хеш seed-файла, профиль compose, ID образов, если они известны, и таймаут checkout 15 с. Заглушка `TO_BE_COMPUTED` означает «взять со стенда».
-  - Если явные значения не совпадают со стендом, импорт отклоняется с 409 `ENVIRONMENT_MISMATCH` и списком различий.
-  - Запуск и сокращение версии, которая больше не совпадает со стендом, тоже блокируются (409), пока не создана новая версия через `?repin=true`.
+- **NFR02, defect.** The proxy replaced `Authorization` and `Cookie` with `[redacted]` in the request that went to the service itself. The services received broken headers, and there was nothing to mask in the journal: headers are not written to events. The masking was removed. Secrets do not reach the journal by construction: `schema.Event` has no header fields and the proxy does not log them.
+- **FR04, gap in the journal.** A delay was recorded as an ordinary `forwarded` event without an `action_id`, so the journal did not show that we injected the delay. Now the event has an `action_id` and `result: "faulted"`.
+- **FR07, done.**
+  - The environment is pinned at scenario import: the seed file hash, the compose profile, the image IDs if known, and the 15 s checkout timeout. The placeholder `TO_BE_COMPUTED` means "take it from the stand".
+  - If explicit values do not match the stand, the import is rejected with 409 `ENVIRONMENT_MISMATCH` and a list of differences.
+  - Running and reducing a version that no longer matches the stand are blocked too (409) until a new version is created with `?repin=true`.
 - **NFR01.**
-  - Сеть `repro-net` объявлена `internal`. Наружу через отдельную сеть `repro-edge` выходит только контроллер, по-прежнему на `127.0.0.1:7000`.
-  - Список эндпоинтов API задан одной таблицей и зафиксирован тестом.
-- **NFR04.** Добавлен инструмент `tests/overhead`, проведён первый замер.
+  - The `repro-net` network is declared `internal`. Only the controller goes out, through a separate `repro-edge` network, still on `127.0.0.1:7000`.
+  - The list of API endpoints is defined by one table and pinned by a test.
+- **NFR04.** The `tests/overhead` tool was added and the first measurement was made.
 
-### Что запускалось
+### What was run
 
-- **Юнит-тесты:** `go test -count=1 ./...` — все пакеты ok. Новые тесты:
-  - proxy (`handler_test.go`): 5 тестов;
-  - controller: `environment_test.go` — 5 тестов, из них `TestPinEnvironment` с 11 подслучаями; `routes_test.go` — 1 тест;
-  - `tests/overhead`: 3 теста.
-  - Новые тесты сначала падали на старом коде: заголовки `[redacted]`, событие задержки без `action_id`, неопределённые функции FR07, выход из тестовой сети в интернет.
-- **Интеграционные тесты:** `go test -tags=integration -count=1 ./tests/integration/...` на стенде, поднятом через `scripts/stand-up.sh` с ID образов. 16 тестов PASS, в том числе новые:
-  - `TestEnvironment_PinsOnImportAndBlocksMismatch`: импорт примера → 200; чужой `seed_hash` → 409 с обоими хешами; `?repin=true` → 200; запуск → COMPLETED.
-  - `TestIsolation_TestNetworkHasNoExternalRoute`: контейнер в `repro-net` не достаёт `http://1.1.1.1`, а в стандартной сети `bridge` достаёт. До изменения тест падал.
-  - **Не прошёл `TestCLI_FR14_ExitCodesAgainstStand`** (FR14, Алдияр). На Windows тест собирает бинарник `reprocli` без расширения `.exe` и не находит его. Причина в переносимости теста, а не в изменениях этого обновления; на macOS тот же тест проходил 2 декабря (см. выше).
-- **CORS:** запрос из origin `http://localhost:5173` к `127.0.0.1:7000` после изоляции сети. Preflight даёт 204 с `Access-Control-Allow-Origin`, импорт сценария даёт 200.
+- **Unit tests:** `go test -count=1 ./...` — all packages ok. New tests:
+  - proxy (`handler_test.go`): 5 tests;
+  - controller: `environment_test.go` — 5 tests, including `TestPinEnvironment` with 11 cases; `routes_test.go` — 1 test;
+  - `tests/overhead`: 3 tests.
+  - The new tests first failed on the old code: `[redacted]` headers, a delay event without `action_id`, undefined FR07 functions, the test network reaching the internet.
+- **Integration tests:** `go test -tags=integration -count=1 ./tests/integration/...` on a stand started through `scripts/stand-up.sh` with image IDs. 16 tests PASS, including the new ones:
+  - `TestEnvironment_PinsOnImportAndBlocksMismatch`: importing the example → 200; a foreign `seed_hash` → 409 with both hashes; `?repin=true` → 200; run → COMPLETED.
+  - `TestIsolation_TestNetworkHasNoExternalRoute`: a container in `repro-net` cannot reach `http://1.1.1.1`, and in the default `bridge` network it can. Before the change the test failed.
+  - **`TestCLI_FR14_ExitCodesAgainstStand` did not pass** (FR14, Aldiyar). On Windows the test builds the `reprocli` binary without the `.exe` extension and does not find it. The cause is the test's portability, not the changes of this update; on macOS the same test passed on 2 December (see above).
+- **CORS:** a request from origin `http://localhost:5173` to `127.0.0.1:7000` after the network isolation. The preflight gives 204 with `Access-Control-Allow-Origin`, the scenario import gives 200.
 
-### NFR04: результат замера (один прогон, 3 декабря 2026)
+### NFR04: measurement result (one run, 3 December 2026)
 
-Файл: `tests/overhead/reports/report-2026-12-03.json`.
-- **Условия:** 100 запросов/с на каждый путь в течение 60 с после 5 с прогрева, `payments /healthz` напрямую и через прокси. Активного запуска нет, событие прокси отправляется в контроллер. Инструмент работает в контейнере в сети стенда.
+File: `tests/overhead/reports/report-2026-12-03.json`.
+- **Conditions:** 100 requests/s per path for 60 s after a 5 s warm-up, `payments /healthz` directly and through the proxy. No active run; the proxy event is sent to the controller. The tool runs in a container in the stand's network.
 
-| Путь | N | p50, мс | p95, мс | p99, мс | Ошибки |
+| Path | N | p50, ms | p95, ms | p99, ms | Errors |
 |---|---|---|---|---|---|
-| напрямую | 6000 | 1,048 | 1,570 | 2,242 | 0 |
-| через прокси | 6000 | 5,325 | 7,472 | 9,532 | 0 |
+| direct | 6000 | 1.048 | 1.570 | 2.242 | 0 |
+| through the proxy | 6000 | 5.325 | 7.472 | 9.532 | 0 |
 
-Добавленная задержка p95 (разность p95) — **5,9 мс при цели ≤ 20 мс**.
+Added p95 latency (difference of p95) — **5.9 ms against a target of ≤ 20 ms**.
 
-Ограничения:
-- одна машина и одно 60-секундное окно;
-- `/healthz` — не бизнес-эндпоинт;
-- сетевой слой VM Docker Desktop входит в оба пути;
-- измеряется разность перцентилей, а не перцентиль попарных разностей.
+Limitations:
+- one machine and one 60-second window;
+- `/healthz` is not a business endpoint;
+- the Docker Desktop VM network layer is part of both paths;
+- the difference of percentiles is measured, not a percentile of pairwise differences.
 
-### Известные ограничения
+### Known limitations
 
-1. Без `scripts/stand-up.sh` контроллер не знает ID образов и не сравнивает digest-ы. Остальные поля FR07 (seed, профиль, таймаут) сравниваются всегда.
-2. Версии, сохранённые до этого изменения, содержат `TO_BE_COMPUTED` и теперь блокируются с 409. Сценарий нужно импортировать заново (UI так и делает).
-3. После переключения `repro-net` в `internal` на уже поднятом стенде контейнер `postgres-meta` остался без DNS-имени, пока стенд не пересоздали через `docker compose down`. Это воспроизведено в этой среде, шаг записан в README.
-4. FR13: удержание запроса до выполнения предшественника реализовано 3 декабря, см. раздел ниже.
-5. Набор веб-тестов на Node 16.20.2 не запускается: 36 тестов падают с `ReferenceError: Response is not defined` до первой проверки, нужен Node 18+. Веб-код в этом обновлении не менялся.
+1. Without `scripts/stand-up.sh` the controller does not know the image IDs and does not compare digests. The other FR07 fields (seed, profile, timeout) are always compared.
+2. Versions saved before this change contain `TO_BE_COMPUTED` and are now blocked with 409. The scenario must be imported again (the UI does that).
+3. After switching `repro-net` to `internal` on an already running stand, the `postgres-meta` container stayed without a DNS name until the stand was re-created with `docker compose down`. This was reproduced in this environment; the step is written in the README.
+4. FR13: holding a request until its predecessor has run was implemented on 3 December, see the section below.
+5. The web test suite does not run on Node 16.20.2: 36 tests fail with `ReferenceError: Response is not defined` before the first assertion; Node 18+ is needed. The web code did not change in this update.
 
-## Обновление: 3 декабря 2026 — DEMO-64 (FR02: область seed-baseline)
+## Update: 3 December 2026 — DEMO-64 (FR02: scope of the seed baseline)
 
-Решение (вариант A): сохранить пустой детерминированный baseline и точно описать его границы. Демонстрационные данные не добавлялись: демо-SUT не читает заранее существующих строк, а новые строки сменили бы хеш seed и идентичность окружения закреплённых версий. Подробное описание: src/runner/README.md.
+Decision (option A): keep the empty deterministic baseline and describe its limits exactly. No demo data was added: the demo SUT does not read pre-existing rows, and new rows would change the seed hash and the environment identity of pinned versions. Detailed description: src/runner/README.md.
 
-### Что изменено
+### What changed
 
-- `deploy/sql/seed.sql` не менялся побайтно (SHA-256 `9298b7a32810489c93eacc86a2d57edfd7893d529cd6b115f579e0df88756ac9`). Схемы, бизнес-логика SUT, сценарии и их хеши, controller, oracle, reducer и харнесс эксперимента не менялись.
-- `src/runner/runner_test.go` (новый, 5 тестов, без PostgreSQL):
-  - `SeedHash` равен SHA-256 точных байтов файла; файлы, различающиеся только пробелом, дают разные хеши; то же для поставляемого seed;
-  - отсутствующий seed-файл — ошибка `New` (обёрнутый `fs.ErrNotExist`, текст «read seed file»);
-  - файл, изменённый после старта, — ошибка `Reset` «seed file changed since startup» до обращения к БД;
-  - файл, удалённый после старта, — ошибка `Reset` (обёрнутый `fs.ErrNotExist`, «re-read seed file») до обращения к БД.
-  - Runner создаётся с nil-пулом, поэтому любое обращение к БД дало бы панику. Мутационная проверка через `go test -overlay` без изменения файлов: если убрать сверку хеша или игнорировать ошибку перечитывания, соответствующий тест падает.
-- `TestReset_ClearsPreviousRunState` (tests/integration/acceptance_test.go) расширен:
-  - run 1 (двойной платёж): ORIGINAL_FAILURE, ни в одной из трёх таблиц нет строк, не принадлежащих run 1, счётчики `1,2,1`;
-  - затем вне любого run в каждую из трёх таблиц вставляются посторонние строки, а заказ run 1 изменяется; каждая запись подтверждается отдельно по каждой таблице (`1,1,1,tampered`), чтобы проверка удаления не прошла впустую;
-  - runs 2 и 3 (без сбоя): каждый PASS, после каждого только строки этого run, заказ `completed`, ровно один успешный платёж, счётчики `1,1,1` оба раза;
-  - записи `assertions` в БД метаданных совпадают со строками (`2,true`, `1,false`, `1,false`), три run и версия сценария на месте; число версий не изменилось, а run и assertions выросли ровно на 3.
-  - Ошибки psql не игнорируются (`ON_ERROR_STOP`, текст stderr в сообщении); посторонняя строка выводится с `order_id` и временем создания. В прежней версии теста результаты psql игнорировались (`n, _ :=`).
-  - Состояние до checkout снаружи не наблюдается; тест проверяет его следствие: после run в таблицах нет строк, созданных не этим run. Утверждения, что таблицы пусты после run, нет.
-- Интеграционные API-хелперы берут адрес контроллера из `REPRO_CONTROLLER_URL` (по умолчанию `http://127.0.0.1:7000`), как CLI-тесты. Без этого на macOS (AirPlay на :7000) набор нельзя запустить на стенде с портом 7100.
-- Документация: src/runner/README.md, README.md, docs/07-architecture.md (раньше там было написано, что пересоздаётся volume), docs/ReproService_Report_EN.md.
+- `deploy/sql/seed.sql` did not change byte for byte (SHA-256 `9298b7a32810489c93eacc86a2d57edfd7893d529cd6b115f579e0df88756ac9`). Schemas, SUT business logic, scenarios and their hashes, controller, oracle, reducer and experiment harness did not change.
+- `src/runner/runner_test.go` (new, 5 tests, no PostgreSQL):
+  - `SeedHash` equals the SHA-256 of the exact file bytes; files that differ only by a space give different hashes; the same for the shipped seed;
+  - a missing seed file is an error of `New` (wrapped `fs.ErrNotExist`, text "read seed file");
+  - a file changed after start is a `Reset` error "seed file changed since startup" before the DB is touched;
+  - a file deleted after start is a `Reset` error (wrapped `fs.ErrNotExist`, "re-read seed file") before the DB is touched.
+  - The runner is created with a nil pool, so any DB access would panic. Mutation check through `go test -overlay` without changing files: if the hash check is removed or the re-read error is ignored, the corresponding test fails.
+- `TestReset_ClearsPreviousRunState` (tests/integration/acceptance_test.go) was extended:
+  - run 1 (double payment): ORIGINAL_FAILURE, none of the three tables has rows that do not belong to run 1, counts `1,2,1`;
+  - then, outside any run, foreign rows are inserted into each of the three tables and the order of run 1 is changed; each write is confirmed separately per table (`1,1,1,tampered`) so that the deletion check cannot pass vacuously;
+  - runs 2 and 3 (no fault): each PASS, after each only the rows of that run, order `completed`, exactly one successful payment, counts `1,1,1` both times;
+  - the `assertions` rows in the metadata DB match the rows (`2,true`, `1,false`, `1,false`), the three runs and the scenario version are present; the number of versions did not change, and runs and assertions grew by exactly 3.
+  - psql errors are not ignored (`ON_ERROR_STOP`, the stderr text in the message); a foreign row is printed with its `order_id` and creation time. In the previous version of the test the psql results were ignored (`n, _ :=`).
+  - The state before checkout cannot be observed from outside; the test checks its consequence: after a run the tables have no rows not created by that run. There is no claim that the tables are empty after a run.
+- The integration API helpers take the controller address from `REPRO_CONTROLLER_URL` (default `http://127.0.0.1:7000`), like the CLI tests. Without this the set cannot run on macOS (AirPlay on :7000) on a stand with port 7100.
+- Documentation: src/runner/README.md, README.md, docs/07-architecture.md (it used to say the volume is re-created), docs/ReproService_Report_EN.md.
 
-### Что запускалось офлайн
+### What was run offline
 
-- `gofmt -l` по изменённым Go-файлам — пусто; `go build ./...`, `go vet ./...`, `go vet -tags=integration ./tests/integration/...` — ok; интеграционный пакет компилируется (`go test -tags=integration -c`, 18 тестов верхнего уровня).
-- `go test -count=1 ./src/runner/...` — 5/5 PASS; `go test -race -count=1 ./src/runner/...` — ok; `go test -count=1 ./...` — все пакеты ok.
-- Существующие тесты FR02 (`TestExecuteOnce_ResetFailure_NothingElseRuns_FR02`), FR07 (`TestPinEnvironment*`, `TestCompareEnvironment_*`, `TestRepinEnvironment_*`, `TestStandFromEnv`) и допуска сценариев харнесса по хешу seed (`TestScenarioAdmission`, `TestFingerprint_*`, `TestCompareFingerprint_*`) — PASS.
-- `git diff --check` — без замечаний.
-- `scripts/validate_package.py` в рабочем каталоге падает на 13 сторонних `src/web/node_modules/*/tsconfig.json` (JSON с комментариями, каталог в .gitignore). Это старая проблема, не связанная с этой задачей; валидатор не менялся. На копии только отслеживаемых и новых файлов он проходит (OK).
+- `gofmt -l` on the changed Go files — empty; `go build ./...`, `go vet ./...`, `go vet -tags=integration ./tests/integration/...` — ok; the integration package compiles (`go test -tags=integration -c`, 18 top-level tests).
+- `go test -count=1 ./src/runner/...` — 5/5 PASS; `go test -race -count=1 ./src/runner/...` — ok; `go test -count=1 ./...` — all packages ok.
+- The existing tests of FR02 (`TestExecuteOnce_ResetFailure_NothingElseRuns_FR02`), FR07 (`TestPinEnvironment*`, `TestCompareEnvironment_*`, `TestRepinEnvironment_*`, `TestStandFromEnv`) and of the harness's scenario admission by seed hash (`TestScenarioAdmission`, `TestFingerprint_*`, `TestCompareFingerprint_*`) — PASS.
+- `git diff --check` — clean.
+- `scripts/validate_package.py` in the working directory fails on 13 third-party `src/web/node_modules/*/tsconfig.json` (JSON with comments, the directory is in .gitignore). This is an old problem unrelated to this task; the validator was not changed. On a copy of only the tracked and new files it passes (OK).
 
-### Живая проверка (3 декабря 2026)
+### Live check (3 December 2026)
 
-Среда: macOS, Apple M3, Docker 29.9.2 / Docker Desktop (8 CPU, 3,8 ГиБ), Go 1.27.4.
+Environment: macOS, Apple M3, Docker 29.9.2 / Docker Desktop (8 CPU, 3.8 GiB), Go 1.27.4.
 
-- **Стенд.**
-  - Сборка: `SOURCE_REVISION=$(go run ./tests/experiment revision)` = `b38a564…-dirty` (дерево не закоммичено), compose `deploy/docker-compose.yml` + `deploy/compose.local-port.yml`, контроллер на `127.0.0.1:7100`.
-  - `STAND_IMAGE_DIGESTS` собран так же, как в `scripts/stand-up.sh`, но с override-файлом; значение проверено внутри контейнера контроллера (7 сервисов).
-  - Тома не удалялись, `down` не выполнялся: anonymous volumes обеих БД сохранены (те же ID), история метаданных цела (98 версий, 471 run до проверки).
-  - Совместимость со старым стендом: при первом `up` compose пересоздал сеть `repro-net` как `internal` (раньше `internal=false`), а контейнеры PostgreSQL остались подключены без DNS-алиасов, и контроллер не находил `postgres-meta` (известное ограничение 3 из обновления выше). Исправлено пересозданием только двух контейнеров БД (`up -d --force-recreate --no-deps postgres-meta postgres-testapp`); тома при этом сохранились.
-  - Хеш seed `9298b7a3…` одинаков в файле репозитория, в файле контейнера контроллера и в стартовом журнале; `/healthz` 200.
-- **FR02, `TestReset_ClearsPreviousRunState` отдельно — PASS (2 запуска подряд на финальной версии кода; ещё 1 PASS до добавления диагностики посторонних строк).** Наблюдения одного прогона:
-  - run 1: ORIGINAL_FAILURE, счётчики `1,2,1`;
-  - после вмешательства: `1,1,1,tampered`;
-  - run 2 и run 3: PASS, `1,1,1`;
+- **Stand.**
+  - Build: `SOURCE_REVISION=$(go run ./tests/experiment revision)` = `b38a564…-dirty` (tree not committed), compose `deploy/docker-compose.yml` + `deploy/compose.local-port.yml`, controller on `127.0.0.1:7100`.
+  - `STAND_IMAGE_DIGESTS` was built the same way as in `scripts/stand-up.sh`, but with the override file; the value was checked inside the controller container (7 services).
+  - No volumes were removed and `down` was not run: the anonymous volumes of both DBs were kept (same IDs), the metadata history is intact (98 versions, 471 runs before the check).
+  - Compatibility with the old stand: on the first `up` compose re-created the `repro-net` network as `internal` (previously `internal=false`), while the PostgreSQL containers stayed attached without DNS aliases and the controller could not find `postgres-meta` (known limitation 3 of the update above). Fixed by re-creating only the two DB containers (`up -d --force-recreate --no-deps postgres-meta postgres-testapp`); the volumes were kept.
+  - The seed hash `9298b7a3…` is the same in the repository file, in the controller container's file and in the startup log; `/healthz` 200.
+- **FR02, `TestReset_ClearsPreviousRunState` alone — PASS (2 runs in a row on the final code; one more PASS before the diagnostics of foreign rows were added).** Observations of one run:
+  - run 1: ORIGINAL_FAILURE, counts `1,2,1`;
+  - after the tampering: `1,1,1,tampered`;
+  - run 2 and run 3: PASS, `1,1,1`;
   - assertions `2,true`, `1,false`, `1,false`;
-  - метаданные: `147,656,630` → `147,659,633` (версии, run, assertions);
-  - после теста в test-app БД только строки run 3 (`completed`, `succeeded`, `reserved`).
-- **Мутационная проверка живого теста.** Мутантный бинарник контроллера (`go build -overlay`, `runner.go` не менялся) копировался в контейнер и перезапускался:
+  - metadata: `147,656,630` → `147,659,633` (versions, runs, assertions);
+  - after the test the test-app DB has only the rows of run 3 (`completed`, `succeeded`, `reserved`).
+- **Mutation check of the live test.** A mutant controller binary (`go build -overlay`, `runner.go` unchanged) was copied into the container and restarted:
 
-  | Мутант | Результат |
+  | Mutant | Result |
   |---|---|
-  | без `TRUNCATE` | FAIL: в `orders` остались строки чужого run |
-  | `TRUNCATE` без `orders` | FAIL (`orders`) |
-  | `TRUNCATE` без `payments` | FAIL (`payments`) |
-  | `TRUNCATE` без `inventory_reservations` | FAIL (`inventory_reservations`) |
-  | удаляются только строки `run-*` | run 1 проходит; после вмешательства FAIL: посторонняя строка `orders` пережила сброс |
+  | no `TRUNCATE` | FAIL: `orders` still had rows of another run |
+  | `TRUNCATE` without `orders` | FAIL (`orders`) |
+  | `TRUNCATE` without `payments` | FAIL (`payments`) |
+  | `TRUNCATE` without `inventory_reservations` | FAIL (`inventory_reservations`) |
+  | only `run-*` rows deleted | run 1 passes; after the tampering FAIL: a foreign `orders` row survived the reset |
 
-  После этого контейнер контроллера пересоздан из образа с теми же digest-ами. SHA-256 `/app` совпадает с образом, ID образа совпадает с закреплённым.
-- **Полный набор** `REPRO_CONTROLLER_URL=http://127.0.0.1:7100 go test -tags=integration -count=1 -v ./tests/integration/...`:
-  - верхний уровень: 18 тестов, из них **16 PASS, 1 FAIL, 1 SKIP**;
-  - SKIP: `TestCLI_InfraErrorExitCode` (нужен `REPRO_CLI_DISRUPTIVE=1`, останавливает сервис; не запускался);
-  - подтесты: SKIP `TestCLI_FR14_ExitCodesAgainstStand/TIMEOUT_exits_12` (известное ограничение: живой TIMEOUT недостижим без изменения SUT), остальные PASS;
-  - FAIL: `TestReset_ClearsPreviousRunState` — найден дефект, см. ниже.
-- **FR07.** `TestEnvironment_PinsOnImportAndBlocksMismatch` PASS: чужой `seed_hash` → 409 с обоими хешами, `?repin=true` → 200, запуск принят. Новая версия сценария закрепляет хеш seed, 7 ID образов (в том числе ID работающего контроллера) и `checkout_timeout_ms=15000`.
-- **Харнесс.** `go run ./tests/experiment run -config tests/experiment/configs/debug-smoke.json -base-url http://127.0.0.1:7100 -dry-run` → exit 0: оба сценария `seed hash verified`, `stand OK … dirty=true … seed 9298b7a32810`, все 5 образов «built from a dirty tree at this commit». Ничего не создано (77 файлов в `tests/experiment/out` до и после), `tests/results.csv` — только заголовок. Официальные кампании не запускались.
+  After this the controller container was re-created from the image with the same digests. The SHA-256 of `/app` matches the image, the image ID matches the pinned one.
+- **Full set** `REPRO_CONTROLLER_URL=http://127.0.0.1:7100 go test -tags=integration -count=1 -v ./tests/integration/...`:
+  - top level: 18 tests, of them **16 PASS, 1 FAIL, 1 SKIP**;
+  - SKIP: `TestCLI_InfraErrorExitCode` (needs `REPRO_CLI_DISRUPTIVE=1`, stops a service; not run);
+  - subtests: SKIP `TestCLI_FR14_ExitCodesAgainstStand/TIMEOUT_exits_12` (known limitation: a live TIMEOUT is unreachable without changing the SUT), the rest PASS;
+  - FAIL: `TestReset_ClearsPreviousRunState` — a defect was found, see below.
+- **FR07.** `TestEnvironment_PinsOnImportAndBlocksMismatch` PASS: a foreign `seed_hash` → 409 with both hashes, `?repin=true` → 200, the run is accepted. The new scenario version pins the seed hash, 7 image IDs (including the ID of the running controller) and `checkout_timeout_ms=15000`.
+- **Harness.** `go run ./tests/experiment run -config tests/experiment/configs/debug-smoke.json -base-url http://127.0.0.1:7100 -dry-run` → exit 0: both scenarios `seed hash verified`, `stand OK … dirty=true … seed 9298b7a32810`, all 5 images "built from a dirty tree at this commit". Nothing was created (77 files in `tests/experiment/out` before and after), `tests/results.csv` — header only. No official campaigns were run.
 
-### Найденный дефект (отдельный блокер): запись отменённого run попадает в следующий run
+### Defect found (a separate blocker): a write of a cancelled run lands in the next run
 
-*Исправлено в DEMO-74 (7 декабря 2026), см. раздел DEMO-74 ниже. Текст ниже описывает состояние на 3 декабря.*
+*Fixed in DEMO-74 (7 December 2026), see the DEMO-74 section below. The text below describes the state on 3 December.*
 
-- **Наблюдение.** В полном наборе `TestReset_ClearsPreviousRunState` идёт сразу после `TestCancel_RunAndReduction`. Run 1 нашёл в `inventory_reservations` строку `…-red-…-c1`, то есть строку кандидата сокращения, отменённого в подтесте отмены. Строка создана в 13:04:14.670, а run, в который она попала, создан в 13:04:14.592 и уже прошёл сброс. Последовательность из двух тестов воспроизводит это стабильно; отдельно тест проходит.
-- **Причина.**
-  - Действие `delay` в proxy (`src/proxy/main.go`, `time.Sleep`) не учитывает отмену запроса и после паузы всё равно пересылает его в inventory.
-  - Сервер Go отменяет `r.Context()` при обрыве клиента только после того, как обработчик прочитал тело запроса, а proxy засыпает, не читая его.
-  - Это подтверждено отдельным экспериментом: без чтения тела контекст после паузы `nil`, с чтением — `context canceled`.
-  - Поэтому запрос, от которого orders уже отказался (отмена или собственный таймаут клиента 3 с), через 2,5 с записывает резерв в БД следующего run.
-- **Масштаб.**
-  - Дефект существовал до DEMO-64. Прежняя версия теста его не замечала: прогнанная через `-overlay` после теста отмены, она проходит, потому что строка попадает в run 1, который старый тест не проверял.
-  - Сверка числа строк в runner ловит записи только в окне сброса, не после него.
-  - Риск для экспериментов: любая задержка, которая длиннее таймаута клиента orders или прерывается отменой или дедлайном бюджета, может загрязнить следующего кандидата. В debug-сценариях DEMO-50 задержки 20 мс, но в tests/EVALUATION.md запланирован сценарий «задержка дольше retry timeout».
-  - Вердикты наблюдавшихся запусков не изменились: oracle считает платежи только по `order_id` своего run, а посторонняя строка несёт `order_id` другого run.
-  - Связанный риск, найденный чтением кода и вживую не воспроизведённый: если задержанный запрос того же run приходит после проверки oracle (задержка платежа дольше таймаута клиента orders 3 с), второй платёж не будет учтён, и запуск может получить ложный PASS.
-- **Не исправлено в DEMO-64; ведётся отдельной задачей.** Исправление затрагивает proxy, controller и, вероятно, тестовую БД, а также FR13 (Tamerlan), поэтому выходит за рамки DEMO-64. Узкой правки proxy недостаточно:
-  - orders пишет в БД напрямую, минуя proxy;
-  - pgx при отмене контекста не отменяет запрос, уже отправленный в PostgreSQL, поэтому запись может завершиться после отмены.
-- **Последствие для DEMO-64.** Расширенный тест FR02 не ослаблялся. Пока дефект не исправлен, полный интеграционный набор не проходит.
+- **Observation.** In the full set `TestReset_ClearsPreviousRunState` runs right after `TestCancel_RunAndReduction`. Run 1 found in `inventory_reservations` a row `…-red-…-c1`, that is, a row of the reduction candidate cancelled in the cancel subtest. The row was created at 13:04:14.670, and the run it landed in was created at 13:04:14.592 and had already passed the reset. The sequence of the two tests reproduces this reliably; alone the test passes.
+- **Cause.**
+  - The `delay` action in the proxy (`src/proxy/main.go`, `time.Sleep`) ignores request cancellation and forwards the request to inventory after the pause anyway.
+  - The Go server cancels `r.Context()` on a client disconnect only after the handler has read the request body, and the proxy sleeps without reading it.
+  - This was confirmed by a separate experiment: without reading the body the context after the pause is `nil`, with reading it is `context canceled`.
+  - So a request that orders has already given up (a cancel or the client's own 3 s timeout) writes a reservation into the next run's DB 2.5 s later.
+- **Scope.**
+  - The defect existed before DEMO-64. The previous version of the test did not notice it: run through `-overlay` after the cancel test it passes, because the row lands in run 1, which the old test did not check.
+  - The row-count check in the runner catches writes only within the reset window, not after it.
+  - Risk for the experiments: any delay that is longer than the orders client timeout, or is interrupted by a cancel or a budget deadline, can pollute the next candidate. The DEMO-50 debug scenarios use 20 ms delays, but tests/EVALUATION.md plans a "delay longer than the retry timeout" scenario.
+  - The verdicts of the observed runs did not change: the oracle counts payments only by the `order_id` of its run, and the foreign row carries another run's `order_id`.
+  - A related risk found by reading the code and not reproduced live: if a delayed request of the same run arrives after the oracle check (a payment delay longer than the orders client timeout of 3 s), the second payment is not counted and the run can get a false PASS.
+- **Not fixed in DEMO-64; tracked as a separate task.** The fix touches the proxy, the controller and probably the test DB, as well as FR13 (Tamerlan), so it is outside DEMO-64. A narrow proxy fix is not enough:
+  - orders writes to the DB directly, bypassing the proxy;
+  - on context cancellation pgx does not cancel a query already sent to PostgreSQL, so the write can complete after the cancel.
+- **Consequence for DEMO-64.** The extended FR02 test was not weakened. Until the defect is fixed, the full integration set does not pass.
 
-### Ограничения
+### Limitations
 
-1. Хеш seed идентифицирует байты файла, а не состояние БД и не схему. Изменение `testapp_schema.sql` замечается FR07 только через ID образов Go-сервисов, то есть когда стенд поднят с digest-ами; схему в volume `postgres-testapp` не сравнивает ни одно поле.
-2. Сверка числа строк после сброса — не проверка содержимого baseline.
-3. Сброс не трогает схему тестовой БД, БД метаданных и контейнеры.
-4. Сброс не изолирует от запросов предыдущего run, пришедших после него (дефект выше): FR02 выполняется в момент сброса, но не гарантирует изоляцию от «запоздавших» записей. *Снято в DEMO-74.*
-5. Восстановление *непустого* seed тестовым seed-файлом не проверено: контроллер читает seed из образа, test-app БД доступна только внутри `repro-net`. Отложено как непропорциональное.
-6. `src/runner/runner.go` не отформатирован `gofmt` (выравнивание полей структуры) ещё до этой задачи; файл не менялся.
-7. Синхронизация docs/ReproService_Report_EN.docx/.pdf и русского отчёта docs/ReproService_Report.docx/.pdf (у русского отчёта нет Markdown-источника) с исправленным описанием сброса — ожидает DEMO-67; эти файлы здесь не перегенерировались.
+1. The seed hash identifies the bytes of the file, not the DB state and not the schema. A change of `testapp_schema.sql` is noticed by FR07 only through the image IDs of the Go services, that is, when the stand is started with digests; no field compares the schema in the `postgres-testapp` volume.
+2. The row-count check after the reset is not a check of the baseline contents.
+3. The reset does not touch the test DB schema, the metadata DB or the containers.
+4. The reset does not isolate from requests of the previous run that arrive after it (the defect above): FR02 holds at the moment of the reset but does not guarantee isolation from "late" writes. *Removed in DEMO-74.*
+5. Restoring a *non-empty* seed with a test seed file was not checked: the controller reads the seed from the image, and the test-app DB is reachable only inside `repro-net`. Deferred as disproportionate.
+6. `src/runner/runner.go` was not `gofmt`-formatted (struct field alignment) before this task; the file did not change.
+7. Syncing docs/ReproService_Report_EN.docx/.pdf and the Russian report docs/ReproService_Report.docx/.pdf (the Russian report has no Markdown source) with the corrected description of the reset is waiting for DEMO-67; these files were not regenerated here. *(The Russian report was removed from the repository on 11 December 2026; it is kept under the `pre-defense-1` tag.)*
 
-## Обновление: 3 декабря 2026 — DEMO-39 (FR13, TC-FR13: порядок запросов)
+## Update: 3 December 2026 — DEMO-39 (FR13, TC-FR13: request order)
 
-Раньше проверялись только DAG `depends_on` и отклонение цикла при импорте. Теперь прокси соблюдает порядок и во время запуска.
+Before, only the `depends_on` DAG and the rejection of a cycle at import were checked. Now the proxy also enforces the order during a run.
 
-Как работает:
-- Запрос, совпавший с вмешательством, у которого есть `depends_on`, прокси держит, пока все предшественники не выполнятся в этом же запуске. Предшественник считается выполненным, когда прокси закончил обрабатывать его запрос (задержка выдержана, ошибка отдана или ответ оборван).
-- Ожидание ограничено `DEPENDENCY_HOLD_MS` (по умолчанию 2000 мс, это меньше таймаута checkout в 15 с). Если предшественник не выполнился за это время или вообще не активен в запуске, запрос уходит дальше **без** сбоя. В журнале появляется событие с `action_id` этого вмешательства и `result: "held"`.
-- `DELETE /admin/runs/{run_id}/activate` теперь возвращает ещё `blocked` (сколько раз вмешательство было отпущено без сбоя). Контроллер ставит такому запуску INAPPLICABLE с причиной «intervention X was not applied: its predecessor (depends_on) did not execute first». TIMEOUT по-прежнему важнее.
-- Завершение запуска сразу отпускает удерживаемые запросы. *Изменено в DEMO-74: удерживаемый запрос при завершении run получает 503 и в upstream не уходит (прежнее поведение пересылало запрос уже завершённого run).*
+How it works:
+- A request that matches an intervention with `depends_on` is held by the proxy until all its predecessors have executed in the same run. A predecessor counts as executed when the proxy has finished handling its request (the delay has elapsed, the error has been returned or the response has been dropped).
+- The wait is bounded by `DEPENDENCY_HOLD_MS` (default 2000 ms, less than the 15 s checkout timeout). If a predecessor has not executed within this time or is not active in the run at all, the request goes on **without** a fault. The journal gets an event with that intervention's `action_id` and `result: "held"`.
+- `DELETE /admin/runs/{run_id}/activate` now also returns `blocked` (how many times the intervention was released without a fault). The controller gives such a run INAPPLICABLE with the reason "intervention X was not applied: its predecessor (depends_on) did not execute first". TIMEOUT still takes precedence.
+- Finishing a run releases held requests at once. *Changed in DEMO-74: a held request gets 503 when the run ends and is not sent upstream (the old behaviour forwarded a request of an already finished run).*
 
-Тесты:
-- `src/proxy/dag_test.go` (4): запрос ждёт предшественника и уходит после него со своим сбоем; предшественник не пришёл → запрос отпущен без сбоя после окна, `blocked=1`, событие `held`; предшественник не активен → без ожидания; завершение запуска отпускает запрос. Без реализации все четыре падают (проверено).
-- `src/controller`: `TestClassify_BlockedByUnexecutedPredecessorIsInapplicable`, декодирование `blocked` в `TestProxyClient_Deactivate_MissingFiredIsError`.
-- `go test ./...` — всё зелёное. Интеграционные тесты на живом стенде проходят, кроме известного `TestCLI_FR14_ExitCodesAgainstStand` на Windows (DEMO-65).
+Tests:
+- `src/proxy/dag_test.go` (4): a request waits for its predecessor and goes after it with its own fault; the predecessor did not come → the request is released without a fault after the window, `blocked=1`, a `held` event; the predecessor is not active → no wait; finishing the run releases the request. Without the implementation all four fail (checked).
+- `src/controller`: `TestClassify_BlockedByUnexecutedPredecessorIsInapplicable`, decoding of `blocked` in `TestProxyClient_Deactivate_MissingFiredIsError`.
+- `go test ./...` — all green. The integration tests on the live stand pass, except the known `TestCLI_FR14_ExitCodesAgainstStand` on Windows (DEMO-65).
 
-Живая проверка (стенд пересобран `scripts/stand-up.sh`):
+Live check (stand rebuilt with `scripts/stand-up.sh`):
 
-| Сценарий | Вмешательства | Итог | Журнал |
+| Scenario | Interventions | Outcome | Journal |
 |---|---|---|---|
-| fr13-in-order | `drop-charge` на payments, затем `delay-reserve` на inventory с `depends_on: [drop-charge]` | ORIGINAL_FAILURE | `dropped` у payments, затем `faulted` у inventory |
-| fr13-wrong-order | `delay-charge` на payments с `depends_on: [delay-reserve]` (inventory вызывается позже) | INAPPLICABLE, причина про предшественника | `held` у payments через ~2 с, затем `faulted` у inventory |
+| fr13-in-order | `drop-charge` on payments, then `delay-reserve` on inventory with `depends_on: [drop-charge]` | ORIGINAL_FAILURE | `dropped` on payments, then `faulted` on inventory |
+| fr13-wrong-order | `delay-charge` on payments with `depends_on: [delay-reserve]` (inventory is called later) | INAPPLICABLE, reason about the predecessor | `held` on payments after ~2 s, then `faulted` on inventory |
 
-Ограничения:
-- Демо-SUT вызывает сервисы последовательно, поэтому неверный порядок заканчивается ожиданием и INAPPLICABLE, а не перестановкой запросов. Перестановка возможна только для параллельных запросов.
-- Веб-интерфейс пока не знает результат `held`: в `src/web/src/types.ts` его нет в `EventResult` (задача Асхата, DEMO-69).
+Limitations:
+- The demo SUT calls the services one after another, so a wrong order ends in a wait and INAPPLICABLE, not in reordered requests. Reordering is possible only for parallel requests.
+- The web UI does not know the `held` result yet: it is missing from `EventResult` in `src/web/src/types.ts` (Askhat's task, DEMO-69).
 
-## Обновление: 7 декабря 2026 — DEMO-74 (FR02/FR09: изоляция между запусками и безопасное завершение)
+## Update: 7 December 2026 — DEMO-74 (FR02/FR09: isolation between runs and a safe end of a run)
 
-Исправляет блокер из раздела DEMO-64: запрос отменённого или завершённого run больше не может изменить данные следующего run, а вердикт не выносится, пока побочные эффекты run не завершены.
+Fixes the blocker from the DEMO-64 section: a request of a cancelled or finished run can no longer change the data of the next run, and no verdict is given while the run's side effects are not finished.
 
-### Причина
+### Cause
 
-- proxy: действие `delay` (`time.Sleep`) и удержание FR13 после ожидания пересылали запрос, даже если run уже закончился; контекст запроса не отменялся, потому что тело не было прочитано.
-- controller: после checkout сразу шли oracle и деактивация proxy; запросы run, ещё находившиеся в proxy или в сервисе, не дожидались и не останавливались.
-- БД: сброс восстанавливал baseline только в момент сброса; ничто не мешало записи предыдущего run попасть в БД после него. orders пишет в БД напрямую, а pgx не отменяет уже отправленный запрос, поэтому одной правки proxy недостаточно.
+- proxy: the `delay` action (`time.Sleep`) and the FR13 hold forwarded the request after the wait even if the run had already ended; the request context was not cancelled because the body had not been read.
+- controller: the oracle and the proxy deactivation came right after checkout; the run's requests still in the proxy or in a service were neither waited for nor stopped.
+- DB: the reset restored the baseline only at the moment of the reset; nothing stopped a write of the previous run from reaching the DB after it. orders writes to the DB directly, and pgx does not cancel a query already sent, so a proxy fix alone is not enough.
 
-### Решение (три уровня)
+### Solution (three levels)
 
-1. **Ограда запуска в test-app БД** (`src/runner/fence.go`): строка `repro_fence` и триггер на трёх таблицах; Reset открывает ограду для нового run в той же транзакции, Seal закрывает её. Записи с чужим `order_id` или при закрытой ограде отклоняются (SQLSTATE `RF001`). Миграция идемпотентна и применяется к существующему volume при старте контроллера.
-2. **Жизненный цикл запроса в proxy**: область run, `settle`, завершение без пересылки задержанных и удерживаемых запросов, 503 для запросов завершённого run, учёт поздних и неоднозначных запросов, `abort-active` для восстановления.
-3. **Конец run в контроллере**: settle (окно = `checkout_timeout`) → deactivate → seal → oracle; незавершённое → INFRA_ERROR; отмена и TIMEOUT — завершение без settle; восстановление стенда перед допуском run после сбоя и после рестарта; `MarkInterrupted` при старте; события завершённого run → 409 `RUN_FINALIZED`.
+1. **A run fence in the test-app DB** (`src/runner/fence.go`): a `repro_fence` row and a trigger on the three tables; Reset opens the fence for the new run in the same transaction, Seal closes it. Writes with a foreign `order_id` or with a closed fence are rejected (SQLSTATE `RF001`). The migration is idempotent and is applied to an existing volume at controller start.
+2. **Request lifecycle in the proxy**: run scope, `settle`, finishing without forwarding delayed and held requests, 503 for requests of a finished run, accounting of late and ambiguous requests, `abort-active` for recovery.
+3. **End of a run in the controller**: settle (window = `checkout_timeout`) → deactivate → seal → oracle; unfinished → INFRA_ERROR; cancel and TIMEOUT end without settle; the stand is recovered before a run is admitted after a failure and after a restart; `MarkInterrupted` at start; events of a finished run → 409 `RUN_FINALIZED`.
 
-Подробности: src/runner/README.md, src/proxy/README.md, src/controller/README.md, docs/07-architecture.md.
+Details: src/runner/README.md, src/proxy/README.md, src/controller/README.md, docs/07-architecture.md.
 
-### Изменения контракта
+### Contract changes
 
-- `TestProxy_FinishReleasesHeldRequest` ожидал, что удерживаемый запрос после завершения run уходит в upstream (200). Это и есть пересылка запроса завершённого run; тест теперь ожидает 503 и отсутствие обращения к upstream.
-- Живой тест FR02 (`TestReset_ClearsPreviousRunState`) сначала проверяет, что обычные INSERT и UPDATE посторонних строк отклоняются оградой, затем выполняет прежнее вмешательство в обход ограды (`session_replication_role = replica`). Все прежние проверки сохранены.
-- FR04: задержанный запрос, от которого вызывающий отказался, после задержки доходит до upstream, если run ещё идёт (src/proxy/README.md). Поставляемые и debug-сценарии (задержки 20–50 мс) не затронуты.
-- Новое состояние сокращения `INTERRUPTED`; новые ответы API: 409 `RUN_FINALIZED`, 400 при несовпадении `run_id`; proxy: 503 `RUN_ENDED` / `RUN_NOT_ADMITTING`.
+- `TestProxy_FinishReleasesHeldRequest` expected a held request to go upstream (200) after the run ended. That is exactly forwarding a request of a finished run; the test now expects 503 and no upstream call.
+- The live FR02 test (`TestReset_ClearsPreviousRunState`) first checks that ordinary INSERT and UPDATE of foreign rows are rejected by the fence, then does the old tampering around the fence (`session_replication_role = replica`). All previous checks are kept.
+- FR04: a delayed request that the caller has given up on reaches upstream after the delay if the run is still going (src/proxy/README.md). The shipped and debug scenarios (20–50 ms delays) are not affected.
+- New reduction state `INTERRUPTED`; new API answers: 409 `RUN_FINALIZED`, 400 on a `run_id` mismatch; proxy: 503 `RUN_ENDED` / `RUN_NOT_ADMITTING`.
 
-### Что запускалось офлайн (macOS, Go 1.25)
+### What was run offline (macOS, Go 1.25)
 
-- `gofmt -l` по изменённым и новым файлам — пусто; `git diff --check` — чисто; `go build ./...`, `go vet ./...`, `go vet -tags=integration ./tests/...` — OK.
-- `REPRO_TEST_PG_DSN=… go test -race -count=1 ./...` (одноразовый `postgres:16-alpine` в отдельном контейнере, не стенд) — все пакеты OK, в том числе 10 тестов ограды с БД и 2 теста хранилища с БД. Без `REPRO_TEST_PG_DSN` эти 12 тестов SKIP.
-- Конкурентные тесты proxy (`ConcurrentArrivalsVersusFinish` и др.) — 30 прогонов подряд с `-race`, без падений.
-- `scripts/validate_package.py` в рабочей копии **падает**: `rglob('*.json')` встречает 13 файлов `src/web/node_modules/*/tsconfig.json` с комментариями (все gitignored, не связаны с DEMO-74). На копии только отслеживаемых и новых не игнорируемых файлов — `OK: required files, 23 sources, 22 tasks, 3 diagram pairs and PPTX container`.
+- `gofmt -l` on the changed and new files — empty; `git diff --check` — clean; `go build ./...`, `go vet ./...`, `go vet -tags=integration ./tests/...` — OK.
+- `REPRO_TEST_PG_DSN=… go test -race -count=1 ./...` (a throwaway `postgres:16-alpine` in a separate container, not the stand) — all packages OK, including 10 fence tests and 2 store tests with a DB. Without `REPRO_TEST_PG_DSN` these 12 tests SKIP.
+- Concurrent proxy tests (`ConcurrentArrivalsVersusFinish` and others) — 30 runs in a row with `-race`, no failures.
+- `scripts/validate_package.py` in the working copy **fails**: `rglob('*.json')` meets 13 files `src/web/node_modules/*/tsconfig.json` with comments (all gitignored, unrelated to DEMO-74). On a copy of only the tracked and new non-ignored files — `OK: required files, 23 sources, 22 tasks, 3 diagram pairs and PPTX container`.
 
-### Мутационная проверка
+### Mutation check
 
-Офлайн (каждый мутант применяется к исходнику, тесты пакета, затем восстановление и сверка SHA-256), 9/9 обнаружены:
+Offline (each mutant is applied to the source, the package tests run, then the source is restored and its SHA-256 compared), 9/9 detected:
 
-| Мутант | Падающие тесты |
+| Mutant | Failing tests |
 |---|---|
-| ограда пропускает всё | 5 тестов ограды с БД |
-| задержка — `time.Sleep` без учёта конца run | 4 lifecycle-теста proxy |
-| удержание FR13 отпускает запрос при завершении | `TestProxy_FinishReleasesHeldRequest` |
-| завершение не ждёт обработчики | 6 тестов proxy |
-| без settle | 8 тестов контроллера |
-| без восстановления стенда | 15 тестов контроллера |
-| очистка в отменённом контексте run | `TestEnd_CancelAbortsAndSealsWithLiveContext` |
-| восстановление игнорирует запросы в полёте | `TestRecovery_PendingRequestsOrSealAllFailureBlockAdmission` |
-| неудачный Activate не помечает стенд | `TestRecovery_FailedActivateMarksStand` |
+| the fence lets everything through | 5 fence tests with a DB |
+| delay is `time.Sleep` ignoring the end of the run | 4 proxy lifecycle tests |
+| the FR13 hold releases the request on finish | `TestProxy_FinishReleasesHeldRequest` |
+| finish does not wait for the handlers | 6 proxy tests |
+| no settle | 8 controller tests |
+| no stand recovery | 15 controller tests |
+| cleanup in the run's cancelled context | `TestEnd_CancelAbortsAndSealsWithLiveContext` |
+| recovery ignores requests in flight | `TestRecovery_PendingRequestsOrSealAllFailureBlockAdmission` |
+| a failed Activate does not mark the stand | `TestRecovery_FailedActivateMarksStand` |
 
-Вживую (образы из мутированного кода, затем пересборка из настоящего):
+Live (images from the mutated code, then rebuilt from the real one):
 
-| Мутант | Результат |
+| Mutant | Result |
 |---|---|
-| A: прежние delay/hold в proxy | lifecycle-тесты delay и FR13 FAIL; Cancel→Reset 3/3 PASS — ограда БД удерживает изоляцию |
-| B: прежний proxy, завершение без ожидания, ограда выключена | исходный дефект воспроизведён 3/3 (`acceptance_test.go:341`, строка резерва `…-c1`); тест запоздавшей записи FAIL |
-| C: как B, но ограда включена | Cancel→Reset 3/3 PASS; отклонения ограды 35→47 (6 намеренных записей теста + 6 запоздавших) |
-| D: без settle | `LongDelayWithRetry` и `SettlementTimeout` дают ложный PASS — тесты его ловят |
-| E: без восстановления | тест рестарта FAIL (следующий run INFRA_ERROR, стенд занят) |
+| A: old delay/hold in the proxy | delay and FR13 lifecycle tests FAIL; Cancel→Reset 3/3 PASS — the DB fence keeps the isolation |
+| B: old proxy, finish without waiting, fence off | the original defect reproduced 3/3 (`acceptance_test.go:341`, reservation row `…-c1`); the late-write test FAIL |
+| C: like B, but with the fence on | Cancel→Reset 3/3 PASS; fence rejections 35→47 (6 deliberate writes of the test + 6 late ones) |
+| D: no settle | `LongDelayWithRetry` and `SettlementTimeout` give a false PASS — the tests catch it |
+| E: no recovery | the restart test FAIL (the next run INFRA_ERROR, stand busy) |
 
-### Живая проверка на финальной сборке (7 декабря 2026)
+### Live check on the final build (7 December 2026)
 
-- **Стенд.** `docker compose -f deploy/docker-compose.yml -f deploy/compose.local-port.yml`, контроллер на 127.0.0.1:7100. Go-сервисы собраны из рабочего дерева с `SOURCE_REVISION=06cdc6c954a6f73a528a0de2ddddbd77e3b2b32d-dirty` (коммит не создавался) и запущены с `STAND_IMAGE_DIGESTS`. ID образов: controller `417cbf1c747c`, proxy `ac71d9b58c1a`, orders `d87813642e8e`, payments `4ae8e0206ca6`, inventory `293fcc1c167c` (orders, payments, inventory побайтно совпадают со сборкой до финальных правок: их код не менялся), postgres `81e77a483348`.
-- **Обязательная регрессия** `TestCancel_RunAndReduction` → `TestReset_ClearsPreviousRunState`, 10 последовательных попыток без повторов: **10/10 PASS**. В каждой попытке ровно 2 отклонения ограды (намеренные записи теста FR02, счётчик 48→68) и 2 строки proxy «not forwarded» (задержанные запросы отменённого run не пересланы). Первая серия на сборке до правок по ревью — тоже 10/10.
-- **Новые живые тесты** `tests/integration/lifecycle_test.go` (7), все PASS:
-  - отмена во время инжектированной задержки и во время удержания FR13 — запрос не переслан, записей run в БД нет;
-  - задержка 4500 мс с повтором orders — settle дожидается запроса, ORIGINAL_FAILURE с 2 платежами (раньше — ложный PASS);
-  - задержка 25000 мс — INFRA_ERROR `settlement incomplete` через ~19 с, вердикта нет;
-  - запоздавшая запись и событие завершённого run — `RF001` и 409 `RUN_FINALIZED`;
-  - бюджет сокращения 5 с исчерпан посреди кандидата (кандидат CANCELLED) — следующий run чистый, ограда закрыта;
-  - рестарт контроллера посреди run (`REPRO_DISRUPTIVE=1`) — прерванный run INFRA_ERROR, ровно 0 платежей (задержанный платёж отклонён оградой), следующий run восстанавливает стенд и проходит.
-- **Полный набор** `REPRO_DISRUPTIVE=1 REPRO_CONTROLLER_URL=http://127.0.0.1:7100 go test -tags=integration -count=1 -v ./tests/integration/...`: верхний уровень **24 PASS, 0 FAIL, 1 SKIP**; подтесты 23 PASS, 0 FAIL, 1 SKIP. SKIP: `TestCLI_InfraErrorExitCode` (нужен `REPRO_CLI_DISRUPTIVE=1`; отдельным прогоном — PASS, exit 20, INFRA_ERROR на health check сброса, inventory восстановлен) и `TIMEOUT_exits_12` (живой TIMEOUT недостижим, известное ограничение).
-- **Харнесс** `go run ./tests/experiment run -config tests/experiment/configs/debug-smoke.json -base-url http://127.0.0.1:7100 -dry-run` → exit 0, `seed hash verified`, provenance «built from a dirty tree at this commit»; ничего не создано, `tests/results.csv` — только заголовок. Эксперимент DEMO-50 не запускался.
-- **Сохранность.** Хеш seed `9298b7a3…6ac9` совпадает в репозитории, в контейнере контроллера и в его журнале; `deploy/sql` не менялся. Volume стенда те же (созданы 2026-12-01), ни один не удалялся и не пересоздавался. Метаданные только росли (версии, runs, события, assertions, сокращения, кандидаты): 172/698/2488/660/75/417 до DEMO-74 → 405/1309/4516/1180/140/638 после.
+- **Stand.** `docker compose -f deploy/docker-compose.yml -f deploy/compose.local-port.yml`, controller on 127.0.0.1:7100. The Go services were built from the working tree with `SOURCE_REVISION=06cdc6c954a6f73a528a0de2ddddbd77e3b2b32d-dirty` (no commit was made) and started with `STAND_IMAGE_DIGESTS`. Image IDs: controller `417cbf1c747c`, proxy `ac71d9b58c1a`, orders `d87813642e8e`, payments `4ae8e0206ca6`, inventory `293fcc1c167c` (orders, payments and inventory are byte-identical to the build before the final fixes: their code did not change), postgres `81e77a483348`.
+- **Required regression** `TestCancel_RunAndReduction` → `TestReset_ClearsPreviousRunState`, 10 consecutive attempts without retries: **10/10 PASS**. In each attempt exactly 2 fence rejections (the deliberate writes of the FR02 test, counter 48→68) and 2 proxy lines "not forwarded" (the delayed requests of the cancelled run were not forwarded). The first series, on the build before the review fixes, was also 10/10.
+- **New live tests** `tests/integration/lifecycle_test.go` (7), all PASS:
+  - cancel during an injected delay and during an FR13 hold — the request is not forwarded, no rows of the run in the DB;
+  - a 4500 ms delay with an orders retry — settle waits for the request, ORIGINAL_FAILURE with 2 payments (before — a false PASS);
+  - a 25000 ms delay — INFRA_ERROR `settlement incomplete` after ~19 s, no verdict;
+  - a late write and an event of a finished run — `RF001` and 409 `RUN_FINALIZED`;
+  - a 5 s reduction budget exhausted in the middle of a candidate (candidate CANCELLED) — the next run is clean, the fence is closed;
+  - a controller restart in the middle of a run (`REPRO_DISRUPTIVE=1`) — the interrupted run INFRA_ERROR, exactly 0 payments (the delayed payment was rejected by the fence), the next run recovers the stand and passes.
+- **Full set** `REPRO_DISRUPTIVE=1 REPRO_CONTROLLER_URL=http://127.0.0.1:7100 go test -tags=integration -count=1 -v ./tests/integration/...`: top level **24 PASS, 0 FAIL, 1 SKIP**; subtests 23 PASS, 0 FAIL, 1 SKIP. SKIP: `TestCLI_InfraErrorExitCode` (needs `REPRO_CLI_DISRUPTIVE=1`; in a separate run — PASS, exit 20, INFRA_ERROR on the reset health check, inventory restored) and `TIMEOUT_exits_12` (a live TIMEOUT is unreachable, known limitation).
+- **Harness** `go run ./tests/experiment run -config tests/experiment/configs/debug-smoke.json -base-url http://127.0.0.1:7100 -dry-run` → exit 0, `seed hash verified`, provenance "built from a dirty tree at this commit"; nothing created, `tests/results.csv` — header only. The DEMO-50 experiment was not run.
+- **Preservation.** The seed hash `9298b7a3…6ac9` matches in the repository, in the controller container and in its log; `deploy/sql` did not change. The stand volumes are the same (created 2026-12-01), none was removed or re-created. The metadata only grew (versions, runs, events, assertions, reductions, candidates): 172/698/2488/660/75/417 before DEMO-74 → 405/1309/4516/1180/140/638 after.
 
-### Перекрёстная проверка
+### Cross-check
 
-Ревью выполнили агенты репозитория (backend и тесты), только чтение. Это не независимое ревью человеком. Critical — 0. Исправлено:
+A read-only review of the backend and of the tests, done before the team review. Critical — 0. Fixed:
 
-- **High (тесты):** тест рестарта допускал 1 платёж прерванного run — теперь требует 0. Тесты ограды с БД пропускаются без DSN — запуск документирован выше и в src/runner/README.md.
+- **High (tests):** the restart test allowed 1 payment of the interrupted run — it now requires 0. The fence tests with a DB are skipped without a DSN — how to run them is documented above and in src/runner/README.md.
 - **Medium:**
-  - неудачный или неоднозначный `Activate` не помечал стенд для восстановления (мог заблокировать стенд до рестарта);
-  - FR04 — изменение семантики задержки задокументировано;
-  - непротестированные пути покрыты: очистка с живым контекстом, запросы в полёте и ошибка SealAll при восстановлении, перенос строки в допущенный run, таймаут обычной пересылки, хранилище (`InsertEvent`, `MarkInterrupted`);
-  - нестабильные тайминги в тестах заменены сигналами.
+  - a failed or ambiguous `Activate` did not mark the stand for recovery (it could block the stand until a restart);
+  - FR04 — the change of the delay semantics is documented;
+  - untested paths are covered: cleanup with a live context, requests in flight and a SealAll error during recovery, moving a row into an admitted run, the timeout of an ordinary forward, the store (`InsertEvent`, `MarkInterrupted`);
+  - flaky timings in the tests were replaced with signals.
 - **Low:**
-  - повторная активация теряла учёт запросов в полёте;
-  - тело запроса без таймаута чтения сервера могло вечно удерживать счётчик;
-  - запрос с нечитаемым телом считался применённым вмешательством;
-  - миграция ограды без `lock_timeout`;
-  - неточный комментарий о порядке блокировок;
-  - admin settle не прекращал ожидание при уходе контроллера;
-  - JSON-контракт admin API без теста.
+  - a repeated activation lost the accounting of requests in flight;
+  - a request body without a server read timeout could hold the counter forever;
+  - a request with an unreadable body counted as an applied intervention;
+  - the fence migration had no `lock_timeout`;
+  - an inaccurate comment about the lock order;
+  - the admin settle did not stop waiting when the controller went away;
+  - the admin API JSON contract had no test.
 
-Также при `-race` найдено и исправлено: начатый вызов upstream при завершении run теперь доводится до конца (ограничен таймаутом upstream), а не обрывается в неизвестном состоянии.
+Also found with `-race` and fixed: an upstream call already started when the run ends is now completed (bounded by the upstream timeout) instead of being cut off in an unknown state.
 
-### Ограничения
+### Limitations
 
-1. Все сервисы и контроллер используют одну роль-суперпользователя test-app БД: ограда защищает от запоздавших записей собственных сервисов, но не от клиента, отключающего триггеры.
-2. Ограда опознаёт выполнение по `order_id`; непустой seed со строками, общими для запусков, потребует другой привязки.
-3. Запросы run, не завершившиеся за окно settle (15 с), дают INFRA_ERROR, а не вердикт; задержки порядка 15 с и больше импорт сценария пока не отклоняет.
-4. Изменение FR04 (задержанный запрос доходит после отказа вызывающего) — результаты старых версий сценариев с задержкой дольше таймаута вызывающего несравнимы с новыми.
-5. Счётчик `repro_fence_rejections` и `generation` — диагностика, решений по ним контроллер не принимает.
-6. Живой TIMEOUT по-прежнему недостижим без изменения SUT. *Снято в DEMO-63 без изменения SUT: см. раздел DEMO-63.*
-7. docs/ReproService_Report*.docx/.pdf не перегенерировались (DEMO-67).
+1. All services and the controller use one superuser role of the test-app DB: the fence protects against late writes of our own services, not against a client that disables triggers.
+2. The fence identifies an execution by `order_id`; a non-empty seed with rows shared between runs will need another binding.
+3. Requests of a run that do not finish within the settle window (15 s) give INFRA_ERROR, not a verdict; the scenario import does not yet reject delays of about 15 s and more.
+4. The FR04 change (a delayed request arrives after the caller has given up) — results of old scenario versions with a delay longer than the caller's timeout are not comparable with the new ones.
+5. The `repro_fence_rejections` counter and `generation` are diagnostics; the controller makes no decisions on them.
+6. A live TIMEOUT is still unreachable without changing the SUT. *Removed in DEMO-63 without changing the SUT: see the DEMO-63 section.*
+7. docs/ReproService_Report*.docx/.pdf were not regenerated (DEMO-67).
 
-## Обновление: 8 декабря 2026 — DEMO-63 (FR06: TIMEOUT вживую)
+## Update: 8 December 2026 — DEMO-63 (FR06: TIMEOUT live)
 
-TIMEOUT впервые получен на живом стенде, на обычном демо-SUT, без изменения production-кода, конфигурации стенда и окружения сценария (FR07). До этой задачи в БД метаданных не было ни одного run с исходом TIMEOUT.
+TIMEOUT was obtained for the first time on the live stand, on the ordinary demo SUT, without changing production code, the stand configuration or the scenario environment (FR07). Before this task the metadata DB had no run with the TIMEOUT outcome.
 
-### Прежнее ограничение и его причина
+### The previous limitation and its cause
 
-- Раньше TIMEOUT проверялся только юнит-тестами (`classify`, `executeOnce`, процессные тесты CLI). Живой подтест `TIMEOUT exits 12` был помечен SKIP: «orders ограничивает каждый вызов payments 3 с и делает не более 2 попыток».
-- Иерархия таймаутов (проверено по коду и вживую):
+- Before, TIMEOUT was checked only by unit tests (`classify`, `executeOnce`, CLI process tests). The live subtest `TIMEOUT exits 12` was marked SKIP: "orders limits each payments call to 3 s and makes at most 2 attempts".
+- The timeout hierarchy (checked in the code and live):
 
-  | Уровень | Граница |
+  | Level | Limit |
   |---|---|
-  | контроллер → orders (`runCheckout`, напрямую, не через proxy) | 15 с, контекст; у `SUTClient` своего таймаута нет |
-  | orders → payments / inventory (через proxy) | клиент 3 с на вызов; payments не более 2 попыток, inventory 1 |
-  | proxy: `delay` | ждёт таймер или конец run; вызывающий отказывается через 3 с |
-  | proxy: удержание FR13 | `DEPENDENCY_HOLD_MS` 2 с |
-  | proxy → upstream | `UPSTREAM_TIMEOUT_MS` 10 с |
-  | DEMO-74: settle после checkout | 15 с, затем INFRA_ERROR |
-  | DEMO-74: abort, seal, `lock_timeout` ограды | 10 с на шаг; `lock_timeout` 5 с |
-  | бюджет сокращения | 600 с или 100 запусков (BUDGET_EXHAUSTED, к TIMEOUT отношения не имеет) |
-  | CLI `-timeout` | 120 с по умолчанию (WAIT_TIMEOUT, код 22, это не TIMEOUT run) |
+  | controller → orders (`runCheckout`, directly, not through the proxy) | 15 s, context; `SUTClient` has no timeout of its own |
+  | orders → payments / inventory (through the proxy) | 3 s client per call; payments at most 2 attempts, inventory 1 |
+  | proxy: `delay` | waits for the timer or the end of the run; the caller gives up after 3 s |
+  | proxy: FR13 hold | `DEPENDENCY_HOLD_MS` 2 s |
+  | proxy → upstream | `UPSTREAM_TIMEOUT_MS` 10 s |
+  | DEMO-74: settle after checkout | 15 s, then INFRA_ERROR |
+  | DEMO-74: abort, seal, fence `lock_timeout` | 10 s per step; `lock_timeout` 5 s |
+  | reduction budget | 600 s or 100 runs (BUDGET_EXHAUSTED, unrelated to TIMEOUT) |
+  | CLI `-timeout` | 120 s by default (WAIT_TIMEOUT, code 22, not a run TIMEOUT) |
 
-- Поэтому сбой proxy не доводит checkout до 15 с. orders получает 502 не позже чем через ~9 с, и контроллер не видит таймаута.
-- Проверено пробой (в репозиторий не входит): задержка 8 с на обеих попытках payments. orders сдался примерно через 6 с (статус `payment_failed`). Settle из DEMO-74 дождался обоих задержанных платежей, получился ORIGINAL_FAILURE через ~11 с. Более длинная задержка даёт INFRA_ERROR «settlement incomplete» (`TestLifecycle_SettlementTimeout_IsInfraError`).
+- So a proxy fault does not bring checkout to 15 s. orders gets a 502 after ~9 s at most, and the controller sees no timeout.
+- Checked with a probe (not in the repository): an 8 s delay on both payments attempts. orders gave up after about 6 s (status `payment_failed`). The DEMO-74 settle waited for both delayed payments, and the result was ORIGINAL_FAILURE after ~11 s. A longer delay gives INFRA_ERROR "settlement incomplete" (`TestLifecycle_SettlementTimeout_IsInfraError`).
 
-### Способ воспроизведения
+### How it is reproduced
 
-- Единственный шаг checkout без собственной границы — запись orders в БД: она идёт под контекстом запроса checkout.
-- `tests/integration/timeout_test.go` (помощник `armSlowCheckout`) держит блокировку строки заказа самого run. Это конкуренция за блокировку, реальная причина зависания сервиса.
-- Помощник — один `DO`-блок в отдельной сессии psql (`application_name = demo63-order-row-lock`):
-  1. ждёт, пока ограда DEMO-74 допустит следующий run (`generation` больше текущей), то есть начинает работу после Reset и не конфликтует с TRUNCATE;
-  2. ждёт первую запись orders для этого run и берёт блокировку строки `FOR UPDATE` (через 1–6 мс после её появления). Задержка payments 1,5 с, в пределах таймаута клиента orders, только расширяет окно и на исход не влияет;
-  3. по `pg_locks`/`pg_blocking_pids` фиксирует, когда финальная запись orders `UPDATE orders SET status='completed'` встала в ожидание и когда сняла его, не получив блокировку;
-  4. отпускает блокировку, когда ограда закрыта.
-- Помощник ничего не пишет.
-- Ограничения помощника:
-  - ожидание допуска run — не дольше 60 с;
-  - если run закончился раньше записи orders, помощник выходит, ничего не удерживая;
-  - `statement_timeout` 120 с;
-  - очистка теста завершает сессию помощника и проверяет, что её больше нет.
-- Цепочка до TIMEOUT:
-  - через 15 с срабатывает дедлайн контроллера, и `SUTClient` обрывает запрос;
-  - Go отменяет контекст запроса в orders, pgx отправляет PostgreSQL cancel request, и ожидающая запись снимается («canceling statement due to user request» в журнале PostgreSQL);
-  - контроллер получает `context deadline exceeded`, `runCheckout` возвращает `timedOut`, `classify` даёт TIMEOUT.
-- Конец run идёт по пути отмены DEMO-74, без settle: proxy завершает область run, затем seal ограды, затем oracle и сохранение исхода.
-- Дедлайн контроллера и `checkout_timeout_ms` не менялись: тест проверяет, что версия сценария закрепила 15000. Конфигурация стенда тоже не менялась.
+- The only checkout step without its own limit is the orders write to the DB: it runs under the checkout request context.
+- `tests/integration/timeout_test.go` (helper `armSlowCheckout`) holds a lock on the run's own order row. This is lock contention, a real cause of a hanging service.
+- The helper is one `DO` block in a separate psql session (`application_name = demo63-order-row-lock`):
+  1. waits until the DEMO-74 fence admits the next run (`generation` above the current one), that is, it starts after Reset and does not conflict with TRUNCATE;
+  2. waits for the first orders write of this run and takes a `FOR UPDATE` row lock (1–6 ms after it appears). The 1.5 s payments delay, within the orders client timeout, only widens the window and does not affect the outcome;
+  3. records from `pg_locks`/`pg_blocking_pids` when the final orders write `UPDATE orders SET status='completed'` started waiting and when it stopped without getting the lock;
+  4. releases the lock when the fence is closed.
+- The helper writes nothing.
+- The helper's limits:
+  - waiting for the run admission — at most 60 s;
+  - if the run ended before the orders write, the helper exits holding nothing;
+  - `statement_timeout` 120 s;
+  - the test cleanup ends the helper session and checks that it is gone.
+- The chain to TIMEOUT:
+  - after 15 s the controller deadline fires and `SUTClient` aborts the request;
+  - Go cancels the request context in orders, pgx sends PostgreSQL a cancel request, and the waiting write is cancelled ("canceling statement due to user request" in the PostgreSQL log);
+  - the controller gets `context deadline exceeded`, `runCheckout` returns `timedOut`, `classify` gives TIMEOUT.
+- The end of the run follows the DEMO-74 cancel path, without settle: the proxy ends the run scope, then the fence is sealed, then the oracle runs and the outcome is saved.
+- The controller deadline and `checkout_timeout_ms` did not change: the test checks that the scenario version pinned 15000. The stand configuration did not change either.
 
-### Что проверяет тест
+### What the test checks
 
 `TestFR06_LiveTimeout`:
-- **Дедлайн.** Финальная запись orders ждала блокировку и была снята через 14,5–16 с после начала checkout. Интервал измеряется монотонными часами хоста по моменту прихода уведомлений помощника.
-- **Исход.**
-  - API: `COMPLETED / TIMEOUT / "checkout did not complete within the timeout"`, а не CANCELLED, OTHER_FAILURE, INFRA_ERROR или WAIT_TIMEOUT;
-  - то же записано в `runs` БД метаданных;
-  - assertion oracle `payment_exactly_once|false` (один платёж до дедлайна);
-  - исход TIMEOUT, а не OTHER_FAILURE за сорванный checkout.
-- **Очистка.** Ограда `sealed,<run>`. Строка заказа осталась `pending`: финальная запись не применилась.
-- **Ничего не приходит позже.**
-  - После конца run счётчик отклонений ограды не меняется: запись run даже не пытается выполниться;
-  - число событий не меняется; позднее событие получает 409 `RUN_FINALIZED`;
-  - запись run (состояние, исход, `updated_at`, assertion) не меняется до конца теста, в том числе после следующего run.
-- **Следующий run.** Обычный run проходит (PASS), после его Reset остаются только его строки.
+- **Deadline.** The final orders write waited for the lock and was cancelled 14.5–16 s after the checkout start. The interval is measured with the host's monotonic clock at the arrival of the helper's notifications.
+- **Outcome.**
+  - API: `COMPLETED / TIMEOUT / "checkout did not complete within the timeout"`, not CANCELLED, OTHER_FAILURE, INFRA_ERROR or WAIT_TIMEOUT;
+  - the same is written in `runs` of the metadata DB;
+  - oracle assertion `payment_exactly_once|false` (one payment before the deadline);
+  - outcome TIMEOUT, not OTHER_FAILURE for a broken checkout.
+- **Cleanup.** Fence `sealed,<run>`. The order row stayed `pending`: the final write was not applied.
+- **Nothing arrives later.**
+  - After the end of the run the fence rejection counter does not change: the run's write does not even try to execute;
+  - the number of events does not change; a late event gets 409 `RUN_FINALIZED`;
+  - the run record (state, outcome, `updated_at`, assertion) does not change until the end of the test, including after the next run.
+- **Next run.** An ordinary run passes (PASS); after its Reset only its own rows remain.
 
 `TestCLI_FR14_ExitCodesAgainstStand/TIMEOUT exits 12`:
-- собранный `reprocli` с тем же помощником выходит с кодом 12, `result TIMEOUT`, `deadline_exceeded=false`, без отмены со стороны CLI;
-- строка заказа осталась `pending`, ограда закрыта;
-- следующий CLI-run — PASS, остаются только его строки.
+- the built `reprocli` with the same helper exits with code 12, `result TIMEOUT`, `deadline_exceeded=false`, without a cancel from the CLI;
+- the order row stayed `pending`, the fence is closed;
+- the next CLI run — PASS, only its rows remain.
 
-### Результаты (стенд на 127.0.0.1:7100, macOS ARM64, Docker Desktop)
+### Results (stand on 127.0.0.1:7100, macOS ARM64, Docker Desktop)
 
-**Стенд и проверка ветки.**
-- Ветка `task-demo-63` перемотана (fast-forward) на `main` `bdc6328`, DEMO-74 (`845834f`) входит.
-- Go-сервисы пересобраны из чистого дерева с `SOURCE_REVISION=bdc632894f7c875aed78efe4b302b263901e2385` и `STAND_IMAGE_DIGESTS`.
-- Cancel → Reset до изменений: **3/3 PASS**.
+**Stand and branch check.**
+- Branch `task-demo-63` fast-forwarded to `main` `bdc6328`; DEMO-74 (`845834f`) is included.
+- The Go services were rebuilt from a clean tree with `SOURCE_REVISION=bdc632894f7c875aed78efe4b302b263901e2385` and `STAND_IMAGE_DIGESTS`.
+- Cancel → Reset before the changes: **3/3 PASS**.
 
-**Три последовательных прогона на итоговом тесте: 3/3 PASS**, каждый вместе с подтестом CLI (exit 12). Повторов внутри серии нет. Время от блокировки новой строки заказа, монотонные часы хоста:
+**Three consecutive runs of the final test: 3/3 PASS**, each together with the CLI subtest (exit 12). No retries within the series. Time from the lock on the new order row, host monotonic clock:
 
-| Прогон | Запись orders ждёт | Запись снята (дедлайн) | Блокировка отпущена | POST → терминальное состояние |
+| Run | orders write waits | Write cancelled (deadline) | Lock released | POST → terminal state |
 |---|---|---|---|---|
-| 1 | 1,515 с | 15,010 с | 15,021 с | 15,12 с |
-| 2 | 1,526 с | 15,023 с | 15,034 с | 15,07 с |
-| 3 | 1,510 с | 15,011 с | 15,023 с | 15,11 с |
+| 1 | 1.515 s | 15.010 s | 15.021 s | 15.12 s |
+| 2 | 1.526 s | 15.023 s | 15.034 s | 15.07 s |
+| 3 | 1.510 s | 15.011 s | 15.023 s | 15.11 s |
 
-По часам БД от начала checkout: seal ограды 15,004–15,022 с, исход сохранён 15,013–15,029 с. Значит, очистка после дедлайна (завершение в proxy + seal + oracle + сохранение) занимает единицы миллисекунд.
+By the DB clock from the checkout start: fence seal 15.004–15.022 s, outcome saved 15.013–15.029 s. So the cleanup after the deadline (proxy finish + seal + oracle + save) takes a few milliseconds.
 
-**Найденный дефект измерения.** В первой серии на итоговой версии теста попытка 1 упала, попытки 2 и 3 прошли.
-- Тест тогда измерял дедлайн по часам БД, и часы Docker VM за время run шагнули вперёд примерно на 14 с.
-- Обе БД показали 29,04 с от создания run до конца, хотя монотонные часы хоста — 15,07 с, а длительность теста (26 с) совпала с проходящими прогонами.
-- Дедлайн контроллера — монотонный таймер Go, поэтому сам run был верным.
-- Тест исправлен: интервалы измеряются монотонными часами хоста, время БД только записывается в лог. Затем выполнена новая серия из трёх прогонов (выше).
+**A measurement defect found.** In the first series on the final version of the test, attempt 1 failed and attempts 2 and 3 passed.
+- The test then measured the deadline by the DB clock, and the Docker VM clock jumped forward by about 14 s during the run.
+- Both DBs showed 29.04 s from run creation to the end, while the host monotonic clock showed 15.07 s, and the test duration (26 s) matched the passing runs.
+- The controller deadline is a monotonic Go timer, so the run itself was correct.
+- The test was fixed: intervals are measured with the host monotonic clock, the DB time is only logged. Then a new series of three runs was done (above).
 
-**Мутации (вживую), все обнаружены, исходник восстановлен со сверкой SHA-256:**
+**Mutations (live), all detected, the source restored with a SHA-256 check:**
 
-| Мутант в `src/controller/orchestrator.go` | Результат |
+| Mutant in `src/controller/orchestrator.go` | Result |
 |---|---|
-| TIMEOUT классифицируется как OTHER_FAILURE | `TestFR06_LiveTimeout` FAIL (outcome OTHER_FAILURE); подтест CLI FAIL (exit 11 вместо 12) |
-| дедлайн ×2 (30 с) | FAIL: запись снята через 30,01 с. Повтор на итоговом тесте: INFRA_ERROR (см. ограничение 4) |
-| дедлайн ÷2 (7,5 с) | FAIL: запись снята через 7,50 с (проверено и на итоговом тесте) |
+| TIMEOUT classified as OTHER_FAILURE | `TestFR06_LiveTimeout` FAIL (outcome OTHER_FAILURE); CLI subtest FAIL (exit 11 instead of 12) |
+| deadline ×2 (30 s) | FAIL: the write was cancelled after 30.01 s. Repeated on the final test: INFRA_ERROR (see limitation 4) |
+| deadline ÷2 (7.5 s) | FAIL: the write was cancelled after 7.50 s (also checked on the final test) |
 
-Во время работы не было доступа в интернет, поэтому `docker build` не мог проверить базовый образ. Мутантные образы собраны так: бинарник контроллера собран на хосте (`GOOS=linux GOARCH=arm64`) и наложен через `docker commit` на локальный чистый образ, с меткой `…-dirty-mutant-*`. После мутаций чистый образ контроллера (`9716545a20ea`, официальная сборка чистого `bdc6328`) возвращён, мутантные образы удалены.
+There was no internet access during the work, so `docker build` could not check the base image. The mutant images were built like this: the controller binary was built on the host (`GOOS=linux GOARCH=arm64`) and laid over the local clean image with `docker commit`, labelled `…-dirty-mutant-*`. After the mutations the clean controller image (`9716545a20ea`, the official build of clean `bdc6328`) was put back and the mutant images were removed.
 
-**Офлайн.**
-- `go build ./...`, `go vet ./...`, `go vet -tags=integration ./tests/...` — OK; gofmt и `git diff --check` — чисто.
-- `go test ./...` и `go test -race ./...` — все пакеты OK.
-- `REPRO_TEST_PG_DSN` на отдельном одноразовом PostgreSQL: 12 тестов ограды и хранилища с БД PASS. Код DEMO-74 не менялся, тесты запущены для контроля.
-- Юнит-покрытие TIMEOUT прежнее:
-  - контроллер: `TestClassify_TimeoutNeverOriginalFailure_Exhaustive`, `TestExecuteOnce_CheckoutTimeouts_AreTimeoutNeverOriginalFailure`, `TestEnd_TimeoutAbortsWithoutSettleAndSeals`;
+**Offline.**
+- `go build ./...`, `go vet ./...`, `go vet -tags=integration ./tests/...` — OK; gofmt and `git diff --check` — clean.
+- `go test ./...` and `go test -race ./...` — all packages OK.
+- `REPRO_TEST_PG_DSN` on a separate throwaway PostgreSQL: 12 fence and store tests with a DB PASS. The DEMO-74 code did not change; the tests were run as a control.
+- The TIMEOUT unit coverage is unchanged:
+  - controller: `TestClassify_TimeoutNeverOriginalFailure_Exhaustive`, `TestExecuteOnce_CheckoutTimeouts_AreTimeoutNeverOriginalFailure`, `TestEnd_TimeoutAbortsWithoutSettleAndSeals`;
   - CLI: `exitcode_test`, `process_test`, `run_test`.
 
-**Живые наборы на итоговом коде.**
-- DEMO-74 Cancel → Reset: **3/3 PASS**, в каждой попытке 2 намеренных отклонения ограды.
-- Полный набор `REPRO_DISRUPTIVE=1 REPRO_CONTROLLER_URL=http://127.0.0.1:7100 go test -tags=integration -count=1 -v ./tests/integration/...`:
-  - верхний уровень **25 PASS, 0 FAIL, 1 SKIP**: `TestCLI_InfraErrorExitCode` требует `REPRO_CLI_DISRUPTIVE=1`; отдельным прогоном — PASS, exit 20;
-  - подтесты **24 PASS, 0 FAIL, 0 SKIP** — SKIP `TIMEOUT_exits_12` больше нет;
-  - время набора 161 с, в пределах стандартного `-timeout` 10 мин.
-- Харнесс `-dry-run`: exit 0, `seed hash verified`, `image provenance: match`. `dirty=true` только из-за незакоммиченных тестовых файлов. Ничего не создано, `tests/results.csv` — только заголовок. DEMO-50 не запускался.
-- `scripts/validate_package.py` в рабочей копии по-прежнему падает на 13 gitignored `src/web/node_modules/*/tsconfig.json` с комментариями. На копии отслеживаемых и новых файлов — OK. Валидатор не менялся.
+**Live sets on the final code.**
+- DEMO-74 Cancel → Reset: **3/3 PASS**, 2 deliberate fence rejections in each attempt.
+- Full set `REPRO_DISRUPTIVE=1 REPRO_CONTROLLER_URL=http://127.0.0.1:7100 go test -tags=integration -count=1 -v ./tests/integration/...`:
+  - top level **25 PASS, 0 FAIL, 1 SKIP**: `TestCLI_InfraErrorExitCode` needs `REPRO_CLI_DISRUPTIVE=1`; in a separate run — PASS, exit 20;
+  - subtests **24 PASS, 0 FAIL, 0 SKIP** — the `TIMEOUT_exits_12` SKIP is gone;
+  - set duration 161 s, within the default `-timeout` of 10 min.
+- Harness `-dry-run`: exit 0, `seed hash verified`, `image provenance: match`. `dirty=true` only because of uncommitted test files. Nothing created, `tests/results.csv` — header only. DEMO-50 was not run.
+- `scripts/validate_package.py` in the working copy still fails on 13 gitignored `src/web/node_modules/*/tsconfig.json` with comments. On a copy of the tracked and new files — OK. The validator did not change.
 
-**Сохранность.**
-- Volume стенда те же (созданы 2026-12-01), набор volume не изменился.
-- Хеш seed `9298b7a3…6ac9` совпадает в репозитории, контейнере и журнале контроллера.
-- Метаданные только росли: 405/1309/4516/1180/140/638 → 648/1706/5589/1520/163/748 (версии, runs, события, assertions, сокращения, кандидаты).
+**Preservation.**
+- The stand volumes are the same (created 2026-12-01), the set of volumes did not change.
+- The seed hash `9298b7a3…6ac9` matches in the repository, the container and the controller log.
+- The metadata only grew: 405/1309/4516/1180/140/638 → 648/1706/5589/1520/163/748 (versions, runs, events, assertions, reductions, candidates).
 
-### Перекрёстная проверка
+### Cross-check
 
-Ревью выполнили агенты репозитория (backend и тесты), только чтение. Это не независимое ревью человеком. Critical и High — 0. Исправлено:
-- **ограничения помощника:**
-  - ожидание допуска run — не дольше 60 с;
-  - выход без блокировки, если run кончился раньше записи orders;
-- **очистка:** ошибка завершения сессии помощника сообщается, после неё тест проверяет, что сессии нет;
-- **нижняя граница окна дедлайна** 14,5 с вместо 14,9 с — устойчивость на загруженной VM;
-- **утверждения о поздних записях** заменены проверкой неизменного счётчика отклонений ограды. В проходящем прогоне orders уже снял запись, поэтому ограде нечего отклонять. Отклонение оградой проверяет тест DEMO-74;
-- **повторное чтение записи run** (вместе с `updated_at` и assertion) в конце теста;
-- **код ответа** `RUN_FINALIZED` для позднего события;
-- **проверка `pending`** в подтесте CLI;
-- **уточнены формулировки:** TIMEOUT вживую показан против OTHER_FAILURE, против ORIGINAL_FAILURE — юнит-тестами; механизм отмены pgx описан в заголовке теста.
+A read-only review of the backend and of the tests, done before the team review. Critical and High — 0. Fixed:
+- **helper limits:**
+  - waiting for the run admission — at most 60 s;
+  - exit without a lock if the run ended before the orders write;
+- **cleanup:** an error ending the helper session is reported, after which the test checks that the session is gone;
+- **lower bound of the deadline window** 14.5 s instead of 14.9 s — robustness on a loaded VM;
+- **assertions about late writes** were replaced with a check that the fence rejection counter does not change. In a passing run orders has already cancelled the write, so there is nothing for the fence to reject. The fence rejection is checked by the DEMO-74 test;
+- **re-reading the run record** (together with `updated_at` and the assertion) at the end of the test;
+- **response code** `RUN_FINALIZED` for a late event;
+- **`pending` check** in the CLI subtest;
+- **wording made precise:** live TIMEOUT is shown against OTHER_FAILURE, against ORIGINAL_FAILURE by unit tests; the pgx cancel mechanism is described in the test header.
 
-### Ограничения
+### Limitations
 
-1. Задержка SUT создаётся извне: тест держит блокировку строки в test-app БД. Это не вмешательство proxy. Через сбои proxy TIMEOUT на демо-SUT по-прежнему недостижим (3-секундный клиент orders), и это свойство SUT, а не контроллера.
-2. В момент дедлайна ни один проксируемый запрос run не находится в полёте. Случай «задержанный или удерживаемый запрос после TIMEOUT» покрыт тестами DEMO-74 (`lifecycle_test.go`), здесь — только то, что собственная запись SUT, удерживаемая через дедлайн, не применяется.
-3. Снятие ожидающей записи orders зависит от отправки cancel request драйвером pgx: сам закрытый сокет не прерывает ожидание блокировки в PostgreSQL. Если это изменится, тест упадёт, а не пройдёт ложно.
-4. Замечено на мутанте ×2, существует с DEMO-74, в рамки DEMO-63 не входит:
-   - у HTTP-сервера proxy `ReadTimeout` 30 с без `IdleTimeout`, поэтому простаивающее keep-alive соединение закрывается через 30 с;
-   - когда checkout длился ровно 30 с, контроллер повторно использовал соединение от `Activate` для `Deactivate` в момент его закрытия и получил `connection reset by peer`, run завершился INFRA_ERROR (безопасно, вердикта нет);
-   - при настоящем дедлайне 15 с такое совпадение на этом пути не возникает. Рекомендуется отдельная задача: явный `IdleTimeout` у proxy или `IdleConnTimeout` меньше 30 с у клиента контроллера.
-5. docs/ReproService_Report*.docx/.pdf не перегенерировались (DEMO-67).
+1. The SUT delay is created from outside: the test holds a row lock in the test-app DB. This is not a proxy intervention. Through proxy faults TIMEOUT is still unreachable on the demo SUT (the 3-second orders client), and this is a property of the SUT, not of the controller.
+2. At the moment of the deadline no proxied request of the run is in flight. The case "a delayed or held request after TIMEOUT" is covered by the DEMO-74 tests (`lifecycle_test.go`); here only the fact that the SUT's own write held across the deadline is not applied.
+3. Cancelling the waiting orders write depends on the pgx driver sending a cancel request: a closed socket by itself does not interrupt a lock wait in PostgreSQL. If this changes, the test will fail rather than pass falsely.
+4. Seen on the ×2 mutant, exists since DEMO-74, outside DEMO-63:
+   - the proxy's HTTP server has a 30 s `ReadTimeout` without `IdleTimeout`, so an idle keep-alive connection is closed after 30 s;
+   - when checkout lasted exactly 30 s, the controller reused the connection from `Activate` for `Deactivate` at the moment it was closed and got `connection reset by peer`; the run ended with INFRA_ERROR (safe, no verdict);
+   - with the real 15 s deadline this coincidence does not happen on this path. A separate task is recommended: an explicit `IdleTimeout` on the proxy or an `IdleConnTimeout` below 30 s on the controller client.
+5. docs/ReproService_Report*.docx/.pdf were not regenerated (DEMO-67).
 
-## Обновление: 9 декабря 2026 — DEMO-43 (NFR03), replay-only режим харнесса
+## Update: 9 December 2026 — DEMO-43 (NFR03), replay-only harness mode
 
-Это проверка инструмента, а **не** измерение воспроизводимости: официальная серия из 30 повторов не запускалась, статус NFR03 не установлен, `tests/results.csv` содержит только заголовок.
+This is a check of the tool, **not** a reproducibility measurement: the official series of 30 replays was not run, the NFR03 status is not set, `tests/results.csv` contains only the header.
 
-- **Реализовано.** `replay.policy: original_set` в `tests/experiment`: полный набор вмешательств, без сокращения; одна запись на повтор; ни один повтор не выполняется заново; команда `summary` считает ORIGINAL_FAILURE / число запланированных и интервал Уилсона 95%. Процедура — в `tests/experiment/README.md`.
-- **Live smoke** (`configs/nfr03-smoke.json`, debug-сценарий `debug-drop-decoy`, 3 повтора; не данные оценки): 3/3 ORIGINAL_FAILURE (`payment_exactly_once violated: expected 1, actual 2`), run ID `run-1796760957793080422-4`, `run-1796760958216492589-7`, `run-1796760958659715798-10`; `verify` — integrity OK; в metadata DB для этих run нет сокращений. Повторный запуск не выполнил ничего (3 пропущено), `-retry-infra` отклонён. Wilson 95% для 3/3: 0,439–1.
-- **Происхождение образов.** Стенд не пересобирался: образы собраны из `bdc6328`, HEAD — `e1009a8`, дерево с незакоммиченными изменениями. Харнесс записал несовпадение; это допустимо только в debug.
-- **Официальный конфиг** `configs/nfr03-s1.json`: на момент этого smoke `-dry-run` завершался с кодом 1, потому что файла сценария S1 ещё не было.
-- **Сохранность.** Существующие контейнеры только запускались и после проверки остановлены; список Docker volume не изменился.
-- **Далее.** Команда подтвердила, что для DEMO-43 достаточно S1; добавлен `scenarios/s1-lost-payment-response.json` (происхождение — в `tests/experiment/README.md`). По результатам review исправлено: `409 ENVIRONMENT_MISMATCH` больше не повторяется как «стенд занят»; официальный replay требует `STAND_IMAGE_DIGESTS`, совпадающих с образами; добавлены финальная проверка окружения и проверка повторного run ID.
+- **Implemented.** `replay.policy: original_set` in `tests/experiment`: the full set of interventions, no reduction; one record per replay; no replay is executed again; the `summary` command computes ORIGINAL_FAILURE / number planned and the 95% Wilson interval. The procedure is in `tests/experiment/README.md`.
+- **Live smoke** (`configs/nfr03-smoke.json`, debug scenario `debug-drop-decoy`, 3 replays; not evaluation data): 3/3 ORIGINAL_FAILURE (`payment_exactly_once violated: expected 1, actual 2`), run IDs `run-1796760957793080422-4`, `run-1796760958216492589-7`, `run-1796760958659715798-10`; `verify` — integrity OK; the metadata DB has no reductions for these runs. A second start executed nothing (3 skipped), `-retry-infra` was rejected. Wilson 95% for 3/3: 0.439–1.
+- **Image provenance.** The stand was not rebuilt: the images were built from `bdc6328`, HEAD is `e1009a8`, the tree has uncommitted changes. The harness recorded the mismatch; this is allowed only in debug.
+- **Official config** `configs/nfr03-s1.json`: at the time of this smoke `-dry-run` exited with code 1 because the S1 scenario file did not exist yet.
+- **Preservation.** The existing containers were only started and were stopped after the check; the list of Docker volumes did not change.
+- **Next.** The team confirmed that S1 is enough for DEMO-43; `scenarios/s1-lost-payment-response.json` was added (its origin is in `tests/experiment/README.md`). Fixed after the review: `409 ENVIRONMENT_MISMATCH` is no longer retried as "stand busy"; an official replay requires `STAND_IMAGE_DIGESTS` matching the images; a final environment check and a repeated run ID check were added.
 
-## Обновление: 9 декабря 2026 — DEMO-43 (NFR03), официальная серия из 30 повторов
+## Update: 9 December 2026 — DEMO-43 (NFR03), official series of 30 replays
 
-Три разные вещи, не смешивать:
+Three different things, do not mix them:
 
-1. **Debug smoke (запись выше):** 3/3 на `debug-drop-decoy` — проверка инструмента, не данные оценки.
-2. **Официальная серия NFR03 (эта запись):** 30 повторов S1.
-3. **Сравнительный эксперимент DEMO-50:** не запускался, вне этой задачи; `tests/results.csv` не менялся (только заголовок). *На момент этой записи. Позже в тот же день DEMO-50 выполнен, см. раздел DEMO-50 ниже.*
+1. **Debug smoke (the entry above):** 3/3 on `debug-drop-decoy` — a check of the tool, not evaluation data.
+2. **Official NFR03 series (this entry):** 30 replays of S1.
+3. **DEMO-50 comparison experiment:** not run, outside this task; `tests/results.csv` did not change (header only). *At the time of this entry. Later the same day DEMO-50 was run, see the DEMO-50 section below.*
 
-**Результат.** Запланировано 30, завершено 30. ORIGINAL_FAILURE 30; PASS, OTHER_FAILURE, TIMEOUT, INAPPLICABLE, INFRA_ERROR, CANCELLED, INTERRUPTED — по 0. Доля 100%, Wilson 95% **0,886–1,000**. `verify` — integrity OK. **NFR03 (≥27 из 30): выполнено** для S1 на этом стенде. Достаточность одного S1 подтверждена командой.
+**Result.** Planned 30, finished 30. ORIGINAL_FAILURE 30; PASS, OTHER_FAILURE, TIMEOUT, INAPPLICABLE, INFRA_ERROR, CANCELLED, INTERRUPTED — 0 each. Rate 100%, Wilson 95% **0.886–1.000**. `verify` — integrity OK. **NFR03 (≥27 of 30): met** for S1 on this stand. That S1 alone is sufficient was confirmed by the team.
 
-**Граница вывода.** Порог относится к наблюдаемому числу (≥27 из 30). Это не доказательство того, что вероятность воспроизведения не ниже 90% с доверием 95%: даже при 30/30 нижняя граница Wilson равна 0,886. Все повторы — подряд, на одной машине, в течение 13,3 с.
+**Limit of the conclusion.** The threshold refers to the observed count (≥27 of 30). It is not a proof that the reproduction probability is at least 90% with 95% confidence: even at 30/30 the lower Wilson bound is 0.886. All replays ran back to back, on one machine, within 13.3 s.
 
-**Длительности.** Run: медиана 17 мс, диапазон 15–41 мс. Попытка харнесса: медиана 218,5 мс, 210–279 мс. Серия от первого до последнего повтора: 13,3 с.
+**Durations.** Run: median 17 ms, range 15–41 ms. Harness attempt: median 218.5 ms, 210–279 ms. Series from the first to the last replay: 13.3 s.
 
-**Происхождение.** Коммит `1ba464b11ed000364fba89b58d47906aa29d9da9`, чистое дерево, `image provenance: match`; seed `9298b7a32810489c93eacc86a2d57edfd7893d529cd6b115f579e0df88756ac9`; `STAND_IMAGE_DIGESTS` совпадает с образами всех 7 сервисов. Стенд поднят шагами `scripts/stand-up.sh` с `deploy/compose.local-port.yml` (порт 7100), без `web`. Список Docker volume и тома обеих БД не изменились.
+**Provenance.** Commit `1ba464b11ed000364fba89b58d47906aa29d9da9`, clean tree, `image provenance: match`; seed `9298b7a32810489c93eacc86a2d57edfd7893d529cd6b115f579e0df88756ac9`; `STAND_IMAGE_DIGESTS` matches the images of all 7 services. The stand was started with the steps of `scripts/stand-up.sh` with `deploy/compose.local-port.yml` (port 7100), without `web`. The list of Docker volumes and the volumes of both DBs did not change.
 
-**Проверки до серии.**
-- `go test -race ./tests/experiment`, `go test ./...`, `go vet ./...`, `scripts/validate_package.py`, `git diff --check` — без ошибок.
-- Интеграционные тесты на пересобранном стенде: 24 PASS, 0 FAIL, 2 SKIP (разрушающие `TestCLI_InfraErrorExitCode` и `TestLifecycle_ControllerRestartMidRun_RecoversSafely` не включались).
-- FR07: импорт S1 закрепил 7 digest; версия с чужим digest получила 409 `ENVIRONMENT_MISMATCH`.
-- `-dry-run` официального конфига — exit 0.
+**Checks before the series.**
+- `go test -race ./tests/experiment`, `go test ./...`, `go vet ./...`, `scripts/validate_package.py`, `git diff --check` — no errors.
+- Integration tests on the rebuilt stand: 24 PASS, 0 FAIL, 2 SKIP (the disruptive `TestCLI_InfraErrorExitCode` and `TestLifecycle_ControllerRestartMidRun_RecoversSafely` were not enabled).
+- FR07: the S1 import pinned 7 digests; a version with a foreign digest got 409 `ENVIRONMENT_MISMATCH`.
+- `-dry-run` of the official config — exit 0.
 
-**Evidence:** `tests/experiment/evidence/nfr03-s1/` (30 записей, журналы, manifest, summary, verify).
+**Evidence:** `tests/experiment/evidence/nfr03-s1/` (30 records, logs, manifest, summary, verify).
 
 ## Update: 9 December 2026 -- operator invariant catalog for the oracle (FR06, ADR-004)
 
@@ -1220,3 +1222,23 @@ Branch `arch-ops`, on top of `arch-quality` (PR #44). The stands (main, booking,
   - Top-level tests: PASS 34, FAIL 0, SKIP 0.
   - Subtests: PASS 23, FAIL 0, SKIP 1. The skip is the POSIX-signal CLI subtest, which never runs on Windows; it runs in CI on Linux.
 - **Not done.** This branch has not been run in CI yet, and no one else has reviewed it.
+
+## Update: 11 December 2026 — team review
+
+Aldiyar Gaisa and Askhat Rakhmetollayev reviewed the implementation, the evidence recorded in this file
+and the experiment results on 11 December 2026 and raised no objections. The review covers:
+
+- the platform code on `main` (controller, proxy, runner, oracle, reducer, CLI, web UI, demo systems);
+- the DEMO-50 comparison campaign (`tests/experiment/evidence/compare-s1-s6/`, `tests/results.csv`) and
+  its protocol choices: 3 algorithms × 10 trials × 6 scenarios, `per_accepted_set` replays (10 per
+  accepted set), `parent_not_reproduced=record_only`, the `tests/results.csv` column mapping and the
+  S1–S6 definitions;
+- the NFR03 series (`tests/experiment/evidence/nfr03-s1/`);
+- architecture v2 and FR15 (gRPC fault injection).
+
+What this does not change:
+
+- The supervisor's review is still pending (docs/10-supervisor-review.md).
+- The H1 mechanism (ordering by observed links, ADR-005) is still not implemented, so the campaign does
+  not test it; ddmin and dependency_aware give the same results on all six scenarios.
+- The limitations recorded in the entries above stay valid.

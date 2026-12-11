@@ -1,27 +1,27 @@
-# Уточнения после проверки научных первоисточников
+# Refinements after checking the primary scientific sources
 
-Проверено 14 октября 2026. Ниже — дополнительные выводы по разделам полных текстов. Это работа ассистента над источниками, не свидетельство личного прочтения студентами.
+Checked on 14 October 2026. Below are additional conclusions from sections of the full texts. These notes do not show which team member read each source personally.
 
 ## S01 — Reynard, ICSE 2026
 
-[Авторский PDF](https://burcuku.github.io/home/assets/pdf/icse26.pdf), §3.1–3.5, §4, §5.4. В описанной модели прокси подменяет ответ ошибочным и не отправляет исходный запрос целевому сервису. Идентификатор использует назначение, интерфейс, payload, предшественников и счётчик; опирается на предположения о поведении сервиса. Отбрасывание невозможных комбинаций и обработка зависимостей уже присутствуют. Retry reduction имеет ограничение корректности и по умолчанию отключена.
+[Authors' PDF](https://burcuku.github.io/home/assets/pdf/icse26.pdf), §3.1–3.5, §4, §5.4. In the described model the proxy replaces the response with an error and does not send the original request to the target service. The identifier uses the destination, the interface, the payload, the predecessors and a counter; it relies on assumptions about the service's behaviour. Discarding impossible combinations and handling dependencies are already present. Retry reduction has a correctness limitation and is disabled by default.
 
-**Следствие для проекта:** различать ошибку до выполнения операции и потерю ответа после её успешного выполнения. Второй случай может оставить побочный эффект и вызвать повтор. Это конкретное отличие планируемой модели от модели §3.1, но не доказательство отсутствия такой функции во всех версиях инструмента. Практическая проверка актуальной реализации ещё нужна.
+**Consequence for the project:** distinguish an error before the operation is executed from a response lost after its successful execution. The second case can leave a side effect and cause a retry. This is a specific difference of the planned model from the model of §3.1, but not a proof that such a function is absent from all versions of the tool. A practical check of the current implementation is still needed.
 
 ## S02 — Filibuster, SoCC 2021
 
-[Полный PDF](https://christophermeiklejohn.com/publications/filibuster-socc-2021.pdf), §3.1.2–3.1.4, §4, Algorithm 1. Повтор отдельного найденного контрпримера прямо описан в статье. Dynamic reduction сокращает пространство тестов, а не обязательно число вмешательств в конкретном контрпримере. Предпосылки включают детерминированные ответы и отсутствие определённых зависимостей от предыдущих ошибок.
+[Full PDF](https://christophermeiklejohn.com/publications/filibuster-socc-2021.pdf), §3.1.2–3.1.4, §4, Algorithm 1. Replaying a single found counterexample is described directly in the paper. Dynamic reduction reduces the test space, not necessarily the number of interventions in a specific counterexample. The preconditions include deterministic responses and the absence of certain dependencies on previous errors.
 
-**Следствие:** убрать повтор сбоя из списка уникальных возможностей. Проверять не только доступность endpoint, но и устойчивость бизнес-инварианта. Не переносить гарантии сокращения без их предпосылок.
+**Consequence:** remove failure replay from the list of unique capabilities. Check not only the availability of an endpoint but also that a business invariant holds. Do not carry over reduction guarantees without their preconditions.
 
 ## S09 — DEMi, NSDI 2016
 
-[Полный PDF](https://www.usenix.org/system/files/conference/nsdi16/nsdi16-paper-scott.pdf), §2.3, §3.2.1, §4.1–4.2. Метод связывает сокращение внешних событий с поиском расписаний внутренних событий. Сопоставление сообщений учитывает изменяющиеся поля, а управление исполнением требует инструментации. Статья различает 1-minimal и глобальный минимум и прямо ограничивает применимость.
+[Full PDF](https://www.usenix.org/system/files/conference/nsdi16/nsdi16-paper-scott.pdf), §2.3, §3.2.1, §4.1–4.2. The method links the reduction of external events with a search over schedules of internal events. Message matching takes changing fields into account, and controlling the execution requires instrumentation. The paper distinguishes 1-minimal from a global minimum and explicitly limits its applicability.
 
-**Следствие:** порядок событий и причинная информация не являются новой идеей. Из одного наблюдавшегося порядка нельзя выводить обязательную зависимость. При недостаточном контроле исполнения публиковать долю воспроизведения и причины неуспешных повторов.
+**Consequence:** event order and causal information are not a new idea. A mandatory dependency cannot be inferred from one observed order. With insufficient control of the execution, publish the reproduction rate and the causes of unsuccessful replays.
 
-## Корректировка исследовательского вклада
+## Adjusting the research contribution
 
-Защищаемый инженерный результат: локальный инструмент для заданного класса HTTP-сбоев и воспроизводимый протокол его оценки. Исследовательская часть: сравнение способов сокращения и отдельный эксперимент с ошибкой до операции против потери ответа после операции. До реализации и измерений преимущества остаются гипотезами. Утверждение «такого нигде нет» не подтверждено.
+The engineering result to defend: a local tool for a given class of HTTP failures and a reproducible protocol for evaluating it. The research part: a comparison of reduction methods and a separate experiment with an error before the operation against a response lost after the operation. Until implementation and measurement, the advantages remain hypotheses. The claim "nothing like this exists anywhere" is not supported.
 
-S03 пока остаётся на уровне доступной аннотации и библиографической записи; не считать детали её алгоритма полностью проверенными. Остальная глубина доступа записана в references.json.
+S03 remains at the level of the available abstract and bibliographic record; do not treat the details of its algorithm as fully checked. The access depth for the other sources is recorded in references.json.

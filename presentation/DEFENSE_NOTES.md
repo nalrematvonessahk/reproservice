@@ -1,40 +1,39 @@
-# Подготовка выступления
+# Talk preparation
 
-План: 8–10 минут, затем вопросы. Подробные заметки и ссылки находятся в speaker notes PPTX. Перед защитой заменить статусы после реальных интервью и встречи с руководителем.
+Plan: 8–10 minutes, then questions. The detailed notes and links are in the speaker notes of the PPTX. The slide plan below is the one of the first pre-defense deck (`Predefense_1.pptx`); the answers are updated to the state of 11 December 2026. Before the defense, update the statuses after the real interviews and the meeting with the supervisor.
 
-| Слайды | Докладчик | Смысл | Время |
+| Slides | Speaker | Point | Time |
 |---|---|---|---|
-| 1–4 | Tamerlan | Проблема, пользователи, процесс, аналоги | 2 минуты |
-| 5 | Aldiyar | Исследовательский вопрос и baseline | 1 минута |
-| 6–7 | Tamerlan | Scope и архитектура | 1.5 минуты |
-| 8 | Aldiyar | Oracle и классификация исходов | 1 минута |
-| 9 | Askhat | Демонстрация макета | 1.5 минуты |
-| 10 | Aldiyar | Эксперимент и метрики | 1 минута |
-| 11–12 | Все | Ответственность, статус, следующие шаги | 1 минута |
+| 1–4 | Tamerlan | Problem, users, process, analogues | 2 minutes |
+| 5 | Aldiyar | Research question and baseline | 1 minute |
+| 6–7 | Tamerlan | Scope and architecture | 1.5 minutes |
+| 8 | Aldiyar | Oracle and outcome classification | 1 minute |
+| 9 | Askhat | UI demonstration | 1.5 minutes |
+| 10 | Aldiyar | Experiment and metrics | 1 minute |
+| 11–12 | Everyone | Responsibilities, status, next steps | 1 minute |
 
-## Вопросы комиссии и содержательные ответы
+## Committee questions and substantive answers
 
-**В чём новизна?** Само внедрение отказов и сокращение не новы. Проверяем конкретный вариант сокращения вмешательств с приоритизацией кандидатов по наблюдавшимся связям при ограниченном бюджете. Преимущество ещё нужно измерить относительно ddmin. Возможность научной новизны требует проверки полного корпуса работ.
+**What is new?** Fault injection and reduction by themselves are not new. We test a specific variant of reducing interventions with candidates prioritised by observed links under a bounded budget. On our six scenarios no advantage over ddmin was observed, and the observed-link ordering (ADR-005) is not implemented, so H1 remains untested for that mechanism; we report this as it is. Scientific novelty would need a check of the full body of work.
 
-**Почему не просто Reynard?** Он близок и должен быть изучен практически. Наш scope сосредоточен на сохранении одного бизнес-сбоя, его сокращении и проверке исправления. Если нужная функциональность уже существует, уточняем вклад или используем существующий инструмент как основу; не скрываем совпадение.
+**Why not just Reynard?** It is close and has to be studied in practice. Our scope is centred on saving one business failure, reducing it and checking the fix. If the required functionality already exists, we refine the contribution or use the existing tool as a base; we do not hide the overlap.
 
-**Почему не Antithesis?** Он даёт более глубокий контроль исполнения. Мы исследуем ограниченный локальный HTTP-стенд. Не заявляем равную детерминированность или превосходство по цене без фактического сравнения.
+**Why not Antithesis?** It gives much deeper control of execution. We study a bounded local HTTP stand. We do not claim equal determinism or a price advantage without an actual comparison.
 
-**Что означает воспроизводимость?** Повтор даёт тот же invariant ID при зафиксированном начальном состоянии и версиях. Полный детерминизм операционной системы не обещается. Долю успешных повторов измеряем и показываем вместе с ошибками.
+**What does reproducibility mean?** A replay gives the same invariant ID with a pinned initial state and versions. Full OS-level determinism is not promised. We measure the share of successful replays and show it together with the errors: NFR03 on S1 gave 30/30, Wilson 95% 0.886–1.000.
 
-**Почему падение теста недостаточно?** Новый кандидат может упасть по другой причине. Oracle различает исходное нарушение, другую ошибку и инфраструктурную проблему. Только первый исход позволяет принять сокращение.
+**Why is a failing test not enough?** A new candidate can fail for another reason. The oracle distinguishes the original violation, another error and an infrastructure problem. Only the first outcome allows a reduction to be accepted.
 
-**Что сокращается?** Множество вмешательств: задержки, ошибки и потеря ответов. Бизнес-запросы и начальное состояние не удаляются произвольно.
+**What is reduced?** The set of interventions: delays, errors and lost responses. Business requests and the initial state are not removed arbitrarily.
 
-**Гарантируется минимальный сценарий?** Глобальный минимум не гарантируется. По лимиту выдаётся лучший подтверждённый сценарий. Термин 1-minimal допустим только после проверки всех одиночных удалений в определённых условиях.
+**Is a minimal scenario guaranteed?** A global minimum is not guaranteed. At the limit the best confirmed scenario is returned. The term 1-minimal is used only after all single removals have been checked under the defined conditions.
 
-**Где доказательство спроса?** Пока есть литература и подготовленный план интервью. Реальные записи добавляются после обсуждений; вымышленные отзывы не используются.
+**Where is the evidence of demand?** The literature and one confirmed written discussion (INT-02); the other interviews are still pending. Real records are added after the discussions; invented feedback is not used.
 
-**Что уже работает?** Документация, редактируемые схемы и локальный интерактивный UX-макет. Микросервисный backend ещё предстоит реализовать. Макет не подменяет интеграционный эксперимент.
+**What already works?** The platform: the proxy (HTTP and unary gRPC), the controller, reset, the oracle, three reduction algorithms, the CLI for CI and the web UI, on three demo systems. The DEMO-50 campaign (180/180 trials) and the NFR03 series are recorded in `tests/experiment/evidence/`. The usability pilot (NFR05) has not been run.
 
-**Как распределена работа?** Tamerlan — proxy/controller; Aldiyar — reset/oracle/reducers; Askhat — UI/таймлайн. Конкретное выполнение подтверждается личными задачами, PR и review, а не только слайдом.
+**How was the work divided?** Tamerlan — proxy/controller; Aldiyar — reset/oracle/reducers; Askhat — UI/timeline. The actual work is confirmed by personal tasks, PRs and reviews, not only by a slide.
 
+**Why lose the response after the payment when you could return 503?** In the first case the operation may already have changed the ledger; in the second it has not run yet. These situations give different conditions for the retry. We prepared a separate PRE/POST protocol; its result cannot be announced before real runs.
 
-**Зачем терять ответ после оплаты, если можно вернуть 503?** В первом случае операция уже могла изменить ledger, а во втором — ещё не выполнялась. Эти ситуации дают разные условия для retry. Мы подготовили отдельный PRE/POST-протокол; его результат нельзя объявлять до реальных запусков.
-
-**Нет ли такой темы у преподавателей?** В предоставленной версии таблицы: 50 листов и 291 запись, точного совпадения нет. Четыре близкие области сопоставлены в docs/16-topic-check.md. Это не заменяет решения школы и не доказывает научную уникальность.
+**Is this topic already on the supervisors' list?** In the provided version of the table: 50 sheets and 291 records, no exact match. Four close areas are compared in docs/16-topic-check.md. This does not replace the school's decision and does not prove scientific uniqueness.
