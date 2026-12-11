@@ -28,6 +28,7 @@ from docx.shared import Emu, Pt
 ROOT = Path(__file__).resolve().parent.parent
 MD = ROOT / 'docs' / 'ReproService_Report_EN.md'
 DOCX = ROOT / 'docs' / 'ReproService_Report_EN.docx'
+LOGO = ROOT / 'docs' / 'aitu-logo.png'
 
 TEXT_WIDTH_DXA = 12240 - 1080 - 1080  # letter page minus the template margins
 IMAGE_WIDTH_EMU = 6400800
@@ -56,22 +57,41 @@ def paragraph(document, text='', style=None, center=False, page_break=False, kee
     return p
 
 
+def title_line(document, text='', bold=False, after=0, before=0):
+    """A centered 11 pt Times line of the university title page."""
+    p = document.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(before / 20)
+    p.paragraph_format.space_after = Pt(after / 20)
+    if text:
+        run = p.add_run(text)
+        run.bold = bold
+        run.font.name = 'Times'
+        run.font.size = Pt(11)
+    return p
+
+
 def title_page(document, date):
-    for line in ('ASTANA IT UNIVERSITY', 'School of Software Engineering', 'Software Engineering programme'):
-        paragraph(document, line, center=True)
-    paragraph(document)
-    paragraph(document)
-    paragraph(document, 'Project Report', style='Title', center=True)
-    paragraph(document, 'Development of a Reproducible Testing Platform for Microservices with '
-                        'Interaction Management and Failure Scenario Reduction.', center=True)
-    paragraph(document)
-    for line in ('Working product name: ReproService', 'Team, group SE-2416', 'Tamerlan Khassenov',
-                 'Aldiyar Gaisa', 'Askhat Rakhmetollayev',
-                 'Supervisor: Arailym Orazova, Senior-Lecturer, School of Software Engineering',
-                 f'Status as of {date}',
-                 'First pre-defense version: 14 October 2026 (git tag pre-defense-1)',
-                 'Astana, 2026'):
-        paragraph(document, line)
+    logo = document.add_paragraph()
+    logo.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    logo.add_run().add_picture(str(LOGO), width=Emu(2000250))
+    title_line(document, 'MINISTRY OF SCIENCE AND HIGHER EDUCATION OF THE REPUBLIC OF KAZAKHSTAN', bold=True, after=60)
+    title_line(document, 'ASTANA IT UNIVERSITY', bold=True, after=60)
+    title_line(document, 'School of Software Engineering', after=1500)
+    title = title_line(document, after=80)
+    run = title.add_run('Development of a Reproducible Testing Platform for Microservices with '
+                        'Interaction Management and Failure Scenario Reduction.')
+    run.font.name = 'Times'
+    run.font.size = Pt(12)
+    title_line(document, f'Project report, status as of {date}', after=60)
+    title_line(document, 'The first pre-defense version (14 October 2026) is kept under the git tag pre-defense-1',
+               after=1800)
+    title_line(document, 'Group: SE-2416', after=160)
+    title_line(document, 'Prepared by: Aldiyar Gaisa')
+    title_line(document, 'Tamerlan Khassenov')
+    title_line(document, 'Askhat Rakhmetollayev', after=160)
+    title_line(document, 'Supervisor: Arailym Orazova, Senior-Lecturer', after=1200)
+    title_line(document, 'Astana, 2026')
 
 
 def contents(document):
