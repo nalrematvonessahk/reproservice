@@ -104,7 +104,7 @@ type Event struct {
 	// GRPCStatus is the gRPC status code of a call on a gRPC route (FR15): what the
 	// upstream returned, or the injected code. Nil for HTTP routes.
 	GRPCStatus *int      `json:"grpc_status,omitempty"`
-	CreatedAt         time.Time   `json:"created_at"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 func (e Event) Selector() Selector {

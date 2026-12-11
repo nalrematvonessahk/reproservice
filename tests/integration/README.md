@@ -29,6 +29,7 @@ Environment:
 | `REPRO_CONTROLLER_URL` | Controller base URL (default `http://127.0.0.1:7000`) |
 | `REPRO_CLI_BINARY` | Use this reprocli binary instead of building one with `go build` |
 | `REPRO_BOOKING_CONTROLLER_URL` | Enables the booking-stand tests (`deploy/docker-compose.booking.yml`, port 7200) |
+| `REPRO_LEDGER_CONTROLLER_URL` | Enables the ledger-stand (gRPC, FR15) tests (`deploy/docker-compose.ledger.yml`, port 7400) |
 | `REPRO_DISRUPTIVE=1` | Enables the test that restarts the controller mid-run |
 | `REPRO_CLI_DISRUPTIVE=1` | Enables the CLI test that stops a stand service |
 

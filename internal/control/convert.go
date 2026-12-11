@@ -76,8 +76,8 @@ func InterventionsToPB(ivs []schema.Intervention) ([]*controlv1.Intervention, er
 			return nil, fmt.Errorf("intervention %s: unknown action type %q", iv.ID, iv.Action.Type)
 		}
 		out = append(out, &controlv1.Intervention{
-			Id:        iv.ID,
-			Selector:  SelectorToPB(iv.Selector),
+			Id:       iv.ID,
+			Selector: SelectorToPB(iv.Selector),
 			Action: &controlv1.Action{Type: at, DelayMs: int32(iv.Action.DelayMs), StatusCode: int32(iv.Action.StatusCode),
 				GrpcCode: int32(iv.Action.GRPCCode)},
 			DependsOn: append([]string(nil), iv.DependsOn...),

@@ -81,6 +81,17 @@ published to the host (NFR01). The proxy's journal events no longer go through t
 Evidence: VERIFICATION.md, "Update: 10 December 2026 — architecture v2".
 CI (`.github/workflows/ci.yml`) runs gofmt, vet, unit and race tests, `buf lint`/`breaking`, OpenAPI
 lint and the web checks on every pull request.
+
+## gRPC fault injection (11 December 2026)
+
+The proxy also faults unary gRPC calls between services (FR15): one proxy port per gRPC target
+(`GRPC_ROUTES`), the same selector with the gRPC method path, a new `grpc_error` action, and
+`drop_response_after_success` as a stream reset after an OK answer. A third demo system,
+`transfer` → `ledger` over gRPC (`deploy/docker-compose.ledger.yml`, controller on
+`127.0.0.1:7400`), reproduces a double debit and reduces it to the lost Debit response. Design:
+[docs/18-grpc-fault-injection.md](docs/18-grpc-fault-injection.md); stand: [deploy/ledger/README.md](deploy/ledger/README.md).
+Evidence: VERIFICATION.md, "Update: 11 December 2026 — FR15".
+
 ## Навигация
 
 - [01-proposal.md](docs/01-proposal.md)
