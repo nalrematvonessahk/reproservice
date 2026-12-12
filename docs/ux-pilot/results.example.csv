@@ -1,0 +1,6 @@
+participant,date,role,viewport,t_scenario_s,t_run_s,t_find_violation_s,t_reduce_s,t_export_s,outcome,hints,wrong_clicks,confusing_wording,keyboard_contrast_notes
+ПРИМЕР-1,дд.мм.гггг,backend,1280,25,45,110,160,200,success,0,1,Export и Download — разные кнопки,
+ПРИМЕР-2,дд.мм.гггг,qa-automation,1280,40,70,150,215,270,success,0,3,"Не сразу понял, что шаги вверху нажимаются",
+ПРИМЕР-3,дд.мм.гггг,platform,1440,20,35,90,130,165,success,0,0,Замечаний нет,
+ПРИМЕР-4,дд.мм.гггг,backend,1280,35,60,180,250,290,success_with_hint,1,4,"Спросил, где смотреть причину нарушения",
+ПРИМЕР-5,дд.мм.гггг,qa-automation,1280,50,85,200,,,fail,0,5,"Не нашёл, как перейти к сокращению",
