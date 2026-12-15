@@ -15,6 +15,9 @@ import ExportPanel from "./components/ExportPanel";
 import { OfflineBanner, PageBar, Sidebar, TabBar } from "./components/Shell";
 import { EmptyState, outcomeWord } from "./components/Bits";
 import CommandPalette from "./components/CommandPalette";
+import Guide from "./components/Guide";
+import { GUIDE_EXAMPLE_KEY, GUIDE_STEPS } from "./guide";
+import type { CompareOutcome } from "./guide";
 import { ToastHost, showToast } from "./toast";
 import Overview from "./pages/Overview";
 import Scenarios from "./pages/Scenarios";
@@ -30,6 +33,7 @@ import { useEventPolling, useRunPolling } from "./hooks";
 import { normalizeScenario } from "./scenario";
 import { isTerminalState } from "./types";
 import type { ReduceAlgorithm, ReduceResult, Run, Scenario } from "./types";
+import { t, useLang } from "./i18n";
 
 function newIdempotencyKey(): string {
   return `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -38,6 +42,7 @@ function newIdempotencyKey(): string {
 type ErrLike = ErrorView;
 
 export default function App() {
+  useLang();
   const [scenario, setScenario] = useState<Scenario | null>(null);
   const [versionId, setVersionId] = useState<string | null>(null);
   const [activeIds, setActiveIds] = useState<Set<string>>(new Set());
@@ -63,6 +68,11 @@ export default function App() {
   const [pendingExample, setPendingExample] = useState<string | undefined>(undefined);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Guided demo: the open step, or null. The start counter remounts the loader, so a guide
+  // always begins with the untouched example.
+  const [guideIndex, setGuideIndex] = useState<number | null>(null);
+  const [guideStarts, setGuideStarts] = useState(0);
+  const [comparison, setComparison] = useState<CompareOutcome | null>(null);
   // Runs seen while still working: only those get a "finished" toast, so reopening an old
   // run from the history does not announce it again.
   const seenWorking = useRef<Set<string>>(new Set());
@@ -104,13 +114,17 @@ export default function App() {
   }, [runId, route]);
 
   useEffect(() => {
+    setComparison(null);
+  }, [runId]);
+
+  useEffect(() => {
     if (!run) return;
     if (!isTerminalState(run.state)) {
       seenWorking.current.add(run.run_id);
     } else if (seenWorking.current.has(run.run_id) && !announced.current.has(run.run_id)) {
       announced.current.add(run.run_id);
       const word = outcomeWord(run.state, run.outcome);
-      showToast(run.state === "INFRA_ERROR" ? "error" : "info", `Run finished: ${word}`, run.run_id);
+      showToast(run.state === "INFRA_ERROR" ? "error" : "info", t("Run finished: {outcome}", { outcome: word }), run.run_id);
     }
   }, [run]);
 
@@ -194,12 +208,12 @@ export default function App() {
         const same = res.active_intervention_ids.join(",") === requested.join(",");
         const sameVersion = res.version_id === versionId;
         setStartNotice(
-          `This idempotency key was already used, so run ${res.run_id} is shown instead of a new run.` +
-            (sameVersion ? "" : ` It belongs to a different scenario version (${res.version_id}), not the one loaded now (${versionId}).`) +
+          t("This idempotency key was already used, so run {id} is shown instead of a new run.", { id: res.run_id }) +
+            (sameVersion ? "" : " " + t("It belongs to a different scenario version ({old}), not the one loaded now ({now}).", { old: res.version_id, now: versionId })) +
             (same
               ? ""
-              : ` It was started with ${res.active_intervention_ids.length} intervention(s), not the ${requested.length} selected now.`) +
-            (sameVersion && same ? "" : ` Use "Start a different run" for a new key.`)
+              : " " + t("It was started with {n} intervention(s), not the {now} selected now.", { n: res.active_intervention_ids.length, now: requested.length })) +
+            (sameVersion && same ? "" : " " + t("Use \"Start a different run\" for a new key."))
         );
       }
       setRunId(res.run_id);
@@ -238,7 +252,7 @@ export default function App() {
       if (res.status === "not_running") {
         setReduceError({
           code: "CANCEL_NOT_APPLIED",
-          message: "The controller reports nothing to cancel yet. If the reduction is still running, try again.",
+          message: t("The controller reports nothing to cancel yet. If the reduction is still running, try again."),
           correlation_id: "",
         });
       }
@@ -261,9 +275,9 @@ export default function App() {
         showToast(
           "success",
           (res.confirmed ?? true)
-            ? `Reduced to ${res.accepted_intervention_ids.length} of ${total} faults`
-            : "Reduction finished without confirmation",
-          `${res.runs_used} run(s) · stop_reason ${res.stop_reason}`
+            ? t("Reduced to {kept} of {total} faults", { kept: res.accepted_intervention_ids.length, total })
+            : t("Reduction finished without confirmation"),
+          t("{n} run(s) · stop_reason {reason}", { n: res.runs_used, reason: res.stop_reason })
         );
       }
     } catch (e) {
@@ -305,6 +319,25 @@ export default function App() {
     navigate(PATHS.load);
   }
 
+  function startGuide() {
+    if (standHeld) return;
+    setPendingExample(GUIDE_EXAMPLE_KEY);
+    setGuideStarts((n) => n + 1);
+    handleFullReset();
+    setGuideIndex(0);
+  }
+
+  const goGuide = useCallback(
+    (index: number) => {
+      const next = GUIDE_STEPS[index];
+      if (!next) return;
+      setGuideIndex(index);
+      if (next.view !== undefined) setStep(next.view);
+      if (next.route !== route) navigate(PATHS[next.route]);
+    },
+    [navigate, route]
+  );
+
   // Reopens a run from the local history: the run and its events are fetched again from the
   // controller by the polling hooks; only the scenario and version come from the record.
   function openRun(e: HistoryEntry) {
@@ -342,7 +375,7 @@ export default function App() {
         scenario: v.scenario,
       });
     } catch (e) {
-      showToast("error", "Could not open the run", describeError(e).message);
+      showToast("error", t("Could not open the run"), describeError(e).message);
     }
   }
 
@@ -370,20 +403,20 @@ export default function App() {
 
   const workbench = route === "workbench" && scenario && versionId;
   const crumbs: Record<string, string[]> = {
-    overview: ["Overview"],
-    scenarios: ["Scenarios"],
-    load: ["Scenarios", "Load a scenario"],
-    runs: ["Runs"],
-    workbench: ["Run"],
-    "not-found": ["Not found"],
+    overview: [t("Overview")],
+    scenarios: [t("Scenarios")],
+    load: [t("Scenarios"), t("Load a scenario")],
+    runs: [t("Runs")],
+    workbench: [t("Run")],
+    "not-found": [t("Not found")],
   };
 
   return (
     <div className="app">
       <a className="skip" href="#main">
-        Skip to content
+        {t("Skip to content")}
       </a>
-      <Sidebar route={route} health={health} scenarioId={scenario?.id ?? null} running={runActive} onSearch={() => setPaletteOpen(true)} />
+      <Sidebar route={route} health={health} scenarioId={scenario?.id ?? null} running={runActive} onSearch={() => setPaletteOpen(true)} onGuide={startGuide} guideDisabled={standHeld} />
       <div className="main-col">
         {workbench ? (
           <TopBar
@@ -397,30 +430,30 @@ export default function App() {
             onRunAgain={handleRunAgain}
           />
         ) : (
-          <PageBar crumbs={crumbs[route]} sub={route === "load" || route === "workbench" ? (scenario ? `current: ${scenario.id}` : "No scenario loaded") : undefined} />
+          <PageBar crumbs={crumbs[route]} sub={route === "load" || route === "workbench" ? (scenario ? t("current: {id}", { id: scenario.id }) : t("No scenario loaded")) : undefined} />
         )}
         {health === "down" && <OfflineBanner onRetry={retry} />}
 
         {workbench && <StepStrip step={currentStep} available={stepAvailable} onStep={setStep} />}
 
         <main id="main" tabIndex={-1} className={workbench ? `ws${showDetail ? "" : " no-detail"}` : "content"}>
-          {route === "overview" && <Overview history={history} health={health} onOpenRun={openRun} onLoad={goLoad} onAllRuns={() => navigate(PATHS.runs)} />}
+          {route === "overview" && <Overview history={history} health={health} onOpenRun={openRun} onLoad={goLoad} onAllRuns={() => navigate(PATHS.runs)} onGuide={startGuide} guideDisabled={standHeld} />}
           {route === "scenarios" && <Scenarios history={history} onLoad={goLoad} onOpenScenario={openScenario} />}
           {route === "runs" && <Runs history={history} onOpenRun={openRun} onOpenServerRun={openServerRun} onLoad={() => goLoad()} />}
-          {route === "load" && <ScenarioPanel key={pendingExample ?? "default"} initialKey={pendingExample} onLoaded={handleScenarioLoaded} disabled={standHeld} />}
+          {route === "load" && <ScenarioPanel key={`${pendingExample ?? "default"}-${guideStarts}`} initialKey={pendingExample} onLoaded={handleScenarioLoaded} disabled={standHeld} />}
           {route === "workbench" && !workbench && (
             <div className="page">
               <EmptyState
                 icon={<FileCode size={18} />}
-                title="No scenario loaded"
+                title={t("No scenario loaded")}
                 action={
                   <button onClick={() => goLoad()}>
                     <Upload size={14} aria-hidden />
-                    Load a scenario
+                    {t("Load a scenario")}
                   </button>
                 }
               >
-                Load a scenario to choose faults and start a run, or open a run from the Runs page.
+                {t("Load a scenario to choose faults and start a run, or open a run from the Runs page.")}
               </EmptyState>
             </div>
           )}
@@ -428,12 +461,12 @@ export default function App() {
             <div className="page">
               <EmptyState
                 icon={<FileCode size={18} />}
-                title="This page does not exist"
+                title={t("This page does not exist")}
                 action={
-                  <button onClick={() => navigate(PATHS.overview)}>Go to overview</button>
+                  <button onClick={() => navigate(PATHS.overview)}>{t("Go to overview")}</button>
                 }
               >
-                The address may be mistyped, or the page belongs to a later version.
+                {t("The address may be mistyped, or the page belongs to a later version.")}
               </EmptyState>
             </div>
           )}
@@ -454,7 +487,7 @@ export default function App() {
               onLoadAnother={handleFullReset}
             />
 
-            <section className="pane center" aria-label="Workspace">
+            <section className="pane center" aria-label={t("Workspace")}>
               {currentStep !== 0 && startError && <RunAlerts notice={null} error={startError} onRepin={handleRepin} repinBusy={repinning} />}
               <div hidden={currentStep !== 0}>
                 <RunAlerts notice={startNotice} error={runError} onRepin={handleRepin} repinBusy={repinning} />
@@ -512,6 +545,7 @@ export default function App() {
                     baselineRun={run}
                     reducedIds={reduceResult ? reduceResult.accepted_intervention_ids : null}
                     onBusyChange={setComparing}
+                    onFinished={setComparison}
                     onRepin={handleRepin}
                     repinBusy={repinning}
                   />
@@ -539,17 +573,27 @@ export default function App() {
           </>
           )}
         </main>
-        <footer className="foot">SE-2416 diploma project · Astana IT University</footer>
+        <footer className="foot">{t("SE-2416 diploma project · Astana IT University")}</footer>
       </div>
       <TabBar route={route} running={runActive} />
       {workbench && showDetail && sheetOpen && <div className="sheet-scrim" aria-hidden="true" onClick={closeSheet} />}
       <ToastHost />
+      {guideIndex !== null && (
+        <Guide
+          index={guideIndex}
+          context={{ scenario, run, reduction: reduceResult, reduceFailed: reduceError !== null, comparison }}
+          visible={!paletteOpen}
+          onIndex={goGuide}
+          onClose={() => setGuideIndex(null)}
+        />
+      )}
       {paletteOpen && (
         <CommandPalette
           history={history}
           onNavigate={navigate}
           onLoadExample={(key) => goLoad(key)}
           onOpenRun={openRun}
+          onGuide={startGuide}
           onClose={() => setPaletteOpen(false)}
         />
       )}

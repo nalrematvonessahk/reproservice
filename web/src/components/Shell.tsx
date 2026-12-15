@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
-import { FileCode, History, LayoutDashboard, Play, RotateCcw, Search, WifiOff } from "lucide-react";
+import { Compass, FileCode, History, LayoutDashboard, Play, RotateCcw, Search, WifiOff } from "lucide-react";
 import { API_BASE } from "../api";
+import LangSelect from "./LangSelect";
 import type { Health } from "../health";
 import { PATHS } from "../router";
 import type { RouteName } from "../router";
+import { msg, t } from "../i18n";
 
 export function LogoMark({ size = 22 }: { size?: number }) {
   const inner = Math.round(size * 0.46);
@@ -26,10 +28,10 @@ interface NavItem {
 
 function navItems(scenarioId: string | null): NavItem[] {
   return [
-    { route: "overview", label: "Overview", icon: <LayoutDashboard size={16} aria-hidden /> },
-    { route: "scenarios", label: "Scenarios", icon: <FileCode size={16} aria-hidden /> },
-    { route: "workbench", label: "Run", icon: <Play size={16} aria-hidden />, hint: scenarioId ?? "no scenario loaded" },
-    { route: "runs", label: "Runs", icon: <History size={16} aria-hidden /> },
+    { route: "overview", label: t("Overview"), icon: <LayoutDashboard size={16} aria-hidden /> },
+    { route: "scenarios", label: t("Scenarios"), icon: <FileCode size={16} aria-hidden /> },
+    { route: "workbench", label: t("Run"), icon: <Play size={16} aria-hidden />, hint: scenarioId ?? t("no scenario loaded") },
+    { route: "runs", label: t("Runs"), icon: <History size={16} aria-hidden /> },
   ];
 }
 
@@ -38,9 +40,9 @@ function isCurrent(item: RouteName, route: RouteName) {
 }
 
 const HEALTH_TEXT: Record<Health, string> = {
-  checking: "Checking the controller",
-  up: "Controller reachable",
-  down: "Controller unreachable",
+  checking: msg("Checking the controller"),
+  up: msg("Controller reachable"),
+  down: msg("Controller unreachable"),
 };
 
 interface SidebarProps {
@@ -49,31 +51,37 @@ interface SidebarProps {
   scenarioId: string | null;
   running: boolean;
   onSearch: () => void;
+  onGuide: () => void;
+  guideDisabled: boolean;
 }
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-export function Sidebar({ route, health, scenarioId, running, onSearch }: SidebarProps) {
+export function Sidebar({ route, health, scenarioId, running, onSearch, onGuide, guideDisabled }: SidebarProps) {
   return (
     <div className="side">
       <a className="side-brand" href={PATHS.overview}>
         <LogoMark />
         <span>ReproService</span>
       </a>
-      <aside className={`stand h-${health}`} aria-label="Controller address">
+      <aside className={`stand h-${health}`} aria-label={t("Controller address")}>
         <span className="stand-dot" aria-hidden="true" />
         <span className="stand-text">
-          <span className="stand-label">{HEALTH_TEXT[health]}</span>
+          <span className="stand-label">{t(HEALTH_TEXT[health])}</span>
           <code>{API_BASE.replace(/^https?:\/\//, "")}</code>
         </span>
       </aside>
       <button className="side-search" onClick={onSearch} aria-keyshortcuts={IS_MAC ? "Meta+K" : "Control+K"}>
         <Search size={15} aria-hidden />
-        <span className="nav-label">Search</span>
+        <span className="nav-label">{t("Search")}</span>
         <kbd>{IS_MAC ? "⌘K" : "Ctrl K"}</kbd>
       </button>
-      <nav className="side-nav" aria-label="Main">
-        <p className="side-group">Workspace</p>
+      <button className="side-search" onClick={onGuide} disabled={guideDisabled}>
+        <Compass size={15} aria-hidden />
+        <span className="nav-label">{t("Guided demo")}</span>
+      </button>
+      <nav className="side-nav" aria-label={t("Main")}>
+        <p className="side-group">{t("Workspace")}</p>
         <ul>
           {navItems(scenarioId).map((it) => (
             <li key={it.route}>
@@ -83,25 +91,25 @@ export function Sidebar({ route, health, scenarioId, running, onSearch }: Sideba
                   {it.label}
                   {it.hint && <span className="nav-hint">{it.hint}</span>}
                 </span>
-                {it.route === "workbench" && running && <span className="nav-live" aria-label="running" />}
+                {it.route === "workbench" && running && <span className="nav-live" aria-label={t("running")} />}
               </a>
             </li>
           ))}
         </ul>
       </nav>
-      <p className="side-foot">Runs and history stay on this machine. The controller listens on 127.0.0.1 only.</p>
+      <p className="side-foot">{t("Runs and history stay on this machine. The controller listens on 127.0.0.1 only.")}</p>
     </div>
   );
 }
 
 export function TabBar({ route, running }: { route: RouteName; running: boolean }) {
   return (
-    <nav className="tabbar" aria-label="Sections">
+    <nav className="tabbar" aria-label={t("Sections")}>
       {navItems(null).map((it) => (
         <a key={it.route} href={PATHS[it.route as keyof typeof PATHS]} aria-current={isCurrent(it.route, route) ? "page" : undefined}>
           {it.icon}
           <span>{it.label}</span>
-          {it.route === "workbench" && running && <span className="nav-live" aria-label="running" />}
+          {it.route === "workbench" && running && <span className="nav-live" aria-label={t("running")} />}
         </a>
       ))}
     </nav>
@@ -131,7 +139,10 @@ export function PageBar({ crumbs, sub, children }: PageBarProps) {
         {sub && <span className="top-sub">{sub}</span>}
       </div>
       <div className="spacer" />
-      {children && <div className="row top-actions">{children}</div>}
+      <div className="row top-tools">
+        {children}
+        <LangSelect />
+      </div>
     </header>
   );
 }
@@ -141,12 +152,12 @@ export function OfflineBanner({ onRetry }: { onRetry: () => void }) {
     <div className="offline" role="status">
       <WifiOff size={16} aria-hidden />
       <div>
-        <strong>Cannot reach the controller at {API_BASE}</strong>
-        <p>Start the stand with docker compose, or check the address. Retrying every 15 s.</p>
+        <strong>{t("Cannot reach the controller at {url}", { url: API_BASE })}</strong>
+        <p>{t("Start the stand with docker compose, or check the address. Retrying every 15 s.")}</p>
       </div>
       <button className="secondary" onClick={onRetry}>
         <RotateCcw size={14} aria-hidden />
-        Retry now
+        {t("Retry now")}
       </button>
     </div>
   );

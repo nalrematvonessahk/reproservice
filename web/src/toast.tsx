@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
+import { msg, t } from "./i18n";
 
 export type ToastTone = "success" | "error" | "info";
 
@@ -46,9 +47,9 @@ const ICONS = {
 };
 
 const WORDS: Record<ToastTone, string> = {
-  success: "Done",
-  error: "Error",
-  info: "Note",
+  success: msg("Done"),
+  error: msg("Error"),
+  info: msg("Note"),
 };
 
 export function ToastHost() {
@@ -64,19 +65,19 @@ export function ToastHost() {
   return (
     // One polite live region that is always in the page, so screen readers announce new toasts.
     <div className="toasts" role="status" aria-live="polite">
-      {items.map((t) => {
-        const Icon = ICONS[t.tone];
+      {items.map((item) => {
+        const Icon = ICONS[item.tone];
         return (
-          <div key={t.id} className={`toast t-${t.tone}`}>
+          <div key={item.id} className={`toast t-${item.tone}`}>
             <Icon size={16} className="toast-icon" aria-hidden />
             <div className="toast-body">
               <p className="toast-title">
-                <span className="sr-only">{WORDS[t.tone]}: </span>
-                {t.title}
+                <span className="sr-only">{t(WORDS[item.tone])}: </span>
+                {item.title}
               </p>
-              {t.body && <p className="toast-text">{t.body}</p>}
+              {item.body && <p className="toast-text">{item.body}</p>}
             </div>
-            <button className="icon-button" aria-label="Dismiss notification" onClick={() => dismissToast(t.id)}>
+            <button className="icon-button" aria-label={t("Dismiss notification")} onClick={() => dismissToast(item.id)}>
               <X size={14} aria-hidden />
             </button>
           </div>

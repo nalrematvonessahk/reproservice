@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { Intervention, Outcome, RunEvent } from "../types";
 import { buildLaneModel } from "../lanes";
 import type { LaneMark } from "../lanes";
+import { getLang, t } from "../i18n";
 
 interface Props {
   events: RunEvent[];
@@ -44,7 +45,7 @@ function MarkShape({ m }: { m: LaneMark }) {
         <>
           <rect className={m.removed ? "band removed" : "band"} x={m.band.x} y={m.band.y} width={m.band.width} height={m.band.height} />
           <text className="mark-text" x={m.band.x + m.band.width / 2} y={m.band.y + m.band.height + 12} textAnchor="middle">
-            {m.removed ? "delay not needed" : m.band.text}
+            {m.removed ? t("delay not needed") : m.band.text}
           </text>
         </>
       )}
@@ -62,26 +63,27 @@ function MarkShape({ m }: { m: LaneMark }) {
 }
 
 export default function TraceLanes({ events, interventions, selectedId, onSelect, acceptedIds, outcome, running }: Props) {
+  const lang = getLang(); // the model holds translated texts
   const model = useMemo(
     () => buildLaneModel(events, interventions, { acceptedIds, outcome, running }),
-    [events, interventions, acceptedIds, outcome, running]
+    [events, interventions, acceptedIds, outcome, running, lang]
   );
 
   if (events.length === 0) {
     return (
       <p className="muted lanes-empty">
-        The lanes fill in as the proxy records events. Start a run to see which request each fault acted on.
+        {t("The lanes fill in as the proxy records events. Start a run to see which request each fault acted on.")}
       </p>
     );
   }
 
   return (
-    <div className="lanes-wrap" tabIndex={-1}>
+    <div className="lanes-wrap" data-guide="lanes" tabIndex={-1}>
       <svg
         className="lanes"
         viewBox={`0 0 ${model.width} ${model.height}`}
         role="group"
-        aria-label="Trace lanes: requests between services over time"
+        aria-label={t("Trace lanes: requests between services over time")}
       >
         {model.lanes.map((l) => (
           <g key={l.name}>
@@ -101,7 +103,7 @@ export default function TraceLanes({ events, interventions, selectedId, onSelect
           </g>
         ))}
         <text className="tick" x={736} y={model.axisY - 6} textAnchor="end">
-          ms
+          {t("ms")}
         </text>
         {model.breakX !== null && (
           <path className="tick-line" d={`M${model.breakX - 4} ${model.axisY + 3} l4 -6 M${model.breakX} ${model.axisY + 3} l4 -6`} />
@@ -138,7 +140,7 @@ export default function TraceLanes({ events, interventions, selectedId, onSelect
               d={`M${model.violation.x} ${model.violation.y - 8} L${model.violation.x + 7} ${model.violation.y + 5} L${model.violation.x - 7} ${model.violation.y + 5} Z`}
             />
             <text className="violation-text" x={model.violation.x + 10} y={model.violation.y - 12} textAnchor="end">
-              invariant violated
+              {t("invariant violated")}
             </text>
           </g>
         )}
@@ -146,7 +148,7 @@ export default function TraceLanes({ events, interventions, selectedId, onSelect
           <g>
             <line className="now" x1={model.now.x} y1={10} x2={model.now.x} y2={model.axisY} />
             <text className="tick" x={model.now.x + 4} y={14}>
-              now
+              {t("now")}
             </text>
           </g>
         )}

@@ -4,6 +4,7 @@ import type { Run, RunEvent, Scenario } from "../types";
 import { buildCauseChain } from "../chain";
 import { statusText } from "../grpc";
 import { runStart } from "../lanes";
+import { getLang, t } from "../i18n";
 
 interface Props {
   event: RunEvent | null;
@@ -36,23 +37,24 @@ export default function DetailPane({ event, events, scenario, run, onSelect, she
   const [showJson, setShowJson] = useState(false);
   const intervention = event?.action_id ? scenario.interventions.find((iv) => iv.id === event.action_id) ?? null : null;
   const parent = event?.parent_event_id ? events.find((e) => e.event_id === event.parent_event_id) ?? null : null;
+  const lang = getLang(); // the chain holds translated texts
   const chain = useMemo(
     () => buildCauseChain(event, events, scenario.interventions, run, scenario.invariant_id),
-    [event, events, scenario, run]
+    [event, events, scenario, run, lang]
   );
 
   return (
-    <aside className={sheetOpen ? "pane detail sheet-open" : "pane detail"} aria-label="Event detail">
+    <aside className={sheetOpen ? "pane detail sheet-open" : "pane detail"} aria-label={t("Event detail")}>
       <span className="sheet-grab" aria-hidden="true" />
       <div className="pane-title">
-        <h2>Event detail</h2>
+        <h2>{t("Event detail")}</h2>
         {onCloseSheet && (
-          <button ref={closeBtn} className="icon-button sheet-close" aria-label="Close event detail" onClick={onCloseSheet}>
+          <button ref={closeBtn} className="icon-button sheet-close" aria-label={t("Close event detail")} onClick={onCloseSheet}>
             <X size={16} aria-hidden />
           </button>
         )}
       </div>
-      {!event && <p className="hint">Select an event on the lanes or in the table to see its route, the fault that acted on it and what followed.</p>}
+      {!event && <p className="hint">{t("Select an event on the lanes or in the table to see its route, the fault that acted on it and what followed.")}</p>}
       {event && (
         <>
           <dl className="kv">
@@ -67,12 +69,12 @@ export default function DetailPane({ event, events, scenario, run, onSelect, she
               <code>
                 {event.source} &rarr; {event.target} {event.method} {event.normalized_path}
               </code>{" "}
-              (attempt {event.attempt})
+              ({t("attempt {n}", { n: event.attempt })})
             </dd>
-            <dt>phase / result</dt>
+            <dt>{t("phase / result")}</dt>
             <dd>
               {event.phase} / {event.result}
-              {statusText(event) ? ` (status ${statusText(event)})` : ""}
+              {statusText(event) ? ` (${t("status {code}", { code: statusText(event) })})` : ""}
             </dd>
             {event.action_id && (
               <>
@@ -81,30 +83,32 @@ export default function DetailPane({ event, events, scenario, run, onSelect, she
                   <span className={event.result === "held" ? "" : "mark"}>
                     <code>{event.action_id}</code>
                   </span>
-                  {event.result === "held" && " (not applied: the request was released without this fault)"}
+                  {event.result === "held" && ` ${t("(not applied: the request was released without this fault)")}`}
                 </dd>
-                <dt>intervention</dt>
+                <dt>{t("intervention")}</dt>
                 <dd>
                   {intervention ? (
                     <>
                       {intervention.action.type}
                       {intervention.action.delay_ms ? ` ${intervention.action.delay_ms}ms` : ""}
-                      {intervention.action.status_code ? ` status ${intervention.action.status_code}` : ""} &mdash; selector{" "}
+                      {intervention.action.status_code ? ` ${t("status {code}", { code: intervention.action.status_code })}` : ""} &mdash; selector{" "}
                       {intervention.selector.logical_operation} / {intervention.selector.source} &rarr; {intervention.selector.target} /{" "}
-                      {intervention.selector.method} {intervention.selector.normalized_path} / attempt {intervention.selector.attempt}
+                      {intervention.selector.method} {intervention.selector.normalized_path} / {t("attempt {n}", { n: intervention.selector.attempt })}
                     </>
                   ) : (
-                    <span className="muted">not defined in the loaded scenario</span>
+                    <span className="muted">{t("not defined in the loaded scenario")}</span>
                   )}
                 </dd>
               </>
             )}
             {event.result === "faulted" && event.phase === "response" && intervention?.action.type === "delay" && (
               <>
-                <dt>fault effect</dt>
+                <dt>{t("fault effect")}</dt>
                 <dd>
-                  The request was held for {intervention.action.delay_ms ?? 0}ms and then forwarded; the status {event.status_code ?? "n/a"} is
-                  the upstream's real answer.
+                  {t("The request was held for {n}ms and then forwarded; the status {code} is the upstream's real answer.", {
+                    n: intervention.action.delay_ms ?? 0,
+                    code: event.status_code ?? "n/a",
+                  })}
                 </dd>
               </>
             )}
@@ -116,19 +120,27 @@ export default function DetailPane({ event, events, scenario, run, onSelect, she
 
           {parent && (
             <div className="parent-link">
-              <h3 className="sub">Parent event</h3>
+              <h3 className="sub">{t("Parent event")}</h3>
               <p>
-                The response this fault acted on: {parent.phase}/{parent.result} for {parent.source} &rarr; {parent.target} {parent.method}{" "}
-                {parent.normalized_path} (status {statusText(parent) || "n/a"}) at {parent.monotonic_offset_ms - runStart(events)}ms
+                {t("The response this fault acted on: {phase}/{result} for {source} → {target} {method} {path} (status {code}) at {at}ms", {
+                  phase: parent.phase,
+                  result: parent.result,
+                  source: parent.source,
+                  target: parent.target,
+                  method: parent.method,
+                  path: parent.normalized_path,
+                  code: statusText(parent) || "n/a",
+                  at: parent.monotonic_offset_ms - runStart(events),
+                })}
               </p>
             </div>
           )}
 
-          <h3 className="sub">Cause chain</h3>
+          <h3 className="sub" data-guide="detail">{t("Cause chain")}</h3>
           {chain.length === 0 ? (
-            <p className="hint">No fault acted on this event, so there is no chain to show.</p>
+            <p className="hint">{t("No fault acted on this event, so there is no chain to show.")}</p>
           ) : (
-            <ol className="chain">
+            <ol className="chain" data-guide="detail">
               {chain.map((step, i) => (
                 <li key={`${step.kind}-${i}`}>
                   <span className={`dot ${step.kind === "fault" ? "fault" : step.breach ? "breach" : ""}`} aria-hidden="true" />
@@ -153,10 +165,10 @@ export default function DetailPane({ event, events, scenario, run, onSelect, she
       {run && (
         <>
           <button className="link-button" onClick={() => setShowJson((v) => !v)}>
-            {showJson ? "Hide raw run JSON" : "Show raw run JSON"}
+            {showJson ? t("Hide raw run JSON") : t("Show raw run JSON")}
           </button>
           {showJson && (
-            <pre tabIndex={0} role="region" aria-label="Raw run JSON">
+            <pre tabIndex={0} role="region" aria-label={t("Raw run JSON")}>
               {JSON.stringify(run, null, 2)}
             </pre>
           )}

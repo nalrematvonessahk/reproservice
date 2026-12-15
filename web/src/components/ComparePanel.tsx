@@ -7,6 +7,8 @@ import { MIN_REPEATS_FOR_CONCLUSION, summarizeRepeats } from "../compare";
 import StatusBadge, { badgeForRun, glyphForRun } from "./StatusBadge";
 import Glyph from "./Glyph";
 import { explainRun } from "../explain";
+import type { CompareOutcome } from "../guide";
+import { t } from "../i18n";
 
 interface Props {
   scenario: Scenario;
@@ -15,6 +17,8 @@ interface Props {
   reducedIds: string[] | null;
   // Lets the page keep navigation locked while repeats are in flight.
   onBusyChange?: (busy: boolean) => void;
+  // Reports the runs of a comparison once it has ended, however it ended.
+  onFinished?: (outcome: CompareOutcome) => void;
   onRepin?: () => void;
   repinBusy?: boolean;
 }
@@ -49,15 +53,15 @@ function Environment({ scenario, versionId }: { scenario: Scenario; versionId: s
       <dd>
         <code>{versionId}</code>
       </dd>
-      <dt>seed</dt>
+      <dt>{t("seed")}</dt>
       <dd>
         <code>{scenario.environment.seed_id}</code>
-        {scenario.environment.seed_hash ? ` (hash ${scenario.environment.seed_hash})` : ""}
+        {scenario.environment.seed_hash ? ` ${t("(hash {hash})", { hash: scenario.environment.seed_hash })}` : ""}
       </dd>
-      <dt>image digests</dt>
+      <dt>{t("image digests")}</dt>
       <dd>
         {digests.length === 0 ? (
-          <span className="muted">none pinned in this scenario</span>
+          <span className="muted">{t("none pinned in this scenario")}</span>
         ) : (
           digests.map(([svc, d]) => (
             <div key={svc}>
@@ -75,7 +79,7 @@ function Environment({ scenario, versionId }: { scenario: Scenario; versionId: s
 // scenario version (same seed, same scenario) with a different active_intervention_ids
 // set -- the reduced set, or an empty one to model "the fault is gone" -- repeat it, and
 // show the outcomes next to the original run.
-export default function ComparePanel({ scenario, versionId, baselineRun, reducedIds, onBusyChange, onRepin, repinBusy }: Props) {
+export default function ComparePanel({ scenario, versionId, baselineRun, reducedIds, onBusyChange, onFinished, onRepin, repinBusy }: Props) {
   const [mode, setMode] = useState<"reduced" | "none" | "all">(reducedIds ? "reduced" : "none");
   const [repeats, setRepeats] = useState(MIN_REPEATS_FOR_CONCLUSION);
   const [runs, setRuns] = useState<Run[]>([]);
@@ -122,6 +126,7 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
     const ids = idsForMode();
     const batch = Date.now();
     const ac = abort.current;
+    const finished: Run[] = [];
     try {
       for (let i = 0; i < repeats && !cancelRequested.current; i++) {
         const res = await startRunWhenFree({
@@ -135,6 +140,7 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
         const done = await waitForRun(res.run_id, { signal: ac.signal });
         currentRunId.current = null;
         if (!alive.current) return;
+        finished.push(done);
         setRuns((prev) => [...prev, done]);
         if (done.state !== "COMPLETED") break; // cancelled or infra error: do not keep repeating
       }
@@ -142,7 +148,10 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
       if (alive.current) setError(describeError(e));
     } finally {
       currentRunId.current = null;
-      if (alive.current) setRunning(false);
+      if (alive.current) {
+        setRunning(false);
+        onFinished?.({ activeIds: ids, runs: finished });
+      }
     }
   }
 
@@ -163,25 +172,24 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
   return (
     <section className="verify" aria-labelledby="verify-h">
       <div className="pane-title">
-        <h2 id="verify-h">Verify fix</h2>
+        <h2 id="verify-h">{t("Verify fix")}</h2>
       </div>
       <p className="muted small">
-        Re-runs the same scenario version (same seed and scenario) with a different active intervention set, repeats
-        it, and shows each result next to the original run. This models a fix by removing the fault; it does not
-        test a different build of the service.
+        {t("Re-runs the same scenario version (same seed and scenario) with a different active intervention set, repeats it, and shows each result next to the original run. This models a fix by removing the fault; it does not test a different build of the service.")}
       </p>
-      <label htmlFor="compare-mode">Candidate intervention set</label>
+      <label htmlFor="compare-mode">{t("Candidate intervention set")}</label>
       <select
         id="compare-mode"
+        data-guide="verify"
         value={mode}
         onChange={(e) => setMode(e.target.value as typeof mode)}
         disabled={running}
       >
-        <option value="none">None active (&quot;the fault is gone&quot;)</option>
-        {reducedIds && <option value="reduced">Reduced set ({reducedIds.length})</option>}
-        <option value="all">All interventions (same as original)</option>
+        <option value="none">{t("None active (\"the fault is gone\")")}</option>
+        {reducedIds && <option value="reduced">{t("Reduced set ({n})", { n: reducedIds.length })}</option>}
+        <option value="all">{t("All interventions (same as original)")}</option>
       </select>
-      <label htmlFor="compare-repeats">Repetitions</label>
+      <label htmlFor="compare-repeats">{t("Repetitions")}</label>
       <select
         id="compare-repeats"
         value={repeats}
@@ -191,16 +199,16 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
         {REPEAT_OPTIONS.map((n) => (
           <option key={n} value={n}>
             {n}
-            {n < MIN_REPEATS_FOR_CONCLUSION ? " (no conclusion will be drawn)" : ""}
+            {n < MIN_REPEATS_FOR_CONCLUSION ? ` ${t("(no conclusion will be drawn)")}` : ""}
           </option>
         ))}
       </select>
       <div className="row">
-        <button onClick={handleRun} disabled={running}>
-          {running ? `Running ${runs.length + 1} of ${repeats}...` : "Run comparison"}
+        <button data-guide="verify" onClick={handleRun} disabled={running}>
+          {running ? t("Running {n} of {total}...", { n: runs.length + 1, total: repeats }) : t("Run comparison")}
         </button>
         <button className="secondary" onClick={handleCancel} disabled={!running}>
-          Cancel comparison
+          {t("Cancel comparison")}
         </button>
       </div>
 
@@ -216,26 +224,26 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
         </div>
       )}
 
-      <div className="versions">
+      <div className="versions" data-guide="compared">
         <div className="version">
-          <h3>Before: original run</h3>
+          <h3>{t("Before: original run")}</h3>
           <StatusBadge state={baselineRun.state} outcome={baselineRun.outcome} />
-          <p className="small muted">{baselineRun.active_intervention_ids.length} intervention(s) active, 1 run</p>
+          <p className="small muted">{t("{n} intervention(s) active, 1 run", { n: baselineRun.active_intervention_ids.length })}</p>
           <Environment scenario={scenario} versionId={baselineRun.version_id} />
         </div>
         <div className="version">
-          <h3>After: candidate set</h3>
+          <h3>{t("After: candidate set")}</h3>
           {runs.length === 0 ? (
-            <p className="muted small">{running ? "Waiting for the first result..." : "Not run yet."}</p>
+            <p className="muted small">{running ? t("Waiting for the first result...") : t("Not run yet.")}</p>
           ) : (
             <>
-              <div className="tally" role="list" aria-label="Result of each repeated run">
+              <div className="tally" role="list" aria-label={t("Result of each repeated run")}>
                 {runs.map((r, i) => {
                   const badge = badgeForRun(r.state, r.outcome);
                   const kind = glyphForRun(r.state, r.outcome);
                   const cls = kind === "breach" ? "f" : kind === "pass" ? "p" : "o";
                   return (
-                    <span key={r.run_id} role="listitem" className={cls} title={`#${i + 1}: ${badge.text}`} aria-label={`Run ${i + 1}: ${badge.text}`}>
+                    <span key={r.run_id} role="listitem" className={cls} title={`#${i + 1}: ${badge.text}`} aria-label={t("Run {n}: {outcome}", { n: i + 1, outcome: badge.text })}>
                       <Glyph kind={kind} />
                     </span>
                   );
@@ -248,7 +256,7 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
                   </li>
                 ))}
               </ul>
-              <p className="small muted">{runs[0].active_intervention_ids.length} intervention(s) active</p>
+              <p className="small muted">{t("{n} intervention(s) active", { n: runs[0].active_intervention_ids.length })}</p>
               <Environment scenario={scenario} versionId={runs[0].version_id} />
               {runs.length === 1 && <p className="explain">{explainRun(runs[0].state, runs[0].outcome)}</p>}
             </>
@@ -258,13 +266,13 @@ export default function ComparePanel({ scenario, versionId, baselineRun, reduced
 
       {versionMismatch && (
         <div className="banner banner-error" role="alert">
-          <strong>Different scenario versions</strong>
-          <p>The compared runs do not share a version_id, so this is not a like-for-like comparison.</p>
+          <strong>{t("Different scenario versions")}</strong>
+          <p>{t("The compared runs do not share a version_id, so this is not a like-for-like comparison.")}</p>
         </div>
       )}
       {!running && summary.text && (
         <div className={`banner ${summary.verdict === "no_failure_observed" ? "banner-success" : "banner-neutral"}`}>
-          <strong>Result of the candidate set</strong>
+          <strong>{t("Result of the candidate set")}</strong>
           <p>{summary.text}</p>
         </div>
       )}

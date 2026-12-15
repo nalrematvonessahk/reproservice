@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { FileCode, History, LayoutDashboard, Play, Search, Upload } from "lucide-react";
+import { Compass, FileCode, History, LayoutDashboard, Play, Search, Upload } from "lucide-react";
 import { BUILTIN_EXAMPLES } from "../examples";
 import type { HistoryEntry } from "../history";
 import { timeAgo } from "../history";
 import { outcomeWord } from "./Bits";
+import { msg, t } from "../i18n";
 
 export interface Command {
   id: string;
@@ -20,29 +21,31 @@ interface Props {
   onNavigate: (to: string) => void;
   onLoadExample: (key: string) => void;
   onOpenRun: (entry: HistoryEntry) => void;
+  onGuide: () => void;
   onClose: () => void;
 }
 
-export function buildCommands({ history, onNavigate, onLoadExample, onOpenRun }: Omit<Props, "onClose">): Command[] {
+export function buildCommands({ history, onNavigate, onLoadExample, onOpenRun, onGuide }: Omit<Props, "onClose">): Command[] {
   const icon = (n: ReactNode) => n;
   const goto: Command[] = [
-    { id: "go-overview", group: "Go to", label: "Overview", icon: icon(<LayoutDashboard size={15} aria-hidden />), run: () => onNavigate("#/") },
-    { id: "go-scenarios", group: "Go to", label: "Scenarios", icon: icon(<FileCode size={15} aria-hidden />), run: () => onNavigate("#/scenarios") },
-    { id: "go-load", group: "Go to", label: "Load a scenario", icon: icon(<Upload size={15} aria-hidden />), run: () => onNavigate("#/scenarios/new") },
-    { id: "go-run", group: "Go to", label: "Run", icon: icon(<Play size={15} aria-hidden />), run: () => onNavigate("#/run") },
-    { id: "go-runs", group: "Go to", label: "Runs", icon: icon(<History size={15} aria-hidden />), run: () => onNavigate("#/runs") },
+    { id: "go-overview", group: msg("Go to"), label: t("Overview"), icon: icon(<LayoutDashboard size={15} aria-hidden />), run: () => onNavigate("#/") },
+    { id: "go-scenarios", group: msg("Go to"), label: t("Scenarios"), icon: icon(<FileCode size={15} aria-hidden />), run: () => onNavigate("#/scenarios") },
+    { id: "go-load", group: msg("Go to"), label: t("Load a scenario"), icon: icon(<Upload size={15} aria-hidden />), run: () => onNavigate("#/scenarios/new") },
+    { id: "go-run", group: msg("Go to"), label: t("Run"), icon: icon(<Play size={15} aria-hidden />), run: () => onNavigate("#/run") },
+    { id: "go-runs", group: msg("Go to"), label: t("Runs"), icon: icon(<History size={15} aria-hidden />), run: () => onNavigate("#/runs") },
+    { id: "go-guide", group: msg("Go to"), label: t("Start guided demo"), icon: icon(<Compass size={15} aria-hidden />), run: onGuide },
   ];
   const examples: Command[] = BUILTIN_EXAMPLES.map((ex) => ({
     id: `example-${ex.key}`,
-    group: "Examples",
-    label: `Load ${ex.label}`,
-    hint: "example",
+    group: msg("Examples"),
+    label: t("Load {name}", { name: ex.label }),
+    hint: t("example"),
     icon: <FileCode size={15} aria-hidden />,
     run: () => onLoadExample(ex.key),
   }));
   const runs: Command[] = history.slice(0, 8).map((e) => ({
     id: `run-${e.run_id}`,
-    group: "Recent runs",
+    group: msg("Recent runs"),
     label: `${e.scenario_id} · ${outcomeWord(e.state, e.outcome)}`,
     hint: timeAgo(e.started_at),
     icon: <History size={15} aria-hidden />,
@@ -55,7 +58,7 @@ export function filterCommands(commands: Command[], query: string): Command[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return commands;
   return commands.filter((c) => {
-    const text = `${c.group} ${c.label} ${c.hint ?? ""}`.toLowerCase();
+    const text = `${t(c.group)} ${c.label} ${c.hint ?? ""}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }
@@ -111,7 +114,7 @@ export default function CommandPalette(props: Props) {
   let lastGroup = "";
   return (
     <div className="scrim palette-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette" onKeyDown={onKeyDown}>
+      <div className="palette" role="dialog" aria-modal="true" aria-label={t("Command palette")} onKeyDown={onKeyDown}>
         <div className="palette-input">
           <Search size={16} aria-hidden />
           <input
@@ -121,8 +124,8 @@ export default function CommandPalette(props: Props) {
             aria-controls="palette-list"
             aria-autocomplete="list"
             aria-activedescendant={shown[current] ? `cmd-${shown[current].id}` : undefined}
-            aria-label="Search pages, examples and runs"
-            placeholder="Search pages, examples and runs"
+            aria-label={t("Search pages, examples and runs")}
+            placeholder={t("Search pages, examples and runs")}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -131,7 +134,7 @@ export default function CommandPalette(props: Props) {
           />
           <kbd>Esc</kbd>
         </div>
-        <ul id="palette-list" role="listbox" aria-label="Commands" ref={list} className="palette-list">
+        <ul id="palette-list" role="listbox" aria-label={t("Commands")} ref={list} className="palette-list">
           {shown.map((c, i) => {
             const head = c.group !== lastGroup ? c.group : null;
             lastGroup = c.group;
@@ -139,7 +142,7 @@ export default function CommandPalette(props: Props) {
               <li key={c.id} role="presentation">
                 {head && (
                   <p className="palette-group" aria-hidden="true">
-                    {head}
+                    {t(head)}
                   </p>
                 )}
                 <div
@@ -160,9 +163,9 @@ export default function CommandPalette(props: Props) {
             );
           })}
         </ul>
-        {shown.length === 0 && <p className="palette-empty">Nothing matches “{query}”.</p>}
+        {shown.length === 0 && <p className="palette-empty">{t("Nothing matches “{query}”.", { query })}</p>}
         <p className="palette-foot">
-          <kbd>↑</kbd> <kbd>↓</kbd> to move · <kbd>Enter</kbd> to open
+          <kbd>↑</kbd> <kbd>↓</kbd> {t("to move")} · <kbd>Enter</kbd> {t("to open")}
         </p>
       </div>
     </div>

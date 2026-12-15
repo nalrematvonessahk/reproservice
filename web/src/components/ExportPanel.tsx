@@ -4,6 +4,7 @@ import type { ErrorView } from "../api";
 import { buildExportDocument, exportFilename, mayBeTruncated, serializeExport } from "../exportDoc";
 import type { ExportDocument, ReduceResult, Run, Scenario } from "../types";
 import { showToast } from "../toast";
+import { t } from "../i18n";
 
 interface Props {
   run: Run;
@@ -39,10 +40,10 @@ export default function ExportPanel({ run, scenario, reduction }: Props) {
     try {
       await navigator.clipboard.writeText(serializeExport(doc));
       setCopied(true);
-      showToast("success", "Export copied", "The JSON is on the clipboard.");
+      showToast("success", t("Export copied"), t("The JSON is on the clipboard."));
     } catch {
       setCopied(false);
-      showToast("error", "Could not copy", "The browser refused clipboard access. Use Download JSON instead.");
+      showToast("error", t("Could not copy"), t("The browser refused clipboard access. Use Download JSON instead."));
     }
   }
 
@@ -58,41 +59,41 @@ export default function ExportPanel({ run, scenario, reduction }: Props) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast("success", "Export downloaded", a.download);
+    showToast("success", t("Export downloaded"), a.download);
   }
 
   return (
     <section className="export" aria-labelledby="export-h">
       <div className="pane-title">
-        <h2 id="export-h">Export evidence</h2>
+        <h2 id="export-h">{t("Export evidence")}</h2>
       </div>
       <ul className="export-list">
         <li>
           <span className="ok" aria-hidden="true">+</span>
-          <span>The run and its full event log</span>
+          <span>{t("The run and its full event log")}</span>
         </li>
         <li>
           <span className="ok" aria-hidden="true">+</span>
-          <span>The scenario configuration shown on this page</span>
+          <span>{t("The scenario configuration shown on this page")}</span>
         </li>
         <li>
           <span className="ok" aria-hidden="true">+</span>
-          <span>{reduction ? "The reduction result" : "The reduction result, once you have reduced"}</span>
+          <span>{reduction ? t("The reduction result") : t("The reduction result, once you have reduced")}</span>
         </li>
         <li>
           <span className="ok" aria-hidden="true">+</span>
-          <span>Secret headers removed by the controller; the log holds no headers or bodies</span>
+          <span>{t("Secret headers removed by the controller; the log holds no headers or bodies")}</span>
         </li>
       </ul>
-      <div className="row">
+      <div className="row" data-guide="export">
         <button onClick={handleExport} disabled={busy}>
-          {busy ? "Exporting..." : doc ? "Refresh export" : "Export JSON"}
+          {busy ? t("Exporting...") : doc ? t("Refresh export") : t("Export JSON")}
         </button>
         <button className="ghost" onClick={handleDownload} disabled={!doc}>
-          Download JSON
+          {t("Download JSON")}
         </button>
         <button className="ghost" onClick={handleCopy} disabled={!doc}>
-          {copied ? "Copied" : "Copy JSON"}
+          {copied ? t("Copied") : t("Copy JSON")}
         </button>
       </div>
       {error && (
@@ -105,18 +106,18 @@ export default function ExportPanel({ run, scenario, reduction }: Props) {
       {doc && (
         <>
           <p className="small muted">
-            {doc.events.length} event(s) &middot; schema_version {doc.schema_version} &middot; outcome{" "}
+            {t("{n} event(s)", { n: doc.events.length })} &middot; schema_version {doc.schema_version} &middot; {t("outcome")}{" "}
             {doc.run.outcome || doc.run.state}
-            {doc.reduction ? " · includes reduction" : ""}
-            {doc.events.length === 0 ? " · this run produced no events" : ""}
+            {doc.reduction ? ` · ${t("includes reduction")}` : ""}
+            {doc.events.length === 0 ? ` · ${t("this run produced no events")}` : ""}
           </p>
           {truncated && (
             <div className="banner banner-warning" role="alert">
-              <strong>Event log may be truncated</strong>
-              <p>The controller returns at most 10000 events and does not say when it cuts the list.</p>
+              <strong>{t("Event log may be truncated")}</strong>
+              <p>{t("The controller returns at most 10000 events and does not say when it cuts the list.")}</p>
             </div>
           )}
-          <pre className="export-pre" tabIndex={0} role="region" aria-label="Export JSON preview">{serializeExport(doc)}</pre>
+          <pre className="export-pre" tabIndex={0} role="region" aria-label={t("Export JSON preview")}>{serializeExport(doc)}</pre>
         </>
       )}
     </section>

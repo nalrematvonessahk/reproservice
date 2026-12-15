@@ -1,11 +1,12 @@
 import type { Outcome, RunState } from "../types";
 import Glyph from "./Glyph";
 import type { GlyphKind } from "./Glyph";
+import { t } from "../i18n";
 
 const WORKING_STATES: RunState[] = ["VALIDATING", "RESETTING", "READY", "RUNNING", "ASSERTING"];
 
 export function badgeForRun(state: RunState | null, outcome?: Outcome): { text: string; tone: string } {
-  if (!state) return { text: "no run yet", tone: "tone-neutral" };
+  if (!state) return { text: t("no run yet"), tone: "tone-neutral" };
   if (WORKING_STATES.includes(state)) return { text: state, tone: "tone-progress" };
   if (state === "CANCELLED") return { text: "CANCELLED", tone: "tone-cancelled" };
   if (state === "INFRA_ERROR") return { text: "INFRA_ERROR", tone: "tone-infra" };

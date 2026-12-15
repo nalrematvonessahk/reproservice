@@ -3,6 +3,7 @@ import type { ReduceAlgorithm, ReduceResult, Run } from "../types";
 import { explainStopReason } from "../explain";
 import type { ErrorView } from "../api";
 import EnvironmentMismatch from "./EnvironmentMismatch";
+import { t } from "../i18n";
 
 interface Props {
   run: Run | null;
@@ -32,13 +33,12 @@ export default function ReductionPanel({ run, onReduce, onCancel, busy, result, 
   return (
     <section className="reduce" aria-labelledby="reduce-h">
       <div className="pane-title">
-        <h2 id="reduce-h">Reduce</h2>
+        <h2 id="reduce-h">{t("step|Reduce")}</h2>
       </div>
       <p className="muted small">
-        Finds a 1-minimal subset of the active interventions that still reproduces ORIGINAL_FAILURE under the same
-        conditions. Not available until the run has reached a verdict.
+        {t("Finds a 1-minimal subset of the active interventions that still reproduces ORIGINAL_FAILURE under the same conditions. Not available until the run has reached a verdict.")}
       </p>
-      <label htmlFor="algo-select">Algorithm</label>
+      <label htmlFor="algo-select">{t("Algorithm")}</label>
       <select
         id="algo-select"
         value={algorithm}
@@ -50,20 +50,19 @@ export default function ReductionPanel({ run, onReduce, onCancel, busy, result, 
         <option value="dependency_aware">dependency_aware</option>
       </select>
       <div className="row">
-        <button onClick={() => onReduce(algorithm)} disabled={!canReduce || busy}>
-          {busy ? "Reducing..." : "Reduce"}
+        <button data-guide="reduce" onClick={() => onReduce(algorithm)} disabled={!canReduce || busy}>
+          {busy ? t("Reducing...") : t("button|Reduce")}
         </button>
         <button className="secondary" onClick={onCancel} disabled={!busy}>
-          Cancel reduction
+          {t("Cancel reduction")}
         </button>
       </div>
       {busy && (
         <p className="muted small" role="status">
-          Every candidate is a full reset + run, so this can take minutes. Cancel stops new candidates; the best
-          candidate confirmed so far is still reported.
+          {t("Every candidate is a full reset + run, so this can take minutes. Cancel stops new candidates; the best candidate confirmed so far is still reported.")}
         </p>
       )}
-      {!canReduce && !result && <p className="muted small">Run must reach COMPLETED before it can be reduced.</p>}
+      {!canReduce && !result && <p className="muted small">{t("Run must reach COMPLETED before it can be reduced.")}</p>}
 
       {error && error.code === "ENVIRONMENT_MISMATCH" && (
         <EnvironmentMismatch error={error} onRepin={onRepin} repinBusy={repinBusy} />
@@ -78,6 +77,7 @@ export default function ReductionPanel({ run, onReduce, onCancel, busy, result, 
 
       {result && (
         <div
+          data-guide="reduced"
           role={result.stop_reason === "INFRA_ERROR" ? "alert" : undefined}
           className={`banner ${
             result.stop_reason === "INFRA_ERROR"
@@ -93,47 +93,47 @@ export default function ReductionPanel({ run, onReduce, onCancel, busy, result, 
           <p>{explainStopReason(result.stop_reason)}</p>
           <div className="minimal">
             <div>
-              <span className="k">Faults kept</span>
+              <span className="k">{t("Faults kept")}</span>
               <span className="v">
-                {result.accepted_intervention_ids.length}
-                {totalFaults !== undefined ? ` of ${totalFaults}` : ""}
+                {totalFaults !== undefined
+                  ? t("{n} of {total}", { n: result.accepted_intervention_ids.length, total: totalFaults })
+                  : result.accepted_intervention_ids.length}
               </span>
             </div>
             <div>
-              <span className="k">Runs used</span>
+              <span className="k">{t("Runs used")}</span>
               <span className="v">
-                {result.runs_used}
-                {result.max_runs !== undefined ? ` of ${result.max_runs}` : ""}
+                {result.max_runs !== undefined ? t("{n} of {total}", { n: result.runs_used, total: result.max_runs }) : result.runs_used}
               </span>
             </div>
             <div>
-              <span className="k">Confirmed</span>
-              <span className="v">{confirmed ? "yes" : "no"}</span>
+              <span className="k">{t("Confirmed")}</span>
+              <span className="v">{confirmed ? t("yes") : t("no")}</span>
             </div>
             {result.duration_ms !== undefined && result.duration_ms > 0 && (
               <div>
-                <span className="k">Time</span>
-                <span className="v">{(result.duration_ms / 1000).toFixed(1)} s</span>
+                <span className="k">{t("Time")}</span>
+                <span className="v">{t("{s} s", { s: (result.duration_ms / 1000).toFixed(1) })}</span>
               </div>
             )}
           </div>
           <dl className="kv">
-            <dt>algorithm</dt>
+            <dt>{t("algorithm")}</dt>
             <dd>{result.algorithm}</dd>
             <dt>runs_used</dt>
             <dd>{result.runs_used}</dd>
             {result.max_runs !== undefined && (
               <>
-                <dt>budget</dt>
+                <dt>{t("budget")}</dt>
                 <dd>
-                  {result.runs_used} of {result.max_runs} runs
-                  {result.confirmation_runs !== undefined && ` (${result.confirmation_runs} confirmation)`}
-                  {result.cache_hits ? `, ${result.cache_hits} cache hit(s)` : ""}
-                  {result.skipped_invalid ? `, ${result.skipped_invalid} invalid candidate(s) skipped` : ""}
+                  {t("{n} of {total} runs", { n: result.runs_used, total: result.max_runs })}
+                  {result.confirmation_runs !== undefined && ` ${t("({n} confirmation)", { n: result.confirmation_runs })}`}
+                  {result.cache_hits ? `, ${t("{n} cache hit(s)", { n: result.cache_hits })}` : ""}
+                  {result.skipped_invalid ? `, ${t("{n} invalid candidate(s) skipped", { n: result.skipped_invalid })}` : ""}
                 </dd>
               </>
             )}
-            <dt>{confirmed ? "accepted_intervention_ids" : "accepted_intervention_ids (input set, NOT confirmed)"}</dt>
+            <dt>{confirmed ? "accepted_intervention_ids" : t("accepted_intervention_ids (input set, NOT confirmed)")}</dt>
             <dd>
               {result.accepted_intervention_ids.length > 0 ? (
                 <ul className="plain-list">
@@ -144,16 +144,16 @@ export default function ReductionPanel({ run, onReduce, onCancel, busy, result, 
                   ))}
                 </ul>
               ) : (
-                <span className="muted">(none)</span>
+                <span className="muted">{t("(none)")}</span>
               )}
             </dd>
-            <dt>1-minimal</dt>
-            <dd>{oneMinimal ? "yes (not a proof of global minimum)" : "no -- the search did not finish"}</dd>
-            <dt>unstable</dt>
-            <dd>{result.unstable ? "yes -- fluctuated under repeat confirmation" : "no"}</dd>
+            <dt>{t("1-minimal")}</dt>
+            <dd>{oneMinimal ? t("yes (not a proof of global minimum)") : t("no -- the search did not finish")}</dd>
+            <dt>{t("unstable")}</dt>
+            <dd>{result.unstable ? t("yes -- fluctuated under repeat confirmation") : t("no")}</dd>
             {result.state !== undefined && result.state !== "COMPLETED" && (
               <>
-                <dt>state</dt>
+                <dt>{t("state")}</dt>
                 <dd>{result.state}</dd>
               </>
             )}

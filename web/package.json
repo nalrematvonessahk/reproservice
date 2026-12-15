@@ -15,8 +15,8 @@
     "gen:api": "openapi-typescript ../api/openapi/controller.v1.yaml -o src/generated/controller-api.ts"
   },
   "dependencies": {
+    "@fontsource/geist": "^5.3.1",
     "@fontsource/geist-mono": "^5.3.1",
-    "@fontsource/geist-sans": "^5.3.1",
     "lucide-react": "^1.89.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"

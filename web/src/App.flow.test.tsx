@@ -177,6 +177,83 @@ async function loadMultiFaultAndRun() {
   );
 }
 
+describe("guided demo", () => {
+  const title = () => container.querySelector("#guide-h")?.textContent ?? "";
+  const onPage = (name: string) => container.querySelectorAll(`[data-guide~="${name}"]`).length;
+  async function nextTo(expected: string) {
+    await click("Next");
+    expect(title()).toBe(expected);
+  }
+
+  it("walks through the whole demo, continuing when each action has succeeded", async () => {
+    startFakeController();
+    window.location.hash = "#/";
+    await act(async () => { root.render(<App />); });
+    await click("Start guided demo");
+    expect(title()).toBe("A customer pays once and is charged twice");
+    expect((container.querySelector("#scenario-text") as HTMLTextAreaElement).value).toContain("multi-fault-demo");
+    await nextTo("The scenario describes the failure");
+    expect(onPage("scenario")).toBe(1);
+    await nextTo("Load it into the controller");
+    expect(button("Next")).toBeUndefined(); // an action step waits for the action
+
+    await click(/Validate & load scenario/);
+    await waitFor(() => title() === "Two faults, and only one is guilty", "the faults step");
+    expect(onPage("faults")).toBe(1);
+    await nextTo("Run the failure");
+    expect(onPage("start")).toBe(1);
+    await click("Start run");
+    await waitFor(() => title() === "The rule was broken", "the verdict step");
+    for (const t of ["verdict", "reduce", "export"]) expect(onPage(t), t).toBe(1);
+    expect(onPage("detail")).toBe(2); // heading and chain
+    expect(onPage("lanes")).toBe(2); // the second one is on the hidden Reduce step
+
+    // Back to a finished action offers Next instead of jumping forward.
+    await click("Back");
+    expect(title()).toBe("Run the failure");
+    await nextTo("The rule was broken");
+    await nextTo("How one order became two charges");
+    await nextTo("From the fault to the violation");
+    await nextTo("Find the real cause");
+    expect(container.querySelector(".steps .current")?.textContent).toContain("Reduce");
+    await click("Reduce");
+    await waitFor(() => title() === "The noise is gone", "the reduced step");
+    expect(container.querySelector(".guide")?.textContent).toContain("Kept 1 of 2 faults: fault-1. It took 7 runs, 6 of them repeats");
+    expect(onPage("reduced")).toBe(2); // the marked fault list and the result
+
+    await nextTo("Check the opposite case");
+    expect(onPage("verify")).toBe(2);
+    await choose("compare-mode", "none");
+    await click("Run comparison");
+    await waitFor(() => title() === "Before and after", "the comparison step", 15000);
+    expect(container.querySelector(".guide")?.textContent).toContain("held in 3 of 3 runs");
+    await nextTo("Take the evidence with you");
+    await nextTo("What you have just seen");
+    await click("Finish");
+    expect(container.querySelector(".guide")).toBeNull();
+  }, 30000);
+
+  it("stays on the comparison step and says why when faults were still on", async () => {
+    startFakeController();
+    await act(async () => { root.render(<App />); });
+    await click("Guided demo");
+    await click("Next");
+    await click("Next");
+    await click(/Validate & load scenario/);
+    await click("Next");
+    await click("Start run");
+    await waitFor(() => title() === "The rule was broken", "the verdict step");
+    for (let i = 0; i < 3; i++) await click("Next");
+    await click("Reduce");
+    await waitFor(() => title() === "The noise is gone", "the reduced step");
+    await click("Next");
+    await choose("compare-repeats", "1");
+    await click("Run comparison"); // the reduced set is preselected after a reduction
+    await waitFor(() => text().includes("still had faults switched on"), "the explanation", 10000);
+    expect(title()).toBe("Check the opposite case");
+  }, 30000);
+});
+
 describe("main workflow", () => {
   it("starts empty with nothing runnable", async () => {
     startFakeController();

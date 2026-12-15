@@ -1,4 +1,5 @@
 import type { ErrorView } from "../api";
+import { msg, t } from "../i18n";
 
 interface Props {
   error: ErrorView;
@@ -7,19 +8,19 @@ interface Props {
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  compose_profile: "Compose profile",
-  seed_hash: "Seed hash",
-  checkout_timeout_ms: "Checkout timeout (ms)",
+  compose_profile: msg("Compose profile"),
+  seed_hash: msg("Seed hash"),
+  checkout_timeout_ms: msg("Checkout timeout (ms)"),
 };
 
 function label(field: string): string {
-  if (FIELD_LABELS[field]) return FIELD_LABELS[field];
-  if (field.startsWith("image_digests.")) return `Image digest: ${field.slice("image_digests.".length)}`;
+  if (FIELD_LABELS[field]) return t(FIELD_LABELS[field]);
+  if (field.startsWith("image_digests.")) return t("Image digest: {name}", { name: field.slice("image_digests.".length) });
   return field;
 }
 
 function value(v: string) {
-  return v === "" ? <span className="muted">(not set)</span> : <code>{v}</code>;
+  return v === "" ? <span className="muted">{t("(not set)")}</span> : <code>{v}</code>;
 }
 
 export default function EnvironmentMismatch({ error, onRepin, repinBusy = false }: Props) {
@@ -30,12 +31,12 @@ export default function EnvironmentMismatch({ error, onRepin, repinBusy = false 
       <p>{error.message}</p>
       {mismatches.length > 0 && (
         <table className="mismatch-table">
-          <caption className="small muted">Where the scenario version and this stand differ</caption>
+          <caption className="small muted">{t("Where the scenario version and this stand differ")}</caption>
           <thead>
             <tr>
-              <th scope="col">Field</th>
-              <th scope="col">Recorded in the scenario</th>
-              <th scope="col">This stand</th>
+              <th scope="col">{t("Field")}</th>
+              <th scope="col">{t("Recorded in the scenario")}</th>
+              <th scope="col">{t("This stand")}</th>
             </tr>
           </thead>
           <tbody>
@@ -52,11 +53,10 @@ export default function EnvironmentMismatch({ error, onRepin, repinBusy = false 
       {onRepin && (
         <>
           <p className="small">
-            Importing again creates a new scenario version pinned to this stand. Earlier runs stay with the version
-            they used.
+            {t("Importing again creates a new scenario version pinned to this stand. Earlier runs stay with the version they used.")}
           </p>
           <button onClick={onRepin} disabled={repinBusy}>
-            {repinBusy ? "Importing..." : "Import for this stand"}
+            {repinBusy ? t("Importing...") : t("Import for this stand")}
           </button>
         </>
       )}

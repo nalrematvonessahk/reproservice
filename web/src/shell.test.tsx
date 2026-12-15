@@ -96,7 +96,7 @@ describe("kept-faults bar", () => {
 describe("<Overview/>", () => {
   it("shows an empty state that leads to loading a scenario", async () => {
     const onLoad = vi.fn();
-    render(<Overview history={[]} health="up" onOpenRun={() => {}} onLoad={onLoad} onAllRuns={() => {}} />);
+    render(<Overview history={[]} health="up" onOpenRun={() => {}} onLoad={onLoad} onAllRuns={() => {}} onGuide={() => {}} guideDisabled={false} />);
     expect(screen.getByRole("heading", { name: "No runs yet" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Load a scenario" }));
     expect(onLoad).toHaveBeenCalledTimes(1);
@@ -105,7 +105,7 @@ describe("<Overview/>", () => {
   it("counts only completed runs as reproduced and opens a run from the list", async () => {
     const onOpenRun = vi.fn();
     const history = [entry(), entry({ run_id: "run-2", state: "CANCELLED", outcome: undefined }), entry({ run_id: "run-3", outcome: "PASS", kept_ids: ["drop-payments-response"] })];
-    const { container } = render(<Overview history={history} health="down" onOpenRun={onOpenRun} onLoad={() => {}} onAllRuns={() => {}} />);
+    const { container } = render(<Overview history={history} health="down" onOpenRun={onOpenRun} onLoad={() => {}} onAllRuns={() => {}} onGuide={() => {}} guideDisabled={false} />);
     expect(screen.getByText("1 / 2")).toBeInTheDocument();
     expect(screen.getByText("1 of 2")).toBeInTheDocument();
     expect(screen.getByText("Unreachable")).toBeInTheDocument();

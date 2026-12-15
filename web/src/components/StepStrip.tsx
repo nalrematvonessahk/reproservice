@@ -1,4 +1,5 @@
-export const STEP_LABELS = ["Run", "Reduce", "Verify fix", "Export"] as const;
+import { msg, t } from "../i18n";
+export const STEP_LABELS = [msg("Run"), msg("step|Reduce"), msg("Verify fix"), msg("Export")] as const;
 
 interface Props {
   step: number;
@@ -8,7 +9,7 @@ interface Props {
 
 export default function StepStrip({ step, available, onStep }: Props) {
   return (
-    <nav aria-label="Workflow steps">
+    <nav aria-label={t("Workflow steps")}>
       <ol className="steps">
         {STEP_LABELS.map((label, i) => {
           const state = i === step ? "current" : available[i] && i < step ? "done" : "";
@@ -22,7 +23,7 @@ export default function StepStrip({ step, available, onStep }: Props) {
                 <span className="n" aria-hidden="true">
                   {i + 1}
                 </span>
-                {label}
+                {t(label)}
               </button>
             </li>
           );

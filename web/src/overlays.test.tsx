@@ -28,7 +28,7 @@ const run: HistoryEntry = {
 };
 
 function handlers() {
-  return { onNavigate: vi.fn(), onLoadExample: vi.fn(), onOpenRun: vi.fn(), onClose: vi.fn() };
+  return { onNavigate: vi.fn(), onLoadExample: vi.fn(), onOpenRun: vi.fn(), onGuide: vi.fn(), onClose: vi.fn() };
 }
 
 afterEach(() => {
