@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
+import { t } from "../i18n";
 
 interface Props {
   title: string;
@@ -13,7 +14,7 @@ interface Props {
 
 // A small modal: focus moves to the safe action, Escape closes, Tab stays inside, and focus
 // returns to whatever opened it.
-export default function ConfirmDialog({ title, children, confirmLabel, cancelLabel = "Keep", danger, onConfirm, onClose }: Props) {
+export default function ConfirmDialog({ title, children, confirmLabel, cancelLabel, danger, onConfirm, onClose }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const safe = useRef<HTMLButtonElement>(null);
 
@@ -54,7 +55,7 @@ export default function ConfirmDialog({ title, children, confirmLabel, cancelLab
         </div>
         <div className="dialog-foot">
           <button className="ghost" ref={safe} onClick={onClose}>
-            {cancelLabel}
+            {cancelLabel ?? t("Keep")}
           </button>
           <button className={danger ? "danger" : undefined} onClick={onConfirm}>
             {confirmLabel}

@@ -5,6 +5,7 @@
 // source files change.
 import doublePayment from "./scenario.example.json";
 import multiFault from "./multi-fault-demo.json";
+import { msg } from "../i18n";
 
 export interface BuiltinExample {
   key: string;
@@ -17,13 +18,13 @@ export const BUILTIN_EXAMPLES: BuiltinExample[] = [
   {
     key: "double-payment",
     label: "double-payment-demo",
-    description: "Single fault: drop the payments response after it already succeeded, forcing a client retry and a second charge.",
+    description: msg("Single fault: drop the payments response after it already succeeded, forcing a client retry and a second charge."),
     scenario: doublePayment,
   },
   {
     key: "multi-fault",
     label: "multi-fault-demo",
-    description: "Two interventions: the same drop-after-success fault plus an unrelated decoy delay on inventory. Good for demonstrating reduction.",
+    description: msg("Two interventions: the same drop-after-success fault plus an unrelated decoy delay on inventory. Good for demonstrating reduction."),
     scenario: multiFault,
   },
 ];

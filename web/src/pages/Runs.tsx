@@ -10,6 +10,7 @@ import { badgeForRun } from "../components/StatusBadge";
 import { EmptyState, KeptBar, OutcomeBadge } from "../components/Bits";
 import ConfirmDialog from "../components/Dialog";
 import { showToast } from "../toast";
+import { msg, t } from "../i18n";
 
 interface Props {
   history: HistoryEntry[];
@@ -83,16 +84,16 @@ function bucket(r: Row): Filter {
 }
 
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "breach", label: "Original failure" },
-  { key: "pass", label: "Pass" },
-  { key: "other", label: "Other failure" },
-  { key: "rest", label: "Timeout, cancelled, infra" },
+  { key: "all", label: msg("All") },
+  { key: "breach", label: msg("Original failure") },
+  { key: "pass", label: msg("Pass") },
+  { key: "other", label: msg("Other failure") },
+  { key: "rest", label: msg("Timeout, cancelled, infra") },
 ];
 
 function duration(r: Row) {
   if (r.duration_ms === undefined) return "";
-  return r.duration_ms < 1000 ? `${Math.round(r.duration_ms)} ms` : `${(r.duration_ms / 1000).toFixed(1)} s`;
+  return r.duration_ms < 1000 ? t("{n} ms", { n: Math.round(r.duration_ms) }) : t("{s} s", { s: (r.duration_ms / 1000).toFixed(1) });
 }
 
 function faults(r: Row) {
@@ -100,11 +101,11 @@ function faults(r: Row) {
     return (
       <span className="kept-cell">
         <KeptBar kept={r.kept} total={r.active} />
-        {r.kept} of {r.active} kept
+        {t("{n} of {total} kept", { n: r.kept, total: r.active })}
       </span>
     );
   }
-  return r.faults_total !== undefined ? `${r.active} of ${r.faults_total} active` : `${r.active} active`;
+  return r.faults_total !== undefined ? t("{n} of {total} active", { n: r.active, total: r.faults_total }) : t("{n} active", { n: r.active });
 }
 
 type Source = { kind: "loading" } | { kind: "controller"; runs: Run[]; next: string } | { kind: "browser"; reason: string };
@@ -134,7 +135,7 @@ export default function Runs({ history, onOpenRun, onOpenServerRun, onLoad, load
       const p = await loadPage(source.next);
       setSource({ kind: "controller", runs: [...source.runs, ...p.runs], next: p.next_cursor });
     } catch (e) {
-      showToast("error", "Could not load more runs", describeError(e).message);
+      showToast("error", t("Could not load more runs"), describeError(e).message);
     } finally {
       setLoadingMore(false);
     }
@@ -159,65 +160,65 @@ export default function Runs({ history, onOpenRun, onOpenServerRun, onLoad, load
     <div className="page">
       <div className="page-head with-action">
         <div>
-          <h2 className="page-title">Runs</h2>
+          <h2 className="page-title">{t("Runs")}</h2>
           {source.kind === "browser" ? (
             <p className="lede" role="status">
-              The controller's run list is unavailable ({source.reason}), so this shows the runs started from this browser.
+              {t("The controller's run list is unavailable ({reason}), so this shows the runs started from this browser.", { reason: source.reason })}
             </p>
           ) : (
-            <p className="lede">Runs on this controller, newest first. Candidate runs of a reduction are not listed; filters count the runs loaded so far.</p>
+            <p className="lede">{t("Runs on this controller, newest first. Candidate runs of a reduction are not listed; filters count the runs loaded so far.")}</p>
           )}
         </div>
         {history.length > 0 && (
           <button className="secondary" onClick={() => setConfirming(true)}>
             <Trash2 size={14} aria-hidden />
-            Clear history
+            {t("Clear history")}
           </button>
         )}
       </div>
 
       {source.kind === "loading" && rows.length === 0 ? (
         <p className="muted" role="status">
-          Loading runs…
+          {t("Loading runs…")}
         </p>
       ) : rows.length === 0 ? (
         <EmptyState
           icon={<History size={18} />}
-          title={fromController ? "No runs on this controller" : "No runs in this browser"}
+          title={fromController ? t("No runs on this controller") : t("No runs in this browser")}
           action={
             <button onClick={onLoad}>
               <Upload size={14} aria-hidden />
-              Load a scenario
+              {t("Load a scenario")}
             </button>
           }
         >
-          Start a run and it is listed here, so you can open it again later.
+          {t("Start a run and it is listed here, so you can open it again later.")}
         </EmptyState>
       ) : (
         <>
-          <div className="segmented wrap" role="group" aria-label="Filter by outcome">
+          <div className="segmented wrap" role="group" aria-label={t("Filter by outcome")}>
             {FILTERS.map((f) => (
               <button key={f.key} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
-                {f.label} <span className="seg-n">{counts[f.key]}</span>
+                {t(f.label)} <span className="seg-n">{counts[f.key]}</span>
               </button>
             ))}
           </div>
           {visible.length === 0 ? (
-            <p className="muted">No loaded run has this outcome.</p>
+            <p className="muted">{t("No loaded run has this outcome.")}</p>
           ) : (
             <div className="table-wrap">
               <table className="runs-table">
                 <thead>
                   <tr>
-                    <th scope="col">Run</th>
-                    <th scope="col">Scenario</th>
-                    <th scope="col">Outcome</th>
-                    <th scope="col">Faults</th>
+                    <th scope="col">{t("Run")}</th>
+                    <th scope="col">{t("Scenario")}</th>
+                    <th scope="col">{t("Outcome")}</th>
+                    <th scope="col">{t("Faults")}</th>
                     <th scope="col" className="num">
-                      Duration
+                      {t("Duration")}
                     </th>
                     <th scope="col" className="num">
-                      Started
+                      {t("Started")}
                     </th>
                   </tr>
                 </thead>
@@ -225,7 +226,7 @@ export default function Runs({ history, onOpenRun, onOpenServerRun, onLoad, load
                   {visible.map((r) => (
                     <tr key={r.run_id}>
                       <td>
-                        <button className="link-cell" onClick={() => open(r)} aria-label={`Open run ${r.run_id}`}>
+                        <button className="link-cell" onClick={() => open(r)} aria-label={t("Open run {id}", { id: r.run_id })}>
                           <code>{r.run_id}</code>
                         </button>
                       </td>
@@ -249,7 +250,7 @@ export default function Runs({ history, onOpenRun, onOpenServerRun, onLoad, load
           )}
           {source.kind === "controller" && source.next && (
             <button className="secondary load-more" onClick={loadMore} disabled={loadingMore}>
-              {loadingMore ? "Loading…" : "Load more runs"}
+              {loadingMore ? t("Loading…") : t("Load more runs")}
             </button>
           )}
         </>
@@ -257,18 +258,18 @@ export default function Runs({ history, onOpenRun, onOpenServerRun, onLoad, load
 
       {confirming && (
         <ConfirmDialog
-          title="Clear the run history?"
-          confirmLabel="Clear history"
+          title={t("Clear the run history?")}
+          confirmLabel={t("Clear history")}
           danger
           onClose={() => setConfirming(false)}
           onConfirm={() => {
             const count = history.length;
             clearHistory();
-            showToast("success", "History cleared", `${count} run(s) removed from this browser. The controller keeps them.`);
+            showToast("success", t("History cleared"), t("{n} run(s) removed from this browser. The controller keeps them.", { n: count }));
             setConfirming(false);
           }}
         >
-          This only forgets what this browser recorded about runs: invariants, offered faults and reduction results. Runs, events and reductions stay in the controller.
+          {t("This only forgets what this browser recorded about runs: invariants, offered faults and reduction results. Runs, events and reductions stay in the controller.")}
         </ConfirmDialog>
       )}
     </div>

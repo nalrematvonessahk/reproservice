@@ -2,6 +2,7 @@ import type { Intervention, Run, RunEvent } from "./types";
 import { isTerminalState } from "./types";
 import { runStart } from "./lanes";
 import { grpcCodeName, statusText } from "./grpc";
+import { t } from "./i18n";
 
 export type ChainKind = "fault" | "response" | "retry" | "outcome";
 
@@ -14,16 +15,16 @@ export interface ChainStep {
 }
 
 export function actionLabel(iv: Intervention | undefined): string {
-  if (!iv) return "Injected fault";
+  if (!iv) return t("Injected fault");
   switch (iv.action.type) {
     case "delay":
-      return `Delay ${iv.action.delay_ms ?? 0} ms`;
+      return t("Delay {n} ms", { n: iv.action.delay_ms ?? 0 });
     case "http_error":
-      return `Return HTTP ${iv.action.status_code ?? "error"}`;
+      return t("Return HTTP {code}", { code: iv.action.status_code ?? "error" });
     case "drop_response_after_success":
-      return "Drop response after success";
+      return t("Drop response after success");
     case "grpc_error":
-      return `Return gRPC ${grpcCodeName(iv.action.grpc_code)}`;
+      return t("Return gRPC {code}", { code: grpcCodeName(iv.action.grpc_code) });
     default:
       return String(iv.action.type);
   }
@@ -42,13 +43,13 @@ function sameCall(a: RunEvent, b: RunEvent): boolean {
 function outcomeStep(run: Run | null, invariantId: string): ChainStep | null {
   if (!run || !isTerminalState(run.state)) return null;
   if (run.state === "COMPLETED" && run.outcome === "ORIGINAL_FAILURE") {
-    return { kind: "outcome", title: `Invariant ${invariantId} violated`, ref: `run ${run.run_id}`, breach: true };
+    return { kind: "outcome", title: t("Invariant {id} violated", { id: invariantId }), ref: t("run {id}", { id: run.run_id }), breach: true };
   }
   if (run.state === "COMPLETED" && run.outcome === "PASS") {
-    return { kind: "outcome", title: `Invariant ${invariantId} held`, ref: `run ${run.run_id}` };
+    return { kind: "outcome", title: t("Invariant {id} held", { id: invariantId }), ref: t("run {id}", { id: run.run_id }) };
   }
   const word = run.state === "COMPLETED" ? run.outcome || "COMPLETED" : run.state;
-  return { kind: "outcome", title: `Run ended with ${word}`, ref: `run ${run.run_id}` };
+  return { kind: "outcome", title: t("Run ended with {word}", { word }), ref: t("run {id}", { id: run.run_id }) };
 }
 
 export function buildCauseChain(
@@ -65,12 +66,12 @@ export function buildCauseChain(
   if (!fault) return [];
 
   const start = runStart(events);
-  const when = (e: RunEvent) => `${e.event_id} at ${e.monotonic_offset_ms - start} ms`;
+  const when = (e: RunEvent) => t("{id} at {n} ms", { id: e.event_id, n: e.monotonic_offset_ms - start });
   const iv = interventions.find((i) => i.id === fault.action_id);
   const steps: ChainStep[] = [
     {
       kind: "fault",
-      title: `${actionLabel(iv)} on ${fault.source} to ${fault.target}`,
+      title: t("{action} on {source} to {target}", { action: actionLabel(iv), source: fault.source, target: fault.target }),
       ref: when(fault),
       eventId: fault.event_id,
     },
@@ -83,8 +84,8 @@ export function buildCauseChain(
       kind: "response",
       title:
         fault.result === "dropped"
-          ? `${status}response from ${parent.target} never reached ${parent.source}`
-          : `${status}response from ${parent.target}`,
+          ? t("{status}response from {target} never reached {source}", { status, target: parent.target, source: parent.source })
+          : t("{status}response from {target}", { status, target: parent.target }),
       ref: when(parent),
       eventId: parent.event_id,
     });
@@ -102,7 +103,7 @@ export function buildCauseChain(
   for (const r of later) {
     steps.push({
       kind: "retry",
-      title: `Attempt ${r.attempt} of ${r.method} ${r.normalized_path} sent to ${r.target}`,
+      title: t("Attempt {n} of {method} {path} sent to {target}", { n: r.attempt, method: r.method, path: r.normalized_path, target: r.target }),
       ref: when(r),
       eventId: r.event_id,
     });

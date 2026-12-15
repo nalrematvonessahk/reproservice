@@ -3,7 +3,9 @@ import type { Run, Scenario } from "../types";
 import { isTerminalState } from "../types";
 import { verdictFor } from "../verdict";
 import Glyph from "./Glyph";
+import LangSelect from "./LangSelect";
 import { LogoMark } from "./Shell";
+import { t } from "../i18n";
 
 interface Props {
   scenario: Scenario | null;
@@ -26,24 +28,24 @@ export default function TopBar({ scenario, versionId, run, eventCount, locked, o
         <span className="sr-only">ReproService</span>
       </h1>
       <div className="crumbs context">
-        <span className="crumb">Run</span>
+        <span className="crumb">{t("Run")}</span>
         {scenario ? (
           <>
             <span className="crumb current">
               <code>{scenario.id}</code>
             </span>
             <span className="top-sub">
-              invariant <code>{scenario.invariant_id}</code>
+              {t("invariant")} <code>{scenario.invariant_id}</code>
               {versionId && (
                 <>
                   {" "}
-                  · version <code>{versionId}</code>
+                  · {t("version")} <code>{versionId}</code>
                 </>
               )}
             </span>
           </>
         ) : (
-          <span className="crumb current">No scenario loaded</span>
+          <span className="crumb current">{t("No scenario loaded")}</span>
         )}
       </div>
       <div className="spacer" />
@@ -57,21 +59,22 @@ export default function TopBar({ scenario, versionId, run, eventCount, locked, o
         {active && (
           <button className="danger" onClick={onCancel}>
             <Square size={14} aria-hidden />
-            Cancel run
+            {t("Cancel run")}
           </button>
         )}
         {run && run.state === "INFRA_ERROR" && (
           <button onClick={onRunAgain} disabled={locked}>
             <RotateCcw size={14} aria-hidden />
-            Run again
+            {t("Run again")}
           </button>
         )}
         {run && isTerminalState(run.state) && run.state !== "INFRA_ERROR" && (
           <button className="secondary" onClick={onNewRun} disabled={locked}>
             <Plus size={14} aria-hidden />
-            Start a different run
+            {t("Start a different run")}
           </button>
         )}
+        <LangSelect />
       </div>
     </header>
   );

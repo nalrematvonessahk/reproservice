@@ -6,6 +6,7 @@ import { normalizeScenario } from "../scenario";
 import { BUILTIN_EXAMPLES } from "../examples";
 import type { Scenario } from "../types";
 import EnvironmentMismatch from "./EnvironmentMismatch";
+import { t } from "../i18n";
 
 interface Props {
   onLoaded: (scenario: Scenario, versionId: string) => void;
@@ -40,13 +41,13 @@ export default function ScenarioPanel({ onLoaded, disabled, initialKey }: Props)
     } catch (e) {
       setError({
         code: "INVALID_JSON",
-        message: e instanceof Error ? e.message : "could not parse JSON",
+        message: e instanceof Error ? e.message : t("could not parse JSON"),
         correlation_id: "",
       });
       return;
     }
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      setError({ code: "INVALID_JSON", message: "A scenario must be a JSON object.", correlation_id: "" });
+      setError({ code: "INVALID_JSON", message: t("A scenario must be a JSON object."), correlation_id: "" });
       return;
     }
     setBusy(true);
@@ -66,7 +67,7 @@ export default function ScenarioPanel({ onLoaded, disabled, initialKey }: Props)
     if (!file) return;
     const reader = new FileReader();
     reader.onerror = () =>
-      setError({ code: "FILE_READ_ERROR", message: `Could not read ${file.name}.`, correlation_id: "" });
+      setError({ code: "FILE_READ_ERROR", message: t("Could not read {file}.", { file: file.name }), correlation_id: "" });
     reader.onload = () => {
       setText(String(reader.result ?? ""));
       setExampleKey(null);
@@ -80,17 +81,17 @@ export default function ScenarioPanel({ onLoaded, disabled, initialKey }: Props)
     <section className="loader" aria-labelledby="loader-h">
       <div className="page-head">
         <h2 id="loader-h" className="page-title">
-          Load a failure scenario
+          {t("Load a failure scenario")}
         </h2>
-        <p className="lede">Pick an example, paste JSON or upload a file. The controller validates it and creates a version you can run.</p>
+        <p className="lede">{t("Pick an example, paste JSON or upload a file. The controller validates it and creates a version you can run.")}</p>
       </div>
 
       <div className="loader-grid">
         <div className="loader-main">
-          <div className={`paste${error && error.code !== "ENVIRONMENT_MISMATCH" ? " has-error" : ""}`}>
+          <div data-guide="scenario" className={`paste${error && error.code !== "ENVIRONMENT_MISMATCH" ? " has-error" : ""}`}>
             <div className="paste-head">
-              <label htmlFor="scenario-text">Scenario JSON</label>
-              <span className="muted small">paste or edit</span>
+              <label htmlFor="scenario-text">{t("Scenario JSON")}</label>
+              <span className="muted small">{t("paste or edit")}</span>
             </div>
             <textarea
               id="scenario-text"
@@ -109,7 +110,7 @@ export default function ScenarioPanel({ onLoaded, disabled, initialKey }: Props)
                 <p>{error.message}</p>
                 {error.field && (
                   <p className="small">
-                    field <code>{error.field}</code>
+                    {t("field")} <code>{error.field}</code>
                   </p>
                 )}
                 {error.correlation_id && <p className="small muted">correlation_id: {error.correlation_id}</p>}
@@ -124,39 +125,39 @@ export default function ScenarioPanel({ onLoaded, disabled, initialKey }: Props)
           <div className="row loader-actions">
             <label htmlFor="scenario-upload" className="file-label">
               <FileUp size={15} aria-hidden />
-              Upload file
+              {t("Upload file")}
               <input id="scenario-upload" type="file" accept=".json,application/json" onChange={handleUpload} disabled={disabled} />
             </label>
-            <button onClick={() => handleLoad()} disabled={busy || disabled}>
-              {busy ? "Validating..." : "Validate & load scenario"}
+            <button data-guide="load" onClick={() => handleLoad()} disabled={busy || disabled}>
+              {busy ? t("Validating...") : t("Validate & load scenario")}
             </button>
           </div>
         </div>
 
         <aside className="loader-side" aria-labelledby="examples-h">
-          <h3 id="examples-h">Examples</h3>
+          <h3 id="examples-h">{t("Examples")}</h3>
           <div className="examples">
             {BUILTIN_EXAMPLES.map((ex) => (
               <div className={`example${exampleKey === ex.key ? " selected" : ""}`} key={ex.key}>
                 <div>
                   <strong>{ex.label}</strong>
-                  <div className="d">{ex.description}</div>
+                  <div className="d">{t(ex.description)}</div>
                 </div>
                 <button
                   id={`example-${ex.key}`}
                   className="secondary"
                   aria-pressed={exampleKey === ex.key}
-                  aria-label={`Use ${ex.label}`}
+                  aria-label={t("Use {name}", { name: ex.label })}
                   onClick={() => pickExample(ex.key)}
                   disabled={disabled}
                 >
                   {exampleKey === ex.key ? (
                     <>
                       <Check size={14} aria-hidden />
-                      Selected
+                      {t("Selected")}
                     </>
                   ) : (
-                    "Use example"
+                    t("Use example")
                   )}
                 </button>
               </div>

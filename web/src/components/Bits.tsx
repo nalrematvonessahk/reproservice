@@ -3,22 +3,23 @@ import { Zap } from "lucide-react";
 import type { Outcome, RunState } from "../types";
 import Glyph from "./Glyph";
 import { badgeForRun, glyphForRun } from "./StatusBadge";
+import { msg, t } from "../i18n";
 
 const WORDS: Record<string, string> = {
-  ORIGINAL_FAILURE: "Original failure",
-  PASS: "Pass",
-  OTHER_FAILURE: "Other failure",
-  TIMEOUT: "Timeout",
-  INAPPLICABLE: "Inapplicable",
-  CANCELLED: "Cancelled",
-  INFRA_ERROR: "Infra error",
-  COMPLETED: "Completed",
+  ORIGINAL_FAILURE: msg("Original failure"),
+  PASS: msg("Pass"),
+  OTHER_FAILURE: msg("Other failure"),
+  TIMEOUT: msg("Timeout"),
+  INAPPLICABLE: msg("Inapplicable"),
+  CANCELLED: msg("Cancelled"),
+  INFRA_ERROR: msg("Infra error"),
+  COMPLETED: msg("Completed"),
 };
 
 export function outcomeWord(state: RunState, outcome?: Outcome): string {
   const { text, tone } = badgeForRun(state, outcome);
-  if (tone === "tone-progress") return "Running";
-  return WORDS[text] ?? text;
+  if (tone === "tone-progress") return t("Running");
+  return WORDS[text] ? t(WORDS[text]) : text;
 }
 
 // A static badge for lists and tables. StatusBadge is a live region for the one run on screen;
@@ -46,7 +47,7 @@ export function FaultChip({ children }: { children: ReactNode }) {
 export function KeptBar({ kept, total, label }: { kept: number; total: number; label?: string }) {
   const cells = Math.max(total, 0);
   return (
-    <span className="kept" role="img" aria-label={label ?? `${kept} of ${total} faults kept`}>
+    <span className="kept" role="img" aria-label={label ?? t("{n} of {total} faults kept", { n: kept, total })}>
       {Array.from({ length: cells }, (_, i) => (
         <span key={i} className={i < kept ? "cell on" : "cell"} />
       ))}

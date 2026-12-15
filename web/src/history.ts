@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Outcome, RunState, Scenario } from "./types";
+import { getLang, t } from "./i18n";
 
 // Runs started from this browser. Overview and the command palette read this local
 // record, and the Runs page uses it to add what only the browser knows (invariant, offered
@@ -88,13 +89,13 @@ export function useHistory(): HistoryEntry[] {
 }
 
 export function timeAgo(iso: string, now = Date.now()): string {
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return "";
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 60) return "just now";
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return "";
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 60) return t("just now");
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return t("{n} min ago", { n: m });
   const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
-  return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  if (h < 24) return t("{n} h ago", { n: h });
+  return new Date(at).toLocaleDateString({ en: "en-GB", ru: "ru-RU", kk: "kk-KZ" }[getLang()], { day: "numeric", month: "short" });
 }

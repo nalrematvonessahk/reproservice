@@ -4,6 +4,7 @@ import { NO_FILTER, distinct, filterEvents } from "../events";
 import type { EventFilter } from "../events";
 import { runStart } from "../lanes";
 import { statusText } from "../grpc";
+import { t } from "../i18n";
 
 interface Props {
   events: RunEvent[];
@@ -25,9 +26,9 @@ export default function EventTimeline({ events, scenario, selectedId, onSelect }
     return (
       <section aria-labelledby="events-h">
         <div className="pane-title">
-          <h2 id="events-h">Events</h2>
+          <h2 id="events-h">{t("Events")}</h2>
         </div>
-        <p className="muted">No events yet. Start a run to see the proxy's request, response and fault log here.</p>
+        <p className="muted">{t("No events yet. Start a run to see the proxy's request, response and fault log here.")}</p>
       </section>
     );
   }
@@ -35,13 +36,13 @@ export default function EventTimeline({ events, scenario, selectedId, onSelect }
   return (
     <section aria-labelledby="events-h">
       <div className="pane-title">
-        <h2 id="events-h">Events</h2>
+        <h2 id="events-h">{t("Events")}</h2>
       </div>
       <div className="filters">
         <div>
-          <label htmlFor="filter-service">Service</label>
+          <label htmlFor="filter-service">{t("Service")}</label>
           <select id="filter-service" value={filter.service} onChange={(e) => setFilter({ ...filter, service: e.target.value })}>
-            <option value="">All services</option>
+            <option value="">{t("All services")}</option>
             {services.map((v) => (
               <option key={v} value={v}>
                 {v}
@@ -50,9 +51,9 @@ export default function EventTimeline({ events, scenario, selectedId, onSelect }
           </select>
         </div>
         <div>
-          <label htmlFor="filter-phase">Event phase</label>
+          <label htmlFor="filter-phase">{t("Event phase")}</label>
           <select id="filter-phase" value={filter.phase} onChange={(e) => setFilter({ ...filter, phase: e.target.value })}>
-            <option value="">All phases</option>
+            <option value="">{t("All phases")}</option>
             {phases.map((v) => (
               <option key={v} value={v}>
                 {v}
@@ -61,9 +62,9 @@ export default function EventTimeline({ events, scenario, selectedId, onSelect }
           </select>
         </div>
         <div>
-          <label htmlFor="filter-result">Event result</label>
+          <label htmlFor="filter-result">{t("Event result")}</label>
           <select id="filter-result" value={filter.result} onChange={(e) => setFilter({ ...filter, result: e.target.value })}>
-            <option value="">All results</option>
+            <option value="">{t("All results")}</option>
             {results.map((v) => (
               <option key={v} value={v}>
                 {v}
@@ -72,24 +73,24 @@ export default function EventTimeline({ events, scenario, selectedId, onSelect }
           </select>
         </div>
         <button className="ghost" onClick={() => setFilter(NO_FILTER)} disabled={visible.length === events.length}>
-          Clear filters
+          {t("Clear filters")}
         </button>
       </div>
       <p className="shown" aria-live="polite">
-        Showing {visible.length} of {events.length} event(s).
+        {t("Showing {n} of {total} event(s).", { n: visible.length, total: events.length })}
       </p>
-      {visible.length === 0 && <p className="muted">No events match the selected filters.</p>}
+      {visible.length === 0 && <p className="muted">{t("No events match the selected filters.")}</p>}
       {visible.length > 0 && (
         <table className="events">
           <thead>
             <tr>
               <th scope="col" className="t">
-                Time
+                {t("Time")}
               </th>
-              <th scope="col">Route</th>
-              <th scope="col">Request</th>
-              <th scope="col">Phase</th>
-              <th scope="col">Result</th>
+              <th scope="col">{t("Route")}</th>
+              <th scope="col">{t("Request")}</th>
+              <th scope="col">{t("Phase")}</th>
+              <th scope="col">{t("Result")}</th>
             </tr>
           </thead>
           <tbody>
@@ -106,9 +107,17 @@ export default function EventTimeline({ events, scenario, selectedId, onSelect }
                     <button
                       className="event-row"
                       aria-pressed={selectedId === ev.event_id}
-                      aria-label={`${ev.phase}/${ev.result} at ${ev.monotonic_offset_ms - start} ms, ${ev.source} to ${ev.target} ${ev.method} ${ev.normalized_path}`}
+                      aria-label={t("{phase}/{result} at {at} ms, {source} to {target} {method} {path}", {
+                        phase: ev.phase,
+                        result: ev.result,
+                        at: ev.monotonic_offset_ms - start,
+                        source: ev.source,
+                        target: ev.target,
+                        method: ev.method,
+                        path: ev.normalized_path,
+                      })}
                     >
-                      {ev.monotonic_offset_ms - start} ms
+                      {t("{n} ms", { n: ev.monotonic_offset_ms - start })}
                     </button>
                   </td>
                   <td className="route">
@@ -118,15 +127,15 @@ export default function EventTimeline({ events, scenario, selectedId, onSelect }
                     <span className="path">
                       {ev.method} {ev.normalized_path}
                     </span>{" "}
-                    <span className="attempt">attempt {ev.attempt}</span>
+                    <span className="attempt">{t("attempt {n}", { n: ev.attempt })}</span>
                   </td>
                   <td>{ev.phase}</td>
                   <td>
                     <span className={`res res-${ev.result}`}>{ev.phase === "fault" ? `fault: ${ev.result}` : ev.result}</span>
                     {statusText(ev) ? <span className="path"> {statusText(ev)}</span> : null}
                     {ev.action_id && ev.result !== "held" && <span className="mark chip"> {ev.action_id}</span>}
-                    {ev.action_id && ev.result === "held" && <span className="attempt"> {ev.action_id} not applied</span>}
-                    {delayed && <span className="attempt"> delayed {iv?.action.delay_ms ?? 0}ms</span>}
+                    {ev.action_id && ev.result === "held" && <span className="attempt"> {t("{id} not applied", { id: ev.action_id })}</span>}
+                    {delayed && <span className="attempt"> {t("delayed {n}ms", { n: iv?.action.delay_ms ?? 0 })}</span>}
                   </td>
                 </tr>
               );

@@ -45,7 +45,7 @@ One dark theme. Define them as CSS custom properties on `:root`; components use 
 
 Soft fills sit under a 1 px border of the same hue at about 33 % alpha (`#FF6B5E55` and so on).
 
-**Type.** Geist for the UI, Geist Mono only for copyable data (ids, digests, selectors, paths, JSON, durations in the trace). Self-host via `@fontsource/geist-sans` and `@fontsource/geist-mono`; no CDN, the stand may run offline. Scale: 11 / 12 / 13 (body) / 14 / 15 / 18 / 22 / 32. Headings 600 with negative tracking (-0.4 at 22, -0.8 at 32). Sentence case everywhere.
+**Type.** Geist for the UI, Geist Mono only for copyable data (ids, digests, selectors, paths, JSON, durations in the trace). Self-host via `@fontsource/geist` and `@fontsource/geist-mono`; no CDN, the stand may run offline. Scale: 11 / 12 / 13 (body) / 14 / 15 / 18 / 22 / 32. Headings 600 with negative tracking (-0.4 at 22, -0.8 at 32). Sentence case everywhere.
 
 **Spacing** 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 64. **Radius** 6 (menu items, small boxes) / 7–8 (inputs, buttons, segments) / 10 (cards, tables) / 12 (verdict banners) / 14 (dialogs, palette) / 18 (top of a bottom sheet). **Shadow** only on overlays: toast, menu, dialog, palette, sheet.
 
@@ -156,3 +156,22 @@ Implemented:
 Checked: `npm test` (23 files, 203 tests passed, 4 skipped), `npm run typecheck`, `npm run build`; the multi-fault example was run, reduced, compared and exported against the local stand and checked by eye at 1440, 1024 and 390 px.
 
 Not yet: export as a bottom sheet on mobile (Export stays a full-width step there), sign-in and landing screens (the controller has no accounts and listens on 127.0.0.1 only), campaign screens (the DEMO-50 campaign runs from `tests/experiment`, the controller has no campaign API).
+
+## Guided demo (15 December 2026)
+
+A walkthrough of `multi-fault-demo` on the real page, started from the sidebar, the Overview page or the command palette. The script is `src/guide.ts`, the card is `src/components/Guide.tsx`; targets are marked with `data-guide`.
+
+- Each step says what is on the screen, where the data goes and why it is done, and shows which parts of the system take part.
+- The card is not modal. The user presses the real controls; an action step continues by itself only after the action succeeded, and says what to do when it ended differently.
+- The outline uses `--focus`, never `--fault`: amber stays reserved for injected faults. No new tokens.
+- On narrow screens the card is docked above the tab bar.
+- Not drawn in `design/reproservice.pen` yet.
+
+## Languages (15 December 2026)
+
+The interface is in English, Russian and Kazakh. The switch is at the right end of the top bar; the first visit follows the browser language, later visits the saved choice.
+
+- The English text in the code is the key: `t("Start run")`. Translations are in `src/locales.ts`, the mechanism in `src/i18n.ts`. `i18n.test.tsx` fails on a text without a translation, an unused one or a lost parameter.
+- Not translated on purpose: ids, states and outcomes named by the controller (`ORIGINAL_FAILURE`, `stop_reason`), event phases and results, error messages from the controller, and the exported JSON. They must match the API and the report.
+- Geist comes from `@fontsource/geist`, which has the Cyrillic and Kazakh letters; the older `geist-sans` package is Latin only.
+- Russian and Kazakh labels are longer than English ones: check new controls in all three languages at 390 px.

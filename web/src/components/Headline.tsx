@@ -3,6 +3,7 @@ import type { Run, Scenario } from "../types";
 import { runDurationSeconds, verdictFor } from "../verdict";
 import { Copy, RotateCcw } from "lucide-react";
 import Glyph from "./Glyph";
+import { t, tn } from "../i18n";
 
 interface Props {
   scenario: Scenario;
@@ -60,11 +61,11 @@ export default function Headline({ scenario, run, eventCount, activeCount, locke
         <div className="row">
           <button onClick={onRunAgain} disabled={locked}>
             <RotateCcw size={14} aria-hidden />
-            Run again
+            {t("Run again")}
           </button>
           <button className="secondary" onClick={copyDetails}>
             <Copy size={14} aria-hidden />
-            {copied ? "Copied" : "Copy error details"}
+            {copied ? t("Copied") : t("Copy error details")}
           </button>
         </div>
       </div>
@@ -72,19 +73,22 @@ export default function Headline({ scenario, run, eventCount, activeCount, locke
   }
 
   return (
-    <div className={`headline v-${verdict.tone}`}>
+    <div data-guide="verdict" className={`headline v-${verdict.tone}`}>
       <span className="icon-box" aria-hidden="true">
         <Glyph kind={verdict.glyph} size={20} />
       </span>
       <div className="headline-body">
-      <div className={`state v-${verdict.tone}`}>{run ? verdict.chip : "Ready"}</div>
+      <div className={`state v-${verdict.tone}`}>{run ? verdict.chip : t("Ready")}</div>
       <h2>{verdict.title}</h2>
       <p>{verdict.detail}</p>
       {run && (
         <p className="meta">
-          Run <code>{run.run_id}</code>
-          {seconds !== null && run.state === "COMPLETED" ? ` finished in ${seconds.toFixed(1)} s` : ""}
-          {` with ${activeCount} fault${activeCount === 1 ? "" : "s"} ${run.outcome === "INAPPLICABLE" || run.state !== "COMPLETED" ? "selected" : "applied"}.`}
+          {t("Run")} <code>{run.run_id}</code>
+          {seconds !== null && run.state === "COMPLETED" ? ` ${t("finished in {s} s", { s: seconds.toFixed(1) })}` : ""}
+          {" "}
+          {run.outcome === "INAPPLICABLE" || run.state !== "COMPLETED"
+            ? tn(activeCount, "with {n} fault selected.", "with {n} faults selected.")
+            : tn(activeCount, "with {n} fault applied.", "with {n} faults applied.")}
         </p>
       )}
       {run?.stop_reason && (

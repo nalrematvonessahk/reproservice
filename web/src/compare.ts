@@ -1,4 +1,5 @@
 import type { Outcome, Run } from "./types";
+import { t } from "./i18n";
 
 // Minimum number of repeated executions before the UI will draw any conclusion about a
 // candidate set (FR11: "no 'fixed' conclusion without replays").
@@ -36,27 +37,27 @@ export function summarizeRepeats(runs: Run[], baseline: Run): RepeatSummary {
       total,
       counts,
       verdict: "insufficient",
-      text: `${tally}. ${total} run(s) is not enough to conclude anything; repeat at least ${MIN_REPEATS_FOR_CONCLUSION} times.`,
+      text: `${tally}. ${t("{n} run(s) is not enough to conclude anything; repeat at least {min} times.", { n: total, min: MIN_REPEATS_FOR_CONCLUSION })}`,
     };
   }
   if (!allCompleted) {
-    return { total, counts, verdict: "mixed", text: `${tally}. Some runs did not reach a verdict, so no conclusion is drawn.` };
+    return { total, counts, verdict: "mixed", text: `${tally}. ${t("Some runs did not reach a verdict, so no conclusion is drawn.")}` };
   }
   if (baseline.outcome === "ORIGINAL_FAILURE" && passes === total) {
     return {
       total,
       counts,
       verdict: "no_failure_observed",
-      text: `${tally}. The original failure was not observed in any of ${total} runs of this set. This is evidence for these runs only, not proof that the defect is gone.`,
+      text: `${tally}. ${t("The original failure was not observed in any of {n} runs of this set. This is evidence for these runs only, not proof that the defect is gone.", { n: total })}`,
     };
   }
   if (originalFails === total) {
-    return { total, counts, verdict: "failure_persists", text: `${tally}. The original failure reproduced every time with this set.` };
+    return { total, counts, verdict: "failure_persists", text: `${tally}. ${t("The original failure reproduced every time with this set.")}` };
   }
   if (Object.keys(counts).length === 1) {
     // Every run agreed, but not in a way that says anything about the original failure
     // (e.g. the baseline did not fail either, or every run hit the same other failure).
-    return { total, counts, verdict: "uniform", text: `${tally}. All ${total} runs gave the same result; compare it with the original run above.` };
+    return { total, counts, verdict: "uniform", text: `${tally}. ${t("All {n} runs gave the same result; compare it with the original run above.", { n: total })}` };
   }
-  return { total, counts, verdict: "mixed", text: `${tally}. Results are not uniform; the failure is flaky or another failure appeared.` };
+  return { total, counts, verdict: "mixed", text: `${tally}. ${t("Results are not uniform; the failure is flaky or another failure appeared.")}` };
 }

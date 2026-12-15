@@ -1,5 +1,6 @@
 import type { Intervention, Outcome, RunEvent } from "./types";
 import { statusText } from "./grpc";
+import { t as tr } from "./i18n";
 
 export const LANE_WIDTH = 760;
 export const LANE_LEFT = 96;
@@ -125,7 +126,8 @@ export interface LaneOptions {
 }
 
 function describe(e: RunEvent, at: number): string {
-  return `${e.event_id}, ${at} ms, ${e.phase} ${e.result}, ${e.source} to ${e.target} ${e.method} ${e.normalized_path}`;
+  const p = { id: e.event_id, at, phase: e.phase, result: e.result, source: e.source, target: e.target, method: e.method, path: e.normalized_path };
+  return tr("{id}, {at} ms, {phase} {result}, {source} to {target} {method} {path}", p);
 }
 
 export function buildLaneModel(events: RunEvent[], interventions: Intervention[], opts: LaneOptions = {}): LaneModel {
@@ -163,7 +165,7 @@ export function buildLaneModel(events: RunEvent[], interventions: Intervention[]
     let text = "";
     if (e.result === "faulted" && iv?.action.type === "delay") {
       const endX = scale.x(at(e) + (iv.action.delay_ms ?? 0));
-      band = { x: baseX, width: Math.max(8, endX - baseX), y: yTarget - 9, height: 18, text: `+${iv.action.delay_ms ?? 0} ms delay` };
+      band = { x: baseX, width: Math.max(8, endX - baseX), y: yTarget - 9, height: 18, text: tr("+{n} ms delay", { n: iv.action.delay_ms ?? 0 }) };
     }
 
     const kind: MarkKind = e.phase === "fault" ? "fault" : e.phase === "response" ? "response" : "request";
@@ -171,7 +173,7 @@ export function buildLaneModel(events: RunEvent[], interventions: Intervention[]
     if (kind === "fault") {
       const parent = e.parent_event_id ? byId.get(e.parent_event_id) : undefined;
       const status = statusText(parent ?? e) || statusText(e);
-      text = dropped ? `${status} dropped`.trim() : status || e.result;
+      text = dropped ? tr("{status} dropped", { status }).trim() : status || e.result;
     }
 
     marks.push({

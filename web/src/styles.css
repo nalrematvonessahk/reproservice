@@ -33,7 +33,7 @@
   --scrim: #05070ACC;
   --shadow: #00000099;
 
-  --f-ui: "Geist Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-ui: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   --t-xs: 11px;
@@ -1300,6 +1300,19 @@ main.content {
   white-space: nowrap;
 }
 
+/* ---------- language ---------- */
+
+.top-tools {
+  margin-left: auto;
+}
+
+select.lang-select {
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--s2);
+  color: var(--fg-2);
+}
+
 /* ---------- dialog ---------- */
 
 .scrim {
@@ -1501,6 +1514,155 @@ button.side-search:hover:not(:disabled) {
   background: var(--panel-2);
   color: var(--fg-3);
   font-size: var(--t-xs);
+}
+
+/* ---------- guided demo ---------- */
+
+/* The ring only outlines: clicks go through it to the real control. */
+.guide-ring {
+  position: fixed;
+  z-index: 61;
+  border: 2px solid var(--focus);
+  border-radius: var(--r-l);
+  box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--scrim) 60%, transparent);
+  pointer-events: none;
+}
+
+.guide {
+  position: fixed;
+  right: var(--s3);
+  bottom: var(--s3);
+  z-index: 71; /* above toasts, so a toast never covers Next */
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  border: 1px solid var(--neutral-line);
+  border-radius: var(--r-2xl);
+  background: var(--panel-2);
+  box-shadow: 0 24px 60px var(--shadow);
+  overflow: hidden;
+}
+
+.guide[style] {
+  right: auto;
+  bottom: auto;
+}
+
+.guide-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s2) var(--s3) var(--s2) var(--s5);
+}
+
+.guide-count {
+  color: var(--fg-2);
+  font-size: var(--t-s);
+}
+
+.guide-body {
+  padding: 0 var(--s5) var(--s4);
+  overflow-y: auto;
+}
+
+.guide-body h2 {
+  margin-bottom: var(--s2);
+  font-size: var(--t-xl);
+  outline: none;
+}
+
+.guide-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin: var(--s3) 0;
+}
+
+.guide-path li {
+  padding: 1px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-s);
+  color: var(--fg-3);
+  font-size: var(--t-s);
+}
+
+.guide-path li.on {
+  border-color: var(--slot-empty);
+  background: var(--panel-3);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.guide-body dl {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: var(--s2);
+}
+
+.guide-body dt {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.guide-body dd {
+  color: var(--fg-2);
+}
+
+/* Outside the scrolling body, so the instruction is always in view. */
+.guide-status {
+  flex: none;
+}
+
+.guide-task {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 var(--s5) var(--s4);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--info-line);
+  border-radius: var(--r-m);
+  background: var(--info-soft);
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.guide-task.done {
+  border-color: var(--pass-line);
+  background: var(--pass-soft);
+}
+
+.guide-task.problem {
+  border-color: var(--breach-line);
+  background: var(--breach-soft);
+}
+
+.guide-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s3) var(--s5);
+  border-top: 1px solid var(--line);
+}
+
+/* On a phone the card is docked above the tab bar and the target scrolls to the top. */
+@media (max-width: 760px) {
+  .guide,
+  .guide[style] {
+    top: auto !important;
+    right: var(--s3);
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    left: var(--s3) !important;
+    z-index: 62; /* under the event sheet */
+    width: auto;
+    max-height: 48vh;
+  }
+
+  [data-guide] {
+    scroll-margin-top: 72px;
+  }
 }
 
 /* ---------- toasts ---------- */
