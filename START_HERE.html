@@ -43,7 +43,7 @@ ul{margin:0;padding-left:20px}
     <table>
       <tr><th>Area</th><th>State</th></tr>
       <tr><td>Platform</td><td>Proxy (HTTP and unary gRPC), controller, reset with a run fence, oracle with an invariant catalog, three reduction algorithms, CLI for CI, web UI; three demo systems under test.</td></tr>
-      <tr><td>Requirements</td><td>FR01–FR15 and NFR01–NFR04, NFR06 recorded in VERIFICATION.md; NFR05 (usability pilot) pending.</td></tr>
+      <tr><td>Requirements</td><td>FR01–FR15 and NFR01–NFR06 recorded in VERIFICATION.md; NFR05 usability pilot: 4 of 5 without hints.</td></tr>
       <tr><td>Experiment</td><td>DEMO-50 campaign: 6 scenarios × 3 algorithms × 10 trials, 180/180 completed (<code>tests/experiment/evidence/compare-s1-s6/</code>). ddmin and dependency_aware give the same results; the observed-link ordering (ADR-005) is not implemented.</td></tr>
       <tr><td>Reproducibility (NFR03)</td><td>S1: 30/30 ORIGINAL_FAILURE, Wilson 95% 0.886–1.000 (<code>tests/experiment/evidence/nfr03-s1/</code>).</td></tr>
       <tr><td>Proxy overhead (NFR04)</td><td>Added p95 below the 20 ms target on the measured stand (<code>tests/overhead/</code>).</td></tr>

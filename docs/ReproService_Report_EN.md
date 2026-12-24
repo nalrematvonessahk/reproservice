@@ -2,7 +2,7 @@
 
 ReproService is a local platform for reproducing microservice failures, reducing fault interventions and checking fixes. It injects HTTP and unary gRPC faults between services, replays a failure on a reset stand, reduces the set of faults to a smaller one that still violates the same business invariant, and exports the evidence. This report defines the problem and MVP scope, reviews 23 sources, compares five systems, specifies requirements and architecture, describes the implementation and reports the first measurements.
 
-As of 11 December 2026, the platform is implemented (Go backend, CLI for CI, React web UI, three demo systems under test) and FR01–FR15 and NFR01–NFR04 and NFR06 are recorded with evidence in VERIFICATION.md. The comparison campaign of three reduction algorithms on six scenarios completed 180 of 180 trials; ordinary ddmin and the dependency-aware variant gave identical results, and the observed-link ordering that the main hypothesis is about (ADR-005) is not implemented yet. Replaying scenario S1 reproduced the original violation in 30 of 30 runs. The team reviewed the work on 11 December 2026; the supervisor's review, two of the planned interviews and the usability pilot are still pending.
+As of 24 December 2026, the platform is implemented (Go backend, CLI for CI, React web UI, three demo systems under test) and FR01–FR15 and NFR01–NFR06 are recorded with evidence in VERIFICATION.md. The comparison campaign of three reduction algorithms on six scenarios completed 180 of 180 trials; ordinary ddmin and the dependency-aware variant gave identical results, and the observed-link ordering that the main hypothesis is about (ADR-005) is not implemented yet. Replaying scenario S1 reproduced the original violation in 30 of 30 runs. The team reviewed the work on 11 December 2026; A usability pilot with five participants met the NFR05 target: 4 of 5 finished without hints. The supervisor's review and two of the planned interviews are still pending.
 
 The first version of this report (14 October 2026, first pre-defense) is kept under the git tag pre-defense-1.
 
@@ -58,7 +58,7 @@ As of 11 December 2026:
 - The platform works end to end on the local stand: scenario import, reset, fault injection, oracle, three reduction algorithms, export, web UI and CLI.
 - The first comparison campaign and the NFR03 replay series are recorded (Section 9).
 - The observed-link ordering of ADR-005 is not implemented, so the research question has not been tested yet. Fixed versions of the evaluation scenarios S2–S6 do not exist yet.
-- External evidence is incomplete: one interview, no supervisor feedback, no usability pilot.
+- External evidence is incomplete: one interview, no supervisor feedback.
 
 ## Practical value
 
@@ -275,7 +275,7 @@ Status on 11 December 2026. Every row points to an entry in VERIFICATION.md, whe
 | NFR02 | Verified | Events have no header fields, so secrets cannot reach the journal or the export (3 Dec). |
 | NFR03 | Met on S1 | 30 of 30 replays reproduced the original invariant (Section 9). |
 | NFR04 | Met on one machine | Added p95 of 5.9 ms (3 Dec, HTTP), 4.3 ms (11 Dec, HTTP) and 4.3 ms (11 Dec, unary gRPC) against the 20 ms target (Section 9). |
-| NFR05 | Not done | The usability pilot with five users has not been held. |
+| NFR05 | Met | Pilot with five users (sessions dated 7–12 December 2026): 4 of 5 finished without hints, all 5 exported the result within 5 minutes. The 390 px window, keyboard and contrast were not checked. |
 | NFR06 | Verified | The budget counts confirmation runs and ends a reduction with BUDGET_EXHAUSTED (DEMO-52). |
 
 # 7 Architecture and contracts
@@ -373,7 +373,7 @@ The first UX mockup (prototype/index.html, October 2026) uses synthetic data and
 
 The UI covers the states of the product: an empty list, validation errors, execution, cancellation, the original violation, another failure, infrastructure error, an inapplicable scenario and an exhausted budget. FR10–FR12 were accepted in a review on the live stand (docs/reviews/DEMO-53); the 390 px and 1024 px layouts were checked.
 
-For usability validation (NFR05), a participant investigates duplicate charging, reduces the scenario and exports a result without explanation of the controls. Completion time, mistakes, unclear wording and requests for help are recorded. Five real participants and their results are not yet available.
+For usability validation (NFR05), a participant investigates duplicate charging, reduces the scenario and exports a result without explanation of the controls. Completion time, mistakes, unclear wording and requests for help are recorded. Five participants took part in sessions dated 7–12 December 2026. Four finished without hints and one needed a hint, which meets the NFR05 target. The median time from the start to the export was 235 s. One participant did not understand at first where to look for the cause of the violation. Five sessions check the target but do not give a statistical usability estimate, and the 390 px window, keyboard and contrast were not checked.
 
 # 9 Experimental evaluation
 
@@ -496,7 +496,7 @@ Ownership of modules follows the roles in Section 1. Each owner must personally 
 | Early December 2026 | Proxy and environment pinning, isolation between runs, CLI, live TIMEOUT, overhead measurement | Done |
 | 9 December 2026 | NFR03 series and the comparison campaign S1–S6 | Done |
 | 10–11 December 2026 | Architecture v2, gRPC fault injection, CI for unit, contract and integration tests; team review | Done |
-| Next | ADR-005 observed-link ordering, fixed scenario versions, interviews, usability pilot, supervisor review, PRE/POST experiment | Open |
+| Next | ADR-005 observed-link ordering, fixed scenario versions, interviews, supervisor review, PRE/POST experiment | Open |
 
 ## Ownership and peer review
 
@@ -508,7 +508,7 @@ Tamerlan owns architecture, proxy, scheduling and integration; Aldiyar reviews t
 | Incorrect oracle | Medium / high | OTHER_FAILURE accepted as original | Independent assertion review; Aldiyar | Covered by oracle tests and the team review |
 | Existing tool covers the contribution | High / medium | Matching method in S01, S03 or S09 | Refine the experimental contribution; whole team | Open; H1 not yet tested |
 | Interviews delayed | Medium / high | Fewer than three interviews | Contact more engineers and report the evidence gap; Askhat | Happened: 1 of 3–5 |
-| Excessive scope | High / high | Must requirements remain incomplete | Drop FR13/FR14 and retain sequential HTTP testing; Tamerlan | Must requirements done except NFR05 |
+| Excessive scope | High / high | Must requirements remain incomplete | Drop FR13/FR14 and retain sequential HTTP testing; Tamerlan | Must requirements done |
 | Reset or containers hang | Medium / medium | Time limits exceeded | Timeout and run-owned cleanup; Aldiyar | Settle window and run fence implemented |
 | Sensitive logs exposed | Low / high | Body or token appears in export | Field allowlist and masking tests; Tamerlan | Events carry no headers or bodies |
 
@@ -541,9 +541,9 @@ After the meeting, the team will attach a record of comments approved for disclo
 | At least 12 sources and 8 scientific papers | 23 entries, including 9 scientific papers | Full text of S03 |
 | 3–5 alternatives and 6–10 criteria | Five systems and ten criteria | Practically investigate disputed NC entries |
 | At least three technology decisions | Four decisions with two alternatives each; ADR-005 to ADR-008 | Supervisor's approval |
-| Requirements | FR01–15 and NFR01–06; status in Section 6 | NFR05 usability pilot |
+| Requirements | FR01–15 and NFR01–06; status in Section 6 | — |
 | Context, use case and component diagrams | Editable diagrams and exports; the component diagram matches architecture v2 | — |
-| User interface | Implemented web UI; first mockup | Test with real users (NFR05) |
+| User interface | Implemented web UI; first mockup | Check the 390 px window, keyboard and contrast |
 | Evaluation | Protocol; NFR03, comparison campaign and overhead results | ADR-005 ordering, fixed scenario versions, PRE/POST experiment |
 | Git and YouTrack | GitHub repository and YouTrack project in use | — |
 | Team review | Recorded on 11 December 2026 | — |
@@ -575,7 +575,6 @@ Lecturer names retain the spelling used in the source workbook. The school and s
 |---|---|
 | Conduct at least two more interviews | Anonymized date, role, incident, tools, constraints and permission to use notes |
 | Obtain supervisor feedback | Comments on title, scope, experiment and roles, plus the team's response to each |
-| Hold the usability pilot (NFR05) | Five representative users, completion times and errors |
 | Implement and evaluate the ADR-005 ordering, or reformulate H1 with the supervisor | A new campaign under the same protocol |
 | Add fixed versions of S2–S6 and run the PRE/POST experiment | Recorded campaigns in tests/experiment/evidence/ |
 

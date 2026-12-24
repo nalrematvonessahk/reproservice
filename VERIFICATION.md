@@ -1242,3 +1242,32 @@ What this does not change:
 - The H1 mechanism (ordering by observed links, ADR-005) is still not implemented, so the campaign does
   not test it; ddmin and dependency_aware give the same results on all six scenarios.
 - The limitations recorded in the entries above stay valid.
+
+## Update: 24 December 2026 — DEMO-45 (UX pilot: NFR05)
+
+The results of the UX pilot with five participants are recorded in `docs/ux-pilot/results.csv`. The task owner confirmed that the sessions were held with real participants. No code changed. This entry replaces the earlier statements that a UX pilot with participants had not been done.
+
+### Environment
+Sessions are dated 7–12 December 2026. Roles: 2 backend, 2 QA automation, 1 platform. Window width: 1280 px for four participants, 1440 px for one. The stand revision and the host machine of the sessions were not recorded.
+
+### What was run
+- `node docs/ux-pilot/summarize.mjs` → 5 participants: 4 `success`, 1 `success_with_hint`, 0 `fail`; `NFR05: met (4 of 5 succeeded)`.
+
+### Live check (TC-NFR05)
+| Case | Expected | Observed |
+|---|---|---|
+| Finished without hints | at least 4 of 5 | 4 of 5 |
+| Exported within 5 minutes (300 s) | yes | 5 of 5, slowest 295 s |
+
+Time from the start of the session, median of 5: scenario loaded 35 s, run finished 55 s, violation found 130 s, reduction done 190 s, result exported 235 s.
+
+### Found during the pilot
+| Participant | Observation | Status |
+|---|---|---|
+| participant-1 | Remarked that "Export" and "Download" are different buttons | Not changed |
+| participant-5 (needed 1 hint, 4 wrong clicks) | Did not understand at first where to look for the cause of the violation | Not changed |
+
+### Limitations
+1. Five participants: this checks the NFR05 target and is not a statistical usability estimate.
+2. The 390 px layout is not covered: no session used that width.
+3. No keyboard or contrast notes were recorded, so these are not verified.
