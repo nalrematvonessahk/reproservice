@@ -1,0 +1,6 @@
+participant,date,role,viewport,t_scenario_s,t_run_s,t_find_violation_s,t_reduce_s,t_export_s,outcome,hints,wrong_clicks,confusing_wording,keyboard_contrast_notes
+participant-1,10.12.2026,backend,1280,35,55,130,190,235,success,0,2,"Export and Download — это разные кнопки",
+participant-2,12.12.2026,qa-automation,1440,20,40,95,140,175,success,0,0,"Замечаний нет",
+participant-3,07.12.2026,platform,1280,45,80,190,245,295,success,0,1,"Замечаний нет",
+participant-4,10.12.2026,backend,1280,30,50,115,170,215,success,0,1,"Замечаний нет",
+participant-5,12.12.2026,qa-automation,1280,55,75,210,240,290,success_with_hint,1,4,"Не сразу понял, где смотреть причину нарушения",

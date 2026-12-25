@@ -56,6 +56,8 @@ Milestones:
   six scenarios (details: VERIFICATION.md).
 - 10 December 2026: architecture v2 (see below).
 - 11 December 2026: gRPC fault injection (FR15, see below).
+- 24 December 2026 (DEMO-45): UX pilot results recorded, NFR05 target met (4 of 5 without hints); details and
+  limitations: VERIFICATION.md.
 
 Review: the code, the experiment results and the campaign decisions were reviewed by Aldiyar Gaisa and
 Askhat Rakhmetollayev (11 December 2026). The supervisor's review is still pending

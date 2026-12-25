@@ -30,7 +30,7 @@ Plan: 8–10 minutes, then questions. The detailed notes and links are in the sp
 
 **Where is the evidence of demand?** The literature and one confirmed written discussion (INT-02); the other interviews are still pending. Real records are added after the discussions; invented feedback is not used.
 
-**What already works?** The platform: the proxy (HTTP and unary gRPC), the controller, reset, the oracle, three reduction algorithms, the CLI for CI and the web UI, on three demo systems. The DEMO-50 campaign (180/180 trials) and the NFR03 series are recorded in `tests/experiment/evidence/`. The usability pilot (NFR05) has not been run.
+**What already works?** The platform: the proxy (HTTP and unary gRPC), the controller, reset, the oracle, three reduction algorithms, the CLI for CI and the web UI, on three demo systems. The DEMO-50 campaign (180/180 trials) and the NFR03 series are recorded in `tests/experiment/evidence/`. The usability pilot (NFR05) with five participants met the target: 4 of 5 finished without hints. The 390 px window, keyboard and contrast were not checked.
 
 **How was the work divided?** Tamerlan — proxy/controller; Aldiyar — reset/oracle/reducers; Askhat — UI/timeline. The actual work is confirmed by personal tasks, PRs and reviews, not only by a slide.
 

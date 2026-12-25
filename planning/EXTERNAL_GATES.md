@@ -9,6 +9,6 @@ These items cannot be replaced by local files or by work done without the right 
 | Interviews | Questions, consent, form, synthesis criteria | 3–5 real interviewees and their answers | Anonymised records with dates | 1 of 3–5 (INT-02, partial) |
 | Supervisor | Package, agenda, remarks form | Real feedback from Arailym Orazova | Remarks → changes → confirmation | Pending |
 | Personal contribution | Division of work and review workflow | Each student's work from their own account | Genuine commits and reviews | In use; team review on 11 December 2026 |
-| Usability pilot (NFR05) | Protocol | 5 representative users | Session records | Pending (DEMO-45) |
+| Usability pilot (NFR05) | Protocol | 5 representative users | Session records | 5 of 5 recorded, NFR05 target met: 4 of 5 without hints (24 December 2026, DEMO-45) |
 
 Do not paste passwords or tokens into chats or Git. Use the integration interface to connect; for a local API import use environment variables on your own machine.
