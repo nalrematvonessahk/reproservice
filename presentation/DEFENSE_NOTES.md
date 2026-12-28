@@ -28,7 +28,7 @@ Plan: 8–10 minutes, then questions. The detailed notes and links are in the sp
 
 **Is a minimal scenario guaranteed?** A global minimum is not guaranteed. At the limit the best confirmed scenario is returned. The term 1-minimal is used only after all single removals have been checked under the defined conditions.
 
-**Where is the evidence of demand?** The literature and one confirmed written discussion (INT-02); the other interviews are still pending. Real records are added after the discussions; invented feedback is not used.
+**Where is the evidence of demand?** The literature and four interview records (INT-01 to INT-04; INT-02 is partial). They show that the problem occurs in the participants' work; four people do not establish market demand. Only part of the described failures matches our fault types.
 
 **What already works?** The platform: the proxy (HTTP and unary gRPC), the controller, reset, the oracle, three reduction algorithms, the CLI for CI and the web UI, on three demo systems. The DEMO-50 campaign (180/180 trials) and the NFR03 series are recorded in `tests/experiment/evidence/`. The usability pilot (NFR05) with five participants met the target: 4 of 5 finished without hints. The 390 px window, keyboard and contrast were not checked.
 

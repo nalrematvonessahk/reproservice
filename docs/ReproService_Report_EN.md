@@ -2,7 +2,7 @@
 
 ReproService is a local platform for reproducing microservice failures, reducing fault interventions and checking fixes. It injects HTTP and unary gRPC faults between services, replays a failure on a reset stand, reduces the set of faults to a smaller one that still violates the same business invariant, and exports the evidence. This report defines the problem and MVP scope, reviews 23 sources, compares five systems, specifies requirements and architecture, describes the implementation and reports the first measurements.
 
-As of 24 December 2026, the platform is implemented (Go backend, CLI for CI, React web UI, three demo systems under test) and FR01–FR15 and NFR01–NFR06 are recorded with evidence in VERIFICATION.md. The comparison campaign of three reduction algorithms on six scenarios completed 180 of 180 trials; ordinary ddmin and the dependency-aware variant gave identical results, and the observed-link ordering that the main hypothesis is about (ADR-005) is not implemented yet. Replaying scenario S1 reproduced the original violation in 30 of 30 runs. The team reviewed the work on 11 December 2026; A usability pilot with five participants met the NFR05 target: 4 of 5 finished without hints. The supervisor's review and two of the planned interviews are still pending.
+As of 24 December 2026, the platform is implemented (Go backend, CLI for CI, React web UI, three demo systems under test) and FR01–FR15 and NFR01–NFR06 are recorded with evidence in VERIFICATION.md. The comparison campaign of three reduction algorithms on six scenarios completed 180 of 180 trials; ordinary ddmin and the dependency-aware variant gave identical results, and the observed-link ordering that the main hypothesis is about (ADR-005) is not implemented yet. Replaying scenario S1 reproduced the original violation in 30 of 30 runs. The team reviewed the work on 11 December 2026; A usability pilot with five participants met the NFR05 target: 4 of 5 finished without hints. Four interview records have been received. The supervisor's review is still pending.
 
 The first version of this report (14 October 2026, first pre-defense) is kept under the git tag pre-defense-1.
 
@@ -18,7 +18,7 @@ The team belongs to group SE-2416, Software Engineering, Astana IT University. T
 
 ## Problem and intended users
 
-A service may complete an operation but lose its response. Retrying the request can charge a customer or reserve inventory twice. Changes in message ordering mean that rerunning an ordinary test may not reproduce the failure. Studies S01, S02 and S05 support the relevance of controlled failure testing. Demand for this particular product is only partly validated: one interview (INT-02, Section 2) describes a similar case.
+A service may complete an operation but lose its response. Retrying the request can charge a customer or reserve inventory twice. Changes in message ordering mean that rerunning an ordinary test may not reproduce the failure. Studies S01, S02 and S05 support the relevance of controlled failure testing. Demand for this particular product is only partly validated: four interview records (Section 2) describe interservice failures, and two of them (INT-01, INT-02) are close to the fault types of the product.
 
 Intended users are backend developers, test automation engineers and platform engineers. The prospective business stakeholder is the development lead of a team using HTTP or gRPC microservices. Kazakhstan is the intended location for an initial pilot; the absence of local alternatives has not been established.
 
@@ -33,7 +33,7 @@ The aim is to develop and experimentally evaluate a local platform that records 
 5. Implement an event timeline and version comparison interface.
 6. Measure reproducibility, scenario size and reduction cost against baseline algorithms.
 
-Status on 11 December 2026: objectives 2–5 are implemented and verified (Section 6). Objective 6 has a first campaign (Section 9). Objective 1 is incomplete: one of 3–5 interviews has been received.
+Status on 11 December 2026: objectives 2–5 are implemented and verified (Section 6). Objective 6 has a first campaign (Section 9). On 28 December 2026 four interview records have been received (INT-02 is partial), which reaches the minimum for objective 1; the requirements have not yet been revised against them.
 
 ## MVP scope
 
@@ -58,7 +58,7 @@ As of 11 December 2026:
 - The platform works end to end on the local stand: scenario import, reset, fault injection, oracle, three reduction algorithms, export, web UI and CLI.
 - The first comparison campaign and the NFR03 replay series are recorded (Section 9).
 - The observed-link ordering of ADR-005 is not implemented, so the research question has not been tested yet. Fixed versions of the evaluation scenarios S2–S6 do not exist yet.
-- External evidence is incomplete: one interview, no supervisor feedback.
+- External evidence is incomplete: four interviews do not establish market demand, and there is no supervisor feedback.
 
 ## Practical value
 
@@ -70,7 +70,7 @@ An additional experiment compares a failure before an operation with response lo
 
 Literature establishes the existence of the problem class, but does not demonstrate demand for ReproService. The plan is 3–5 discussions with backend, QA or platform engineers from different teams. At least two participants should have personally investigated interservice failures.
 
-Status on 11 December 2026: one record (INT-02) has been received; INT-01 and INT-03 are pending; INT-04 and INT-05 are optional. The minimum of three discussions has not been reached.
+Status on 28 December 2026: four records have been received (INT-01 to INT-04); INT-02 is partial and INT-05 is not filled. The minimum of three discussions has been reached, and at least two participants have personally investigated interservice failures.
 
 ## Invitation and consent
 
@@ -107,6 +107,19 @@ A full-stack developer with two years of commercial experience gave written answ
 | Original failure and fix | Status, response body, logs and data state are checked; the fix is checked by repeating the actions, and by a regression test where possible. |
 
 The team's interpretation, not the participant's: the case is close to the lost-successful-response class (FR05) and to delays (FR04), and the checks agree with invariants over API/SQL (FR06). One participant does not establish demand.
+
+## Records INT-01, INT-03 and INT-04
+
+Three records are dated 28 December 2026: a middle backend developer with three years of experience (INT-01; online orders, 8 REST services), a platform engineer with one year of experience (INT-03; 10+ services in Kubernetes) and a QA automation engineer with two years of experience (INT-04; customer account area, 5 services). All three agreed to anonymized notes and saw a demonstration; this was not a usability test. The records are translated team notes, not verbatim transcripts. The full answers are in docs/02-user-research.md.
+
+| Group | Reported by the participants |
+|---|---|
+| Reproduction | A delay longer than the client timeout (INT-01), a load test with a slowed dependency (INT-03) or a replaced response (INT-04) was needed; database state, test data, versions, scale and network settings get in the way. |
+| Investigation cost | About 10 hours of work over two days (INT-01); 6 hours to the cause and one more day to reproduce (INT-03); 3 hours (INT-04). |
+| Adoption constraints | A proxy only on a test stand (INT-01) or after a security review (INT-03); data must stay inside; software is installed on request (INT-04). |
+| Preliminary feedback | Scenario fields are hard to understand (INT-01, INT-04); it is unclear how a fixed version is checked (INT-03); 14 steps and the ddmin explanations are excessive (INT-01, INT-04). |
+
+The team's interpretation: the duplicate payment of INT-01 matches the lost-response and delay classes (FR05, FR04). The connection pool failure of INT-03 and the null field of INT-04 are outside these fault types.
 
 ## Decision rule
 
@@ -496,7 +509,7 @@ Ownership of modules follows the roles in Section 1. Each owner must personally 
 | Early December 2026 | Proxy and environment pinning, isolation between runs, CLI, live TIMEOUT, overhead measurement | Done |
 | 9 December 2026 | NFR03 series and the comparison campaign S1–S6 | Done |
 | 10–11 December 2026 | Architecture v2, gRPC fault injection, CI for unit, contract and integration tests; team review | Done |
-| Next | ADR-005 observed-link ordering, fixed scenario versions, interviews, supervisor review, PRE/POST experiment | Open |
+| Next | ADR-005 observed-link ordering, fixed scenario versions, supervisor review, PRE/POST experiment | Open |
 
 ## Ownership and peer review
 
@@ -507,7 +520,7 @@ Tamerlan owns architecture, proxy, scheduling and integration; Aldiyar reviews t
 | Unstable replay | High / high | Fewer than 27 successful replays out of 30 | Reduce concurrency and fix the seed; Tamerlan | Not observed on S1 (30/30) |
 | Incorrect oracle | Medium / high | OTHER_FAILURE accepted as original | Independent assertion review; Aldiyar | Covered by oracle tests and the team review |
 | Existing tool covers the contribution | High / medium | Matching method in S01, S03 or S09 | Refine the experimental contribution; whole team | Open; H1 not yet tested |
-| Interviews delayed | Medium / high | Fewer than three interviews | Contact more engineers and report the evidence gap; Askhat | Happened: 1 of 3–5 |
+| Interviews delayed | Medium / high | Fewer than three interviews | Contact more engineers and report the evidence gap; Askhat | Happened on 11 December (1 of 3–5); 4 records by 28 December |
 | Excessive scope | High / high | Must requirements remain incomplete | Drop FR13/FR14 and retain sequential HTTP testing; Tamerlan | Must requirements done |
 | Reset or containers hang | Medium / medium | Time limits exceeded | Timeout and run-owned cleanup; Aldiyar | Settle window and run fence implemented |
 | Sensitive logs exposed | Low / high | Body or token appears in export | Field allowlist and masking tests; Tamerlan | Events carry no headers or bodies |
@@ -537,7 +550,7 @@ After the meeting, the team will attach a record of comments approved for disclo
 | Requirement | Prepared material | Remaining work |
 |---|---|---|
 | Project proposal | Proposal and scope; reviewed by the team | Supervisor's approval |
-| Practical relevance | Interview guide; record INT-02 | At least two more real interviews |
+| Practical relevance | Interview guide; records INT-01 to INT-04 | Revise the requirements against the records; complete INT-02 |
 | At least 12 sources and 8 scientific papers | 23 entries, including 9 scientific papers | Full text of S03 |
 | 3–5 alternatives and 6–10 criteria | Five systems and ten criteria | Practically investigate disputed NC entries |
 | At least three technology decisions | Four decisions with two alternatives each; ADR-005 to ADR-008 | Supervisor's approval |
@@ -573,7 +586,7 @@ Lecturer names retain the spelling used in the source workbook. The school and s
 
 | Action | What to provide |
 |---|---|
-| Conduct at least two more interviews | Anonymized date, role, incident, tools, constraints and permission to use notes |
+| Complete record INT-02 | Date of the live conversation and consent to a follow-up |
 | Obtain supervisor feedback | Comments on title, scope, experiment and roles, plus the team's response to each |
 | Implement and evaluate the ADR-005 ordering, or reformulate H1 with the supervisor | A new campaign under the same protocol |
 | Add fixed versions of S2–S6 and run the PRE/POST experiment | Recorded campaigns in tests/experiment/evidence/ |
