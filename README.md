@@ -15,7 +15,7 @@ Supervisor: Arailym Orazova, Senior-Lecturer.
 - [docs/QUICKSTART.md](docs/QUICKSTART.md): run the stand and watch a double charge being reproduced and reduced.
 - [START_HERE.html](START_HERE.html): an overview of the project materials that opens without installing anything.
 - [VERIFICATION.md](VERIFICATION.md): what was checked, how, and with which limitations.
-- Report (status as of 11 December 2026): [Word](docs/ReproService_Report_EN.docx) · [PDF](docs/ReproService_Report_EN.pdf) · [Markdown](docs/ReproService_Report_EN.md). The Markdown is the source; `scripts/build_report.py` builds the DOCX and `scripts/export_report.ps1` updates its contents and exports the PDF with Word.
+- Report (status as of 29 December 2026): [Word](docs/ReproService_Report_EN.docx) · [PDF](docs/ReproService_Report_EN.pdf) · [Markdown](docs/ReproService_Report_EN.md). The Markdown is the source; `scripts/build_report.py` builds the DOCX and `scripts/export_report.ps1` updates its contents and exports the PDF with Word.
 
 ## Summary
 
@@ -58,6 +58,8 @@ Milestones:
 - 11 December 2026: gRPC fault injection (FR15, see below).
 - 24 December 2026 (DEMO-45): UX pilot results recorded, NFR05 target met (4 of 5 without hints); details and
   limitations: VERIFICATION.md.
+- 28 December 2026 (DEMO-72): interview records INT-01, INT-03 and INT-04 added; four records in total, INT-02
+  partial ([docs/02-user-research.md](docs/02-user-research.md)).
 
 Review: the code, the experiment results and the campaign decisions were reviewed by Aldiyar Gaisa and
 Askhat Rakhmetollayev (11 December 2026). The supervisor's review is still pending

@@ -2,7 +2,7 @@
 
 ReproService is a local platform for reproducing microservice failures, reducing fault interventions and checking fixes. It injects HTTP and unary gRPC faults between services, replays a failure on a reset stand, reduces the set of faults to a smaller one that still violates the same business invariant, and exports the evidence. This report defines the problem and MVP scope, reviews 23 sources, compares five systems, specifies requirements and architecture, describes the implementation and reports the first measurements.
 
-As of 24 December 2026, the platform is implemented (Go backend, CLI for CI, React web UI, three demo systems under test) and FR01–FR15 and NFR01–NFR06 are recorded with evidence in VERIFICATION.md. The comparison campaign of three reduction algorithms on six scenarios completed 180 of 180 trials; ordinary ddmin and the dependency-aware variant gave identical results, and the observed-link ordering that the main hypothesis is about (ADR-005) is not implemented yet. Replaying scenario S1 reproduced the original violation in 30 of 30 runs. The team reviewed the work on 11 December 2026; A usability pilot with five participants met the NFR05 target: 4 of 5 finished without hints. Four interview records have been received. The supervisor's review is still pending.
+As of 29 December 2026, the platform is implemented (Go backend, CLI for CI, React web UI, three demo systems under test) and FR01–FR15 and NFR01–NFR06 are recorded with evidence in VERIFICATION.md. The comparison campaign of three reduction algorithms on six scenarios completed 180 of 180 trials; ordinary ddmin and the dependency-aware variant gave identical results, and the observed-link ordering that the main hypothesis is about (ADR-005) is not implemented yet. Replaying scenario S1 reproduced the original violation in 30 of 30 runs. The team reviewed the work on 11 December 2026; A usability pilot with five participants met the NFR05 target: 4 of 5 finished without hints. Four interview records have been received. The supervisor's review is still pending.
 
 The first version of this report (14 October 2026, first pre-defense) is kept under the git tag pre-defense-1.
 
@@ -33,7 +33,7 @@ The aim is to develop and experimentally evaluate a local platform that records 
 5. Implement an event timeline and version comparison interface.
 6. Measure reproducibility, scenario size and reduction cost against baseline algorithms.
 
-Status on 11 December 2026: objectives 2–5 are implemented and verified (Section 6). Objective 6 has a first campaign (Section 9). On 28 December 2026 four interview records have been received (INT-02 is partial), which reaches the minimum for objective 1; the requirements have not yet been revised against them.
+Status on 11 December 2026: objectives 2–5 are implemented and verified (Section 6). Objective 6 has a first campaign (Section 9). On 28 December 2026 four interview records have been received (INT-02 is partial), which reaches the minimum for objective 1. The requirements were compared with the records on 29 December; none was changed, and the open points await a team decision.
 
 ## MVP scope
 
@@ -550,7 +550,7 @@ After the meeting, the team will attach a record of comments approved for disclo
 | Requirement | Prepared material | Remaining work |
 |---|---|---|
 | Project proposal | Proposal and scope; reviewed by the team | Supervisor's approval |
-| Practical relevance | Interview guide; records INT-01 to INT-04 | Revise the requirements against the records; complete INT-02 |
+| Practical relevance | Interview guide; records INT-01 to INT-04 | Decide on the open points raised by the interviews; complete INT-02 |
 | At least 12 sources and 8 scientific papers | 23 entries, including 9 scientific papers | Full text of S03 |
 | 3–5 alternatives and 6–10 criteria | Five systems and ten criteria | Practically investigate disputed NC entries |
 | At least three technology decisions | Four decisions with two alternatives each; ADR-005 to ADR-008 | Supervisor's approval |

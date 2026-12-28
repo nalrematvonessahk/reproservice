@@ -12,7 +12,7 @@ SE-2416, Software Engineering, Astana IT University. Tamerlan Khassenov — prox
 
 ## Problem and intended users
 
-After an operation has been executed, a service can lose its response. A retry of the request can charge money again or reserve goods again. The order of messages changes, so an ordinary re-run of a test may not reproduce the failure. The need for controlled testing is supported by studies S01, S02 and S05. Whether particular teams are ready to use our tool is being checked through interviews.
+After an operation has been executed, a service can lose its response. A retry of the request can charge money again or reserve goods again. The order of messages changes, so an ordinary re-run of a test may not reproduce the failure. The need for controlled testing is supported by studies S01, S02 and S05. Whether particular teams are ready to use our tool is being checked through interviews: four records had been received by 28 December 2026 (INT-02 is partial), which does not establish demand.
 
 Users: a backend developer, a test automation engineer and a platform engineer. The intended customer is the head of development of a team that uses HTTP microservices. The geography of the first pilot is Kazakhstan; the absence of local analogues has not been established.
 

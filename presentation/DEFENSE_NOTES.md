@@ -1,6 +1,6 @@
 # Talk preparation
 
-Plan: 8–10 minutes, then questions. The detailed notes and links are in the speaker notes of the PPTX. The slide plan below is the one of the first pre-defense deck (`Predefense_1.pptx`); the answers are updated to the state of 11 December 2026. Before the defense, update the statuses after the real interviews and the meeting with the supervisor.
+Plan: 8–10 minutes, then questions. The detailed notes and links are in the speaker notes of the PPTX. The slide plan below is the one of the first pre-defense deck (`Predefense_1.pptx`); the answers are updated to the state of 29 December 2026. Before the defense, update the statuses after the meeting with the supervisor.
 
 | Slides | Speaker | Point | Time |
 |---|---|---|---|
