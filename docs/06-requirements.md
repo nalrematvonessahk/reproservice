@@ -2,6 +2,8 @@
 
 Version 0.1, design requirements, written before the interviews and the supervisor's check. Must — mandatory MVP; Should — after Must; Could — extension. Numeric thresholds are targets, not results. For each row the test TC-<ID> is defined by its criterion; the protocol keeps the conditions and the evidence.
 
+On 29 December 2026 the requirements were compared with the interview records INT-01 to INT-04 (02-user-research.md). No requirement was changed. Open points for a team decision: the scenario fields `invariant_id` and the selectors are hard to understand and the walkthrough is long (INT-01, INT-04); the check of a fixed version is unclear (INT-03); the connection pool failure (INT-03) and the `null` response field (INT-04) are outside the fault types of FR04 and FR05.
+
 | ID | Priority | Requirement | Acceptance criterion | Owner |
 |---|---|---|---|---|
 | FR01 | Must | Import a scenario | Valid JSON is accepted; an unknown action and a missing selector are rejected before the run. | Tamerlan |

@@ -12,7 +12,7 @@ Run: `cd web && npm install && npm run dev` (Node 18+ is needed: the tests use t
 
 Checked by a real run against the live stand: the main path (scenario → run → ORIGINAL_FAILURE → timeline → reduce → export) and the unhappy paths (invalid scenario → a visible error with correlation_id; STAND_BUSY 409). The check found and fixed a real contract error: `POST /api/runs` did not distinguish a missing `active_intervention_ids` field (= all interventions) from an explicit empty list `[]` (= zero active interventions, needed for the baseline/fixed version in FR11) — fixed in `internal/controller/api.go`, covered by `tests/integration/integration_test.go:TestZeroActiveInterventions_RunsCleanBaseline`.
 
-Not checked at that time: the 390 px mobile layout and a real UX pilot with participants (docs/08-ux.md). The 390 px layout was checked later (docs/reviews/DEMO-51, DEMO-53); the UX pilot (NFR05) is still pending.
+Not checked at that time: the 390 px mobile layout and a real UX pilot with participants (docs/08-ux.md). The 390 px layout was checked later (docs/reviews/DEMO-51, DEMO-53); the UX pilot (NFR05) was recorded later, on 24 December 2026 (VERIFICATION.md).
 
 The DEMO-51 cross-review (21 November 2026, `docs/reviews/DEMO-51-web-ui-review.md`) added: timeline filters and the intervention in the event details (FR10); a comparison with digest/seed, replays and no "fixed" conclusion before 3 runs (FR11); an export with the scenario configuration and the reduction result for any terminal state (FR12); cancelling a reduction; protection against `null` in the answers, duplicate events and a repeated idempotency key.
 

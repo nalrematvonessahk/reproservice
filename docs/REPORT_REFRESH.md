@@ -23,6 +23,12 @@ The report `docs/ReproService_Report_EN.*` was brought up to date on 11 December
 - [x] There is no Russian version to keep in sync any more.
 - [x] `python scripts/validate_package.py` passes. Reference URLs checked on 11 December 2026: 22 of 24 answered 200; research.tudelft.nl and microsoft.com answered 403 to a script, as on 9 December, and were not verified as broken.
 
+## What changed on 24 and 28–29 December 2026
+
+- [x] 24 December: NFR05 UX pilot results.
+- [x] 28–29 December: interview records INT-01, INT-03 and INT-04; DOCX rebuilt.
+- [x] PDF exported on 29 December with Apache OpenOffice 4, because Microsoft Word was not available: headings and numbered lists were adjusted in a temporary copy of the DOCX. Re-export with `scripts/export_report.ps1` on a machine with Word before submission.
+
 ## Not covered by the report yet
 
 - Figures 1 and 2 are the October diagrams; the report says so. Figure 3 matches architecture v2.
